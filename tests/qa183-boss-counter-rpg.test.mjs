@@ -12,8 +12,14 @@ test('shield, stasis and team supers retain tactical durations', () => {
 });
 
 test('team super damages armored boss more than normal fire without bypassing generators', (t) => {
-  const ordinary = harness({ hostname: 'dev.nova-wing-preview.pages.dev', spawnEncounters: false });
-  const squad = harness({ hostname: 'dev.nova-wing-preview.pages.dev', spawnEncounters: false });
+  const ordinary = harness({
+    hostname: 'dev.nova-wing-preview.pages.dev',
+    spawnEncounters: false,
+  });
+  const squad = harness({
+    hostname: 'dev.nova-wing-preview.pages.dev',
+    spawnEncounters: false,
+  });
   t.after(() => ordinary.close());
   t.after(() => squad.close());
   for (const h of [ordinary, squad]) {
@@ -30,7 +36,10 @@ test('team super damages armored boss more than normal fire without bypassing ge
 });
 
 test('dodging Marvin bite opens a real counterattack window', (t) => {
-  const h = harness({ hostname: 'dev.nova-wing-preview.pages.dev', spawnEncounters: false });
+  const h = harness({
+    hostname: 'dev.nova-wing-preview.pages.dev',
+    spawnEncounters: false,
+  });
   t.after(() => h.close());
   assert.equal(h.game.startDeveloperScenario(9, 'boss'), true);
   h.advance(9, 0.1);
