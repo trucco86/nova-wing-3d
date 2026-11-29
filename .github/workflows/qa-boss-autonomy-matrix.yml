@@ -38,16 +38,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node --test tests/gameplay-boss-orbit-policy.test.mjs
-      - run: npm run build:check
+      # Build from source before validating: the generated bundle may be
+      # committed asynchronously by sync-generated-web for this PR SHA.
       - run: npm run build
+      - run: npm run build:check
       - run: npx playwright install chromium
       - name: Run one boss on desktop and mobile
         run: npm run test:browser -- gameplay-boss-reactive.spec.mjs --grep 'autonomous matrix'
-      - name: Check formatting and print fix if needed
+      - name: Check formatting without mutating the generated bundle
         if: always()
-        run: |
-          npm run format
-          git diff --exit-code
+        run: npm run format:check
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

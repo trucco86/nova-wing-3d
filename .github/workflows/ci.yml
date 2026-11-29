@@ -26,8 +26,11 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      # Verify the checked-in distribution before a build can overwrite it.
-      - run: npm run build:check
+      # Main must ship the committed bundle exactly. PRs may be racing the
+      # generated-web sync workflow, so build from source before browser tests.
+      - name: Verify committed distribution on main
+        if: github.event_name != 'pull_request'
+        run: npm run build:check
       - run: npm run build
       - run: npm run validate
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -60,10 +63,11 @@ jobs:
       # Keep the browser gate strict; avoid repeating apt dependency installation on each
       # hosted runner. Missing runtime libraries still fail the real Playwright tests.
       - run: npx playwright install chromium
-      # The quality job already ran format, lint, Node tests, invariants and
-      # reproducible build. Never re-run that full suite in each browser shard.
-      - run: npm run build:check
-      # Rebuild after verifying committed HTML: existing security contract retained.
+      # Main verifies the committed bundle; PRs build from source because the
+      # generated-web bot may still be syncing index.html for this same SHA.
+      - name: Verify committed distribution on main
+        if: github.event_name != 'pull_request'
+        run: npm run build:check
       - run: npm run build
       - name: Run browser-only shard (full release assertions preserved)
         run: npm run test:browser -- --shard="$NOVA_BROWSER_SHARD"
