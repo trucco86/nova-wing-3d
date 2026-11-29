@@ -53,5 +53,9 @@ test('dodging Marvin bite opens a real counterattack window', (t) => {
   assert.equal(avoided.shield, prior, 'bite must be avoided by leaving the marked zone');
   assert.ok(avoided.strategy.bossCounterTime > 0, 'correct dodge must open counterattack window');
   h.advance(4.7, 0.1);
-  assert.equal(h.game.snapshot().strategy.bossCounterTime, 0, 'counterattack expires in simulation time');
+  assert.equal(
+    h.game.snapshot().strategy.bossCounterTime,
+    0,
+    'counterattack expires in simulation time',
+  );
 });
