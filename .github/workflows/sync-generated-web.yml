@@ -111,6 +111,10 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- index.html
+          # QA183: keep the formatted regression test committed with the generated bundle.
+          if [ "${GITHUB_REF_NAME}" = "feat/boss-counterplay-fast-track-20261128" ]; then
+            git add -- tests/qa183-boss-counter-rpg.test.mjs
+          fi
           # QA157: preserve formatter output for the new hotpath code and tests.
           if [ "${GITHUB_REF_NAME}" = "perf/qa157-orbit-pod-hotpath-allocations-20261118" ]; then
             git add -- src/game.js tests/qa157-orbit-pod-hotpath.test.mjs specs/qa157-orbit-pod-hotpath.md
