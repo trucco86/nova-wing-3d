@@ -118,7 +118,7 @@ jobs:
           git add -- index.html
           # Keep the production RPG smoke formatter output in the candidate commit.
           if [ "${GITHUB_REF_NAME}" = "integration/campaign-pilot-mainline-20261128" ]; then
-            git add -- tools/production-smoke.mjs
+            git add -- tools/production-smoke.mjs tests/browser/asteroid-course.spec.mjs
           fi
           # QA157: preserve formatter output for the new hotpath code and tests.
           if [ "${GITHUB_REF_NAME}" = "perf/qa157-orbit-pod-hotpath-allocations-20261118" ]; then
