@@ -18,17 +18,20 @@ async function seekOffset(page, target) {
 async function steerUntil(page, key, condition, seconds = 4) {
   await page.keyboard.down(key);
   try {
-    const reached = await page.evaluate(({ condition, seconds }) => {
-      const steps = Math.ceil(seconds / 0.05);
-      for (let i = 0; i < steps; i++) {
-        if (condition === 'right' && window.fixture.game.snapshot().player.x >= 15) return true;
-        if (condition === 'center' && window.fixture.game.snapshot().player.x <= 1) return true;
-        window.fixture.advance(0.05, { renderAfter: false });
-      }
-      return condition === 'right'
-        ? window.fixture.game.snapshot().player.x >= 15
-        : window.fixture.game.snapshot().player.x <= 1;
-    }, { condition, seconds });
+    const reached = await page.evaluate(
+      ({ condition, seconds }) => {
+        const steps = Math.ceil(seconds / 0.05);
+        for (let i = 0; i < steps; i++) {
+          if (condition === 'right' && window.fixture.game.snapshot().player.x >= 15) return true;
+          if (condition === 'center' && window.fixture.game.snapshot().player.x <= 1) return true;
+          window.fixture.advance(0.05, { renderAfter: false });
+        }
+        return condition === 'right'
+          ? window.fixture.game.snapshot().player.x >= 15
+          : window.fixture.game.snapshot().player.x <= 1;
+      },
+      { condition, seconds },
+    );
     expect(reached, 'pilot must steer through the authored fragment lane').toBe(true);
   } finally {
     await page.keyboard.up(key);
