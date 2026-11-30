@@ -31,6 +31,7 @@ on:
       - fix/qa161-city-solid-approach-face-20261119
       - fix/qa162-moving-obstacle-ship-contact-20261119
       - fix/qa180-stage1-clean-launch-main-20261123
+      - feat/boss-counterplay-fast-track-20261128
       - feat/gameplay-campaign-pilot
       - feat/campaign-pilot-stacked
       - integration/campaign-pilot-mainline-20261128
@@ -116,6 +117,10 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- index.html
+          # QA183: keep the formatted boss regression test with its generated bundle.
+          if [ "${GITHUB_REF_NAME}" = "feat/boss-counterplay-fast-track-20261128" ]; then
+            git add -- tests/qa183-boss-counter-rpg.test.mjs
+          fi
           # Keep the production RPG smoke formatter output in the candidate commit.
           if [ "${GITHUB_REF_NAME}" = "integration/campaign-pilot-mainline-20261128" ]; then
             git add -- tools/production-smoke.mjs tests/browser/asteroid-course.spec.mjs
