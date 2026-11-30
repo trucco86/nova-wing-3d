@@ -51,8 +51,11 @@ try {
     throw new Error('Mobile RPG smoke HTTP status: ' + mobileResponse?.status());
   await expect(mobile.locator('#strategyDrawer')).toBeAttached();
   await openMenu(mobile, 'play');
-  await mobile.locator('#start').click();
+  await mobile.locator('#start').tap();
+  await mobile.locator('#cinematicSkip').tap();
+  await expect(mobile.locator('#campaignMap')).toBeVisible();
   await confirmCampaignPreflight(mobile);
+  await expect(mobile.locator('#launchSkip')).toBeVisible();
   await enterGameplayAfterLaunch(mobile);
   const drawer = mobile.locator('#strategyDrawer');
   await drawer.locator('summary').tap();
