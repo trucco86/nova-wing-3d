@@ -136,37 +136,42 @@ test('City 3.2 fictional advertising spans the full route and commercial distric
   }
 });
 
-test('opening maglev is visually aligned with a station and transverse pass crosses portrait camera', () => {
+test('horizontal maglevs enter through portals, cross the portrait camera and freeze on pause', () => {
   const scene = new T.Scene();
   const world = createWorld(scene, () => 0.5, true);
   world.setSector(SECTORS[0]);
   world.setGraphicsQuality('medium');
   const near = scene.getObjectByName('launch-city');
-  const terminal = near.getObjectByName('city-maglev-opening-terminal');
   const main = near.getObjectByName('city-maglev-east');
-  const bridge = near.getObjectByName('city32-cross-city-maglev-line');
-  const crossing = near.getObjectByName('city32-cross-city-maglev-train');
-  assert.ok(terminal?.isGroup);
-  assert.equal(terminal.position.x, 80, 'boarding platform follows the side maglev tracks');
-  assert.ok(main.visible, 'original east-line train stays in Medium');
+  const opposing = near.getObjectByName('city-maglev-west');
+  const guideway = near.getObjectByName('city-maglev-guideway-shell');
+  assert.ok(main?.visible, 'eastbound train stays visible in Medium');
+  assert.equal(opposing?.visible, false, 'opposing train remains High-only');
   assert.ok(main.getObjectByName('city-maglev-campaign-side-panel')?.material.map?.isTexture);
-  assert.ok(bridge.getObjectByName('city32-maglev-crossing-guideway')?.isMesh);
-  assert.ok(crossing.visible, 'the overhead maglev pass is available in Medium and portrait');
-  assert.ok(
-    Math.abs(crossing.position.x) < 80,
-    'the transverse train overlaps the camera-forward view',
-  );
-  assert.ok(crossing.position.y > 60, 'train passes above instead of through the flight lane');
-  assert.ok(bridge.userData.visualOnly && crossing.userData.visualOnly);
+  assert.ok(guideway?.isInstancedMesh);
+  assert.equal(guideway.userData.orientation, 'horizontal');
+  assert.deepEqual(guideway.userData.terminalXs, [-460, 460]);
+  assert.equal(main.position.x, -518, 'eastbound train starts beyond the left portal');
+  assert.equal(opposing.position.x, 518, 'westbound train starts beyond the right portal');
+  assert.equal(main.position.z, -345);
+  assert.equal(opposing.position.z, -385);
+  assert.equal(main.rotation.y, -Math.PI / 2, 'eastbound nose faces right');
+  assert.equal(opposing.rotation.y, Math.PI / 2, 'westbound nose faces left');
+  assert.ok(main.position.y > 60, 'maglev remains above the playable flight corridor');
+  assert.ok(main.userData.visualOnly && guideway.userData.visualOnly);
   assert.ok(near.getObjectByName('city-maglev-terminal-advertisement')?.material.map?.isTexture);
-  const first = crossing.position.x;
+
+  const firstEast = main.position.x;
+  const firstWest = opposing.position.x;
   world.update(1, 1, 48, true);
-  assert.ok(crossing.position.x > first);
-  const stopped = crossing.position.x;
+  assert.ok(main.position.x > firstEast, 'eastbound train moves horizontally to the right');
+  assert.ok(opposing.position.x < firstWest, 'westbound train moves horizontally to the left');
+  const stopped = [main.position.x, opposing.position.x];
   world.update(1, 2, 48, false);
-  assert.equal(crossing.position.x, stopped, 'pause freezes the maglev pass');
+  assert.deepEqual([main.position.x, opposing.position.x], stopped, 'pause freezes both trains');
   world.reset();
-  assert.equal(crossing.position.x, -75);
+  assert.equal(main.position.x, -518);
+  assert.equal(opposing.position.x, 518);
   world.setSector(SECTORS[1]);
   assert.equal(
     near.getObjectByName('city-urban-life').visible,

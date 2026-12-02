@@ -325,6 +325,7 @@ export function createCityPremiumInfrastructure() {
       at(trackEdge, 'edges', x, 55.4, z, 20.8, 5.2, 7.2);
       at(trackGlow, 'trackLight', x, 60.05, z - 7.2, 20.6, 0.42, 0.7);
       at(trackGlow, 'trackLight', x, 60.05, z + 7.2, 20.6, 0.42, 0.7);
+      if (segment % 2 === 0) at(roadFine, 'fine', x, 59.8, z, 12.2, 0.12, 0.55);
       if (segment > 0 && segment < 45 && segment % 3 === 0) {
         at(trackSupports, 'supports', x, 25, z - 12, 5.5, 68, 6.2);
         at(trackSupports, 'supports', x, 25, z + 12, 5.5, 68, 6.2);
@@ -341,6 +342,7 @@ export function createCityPremiumInfrastructure() {
     at(trackSupports, 'supports', x, 59, -365, 7, 3.2, 96);
     at(trackGlow, 'trackLight', x, 62.2, -365, 4.8, 0.55, 88);
   }
+  trackEdge.userData.visualOnly = true;
   trackEdge.userData.orientation = 'horizontal';
   trackEdge.userData.lanes = [...CITY_MAGLEV_ROUTE.lanes];
   trackEdge.userData.terminalXs = [
