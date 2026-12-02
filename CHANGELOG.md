@@ -1,8 +1,12 @@
 # Histórico
 
-## 1.27.164 — Candidata em preparação
+## 1.27.164 — Maglev horizontal contínuo (candidata)
 
-- Candidata não homologada; preencher entregas e evidências antes da publicação.
+- Fase 1: substitui os trens longitudinais e o cruzamento curto por duas linhas maglev horizontais paralelas, com circulação em sentidos opostos.
+- Os trilhos cobrem 920 unidades e terminam em pórticos físicos fora do enquadramento; cada trem percorre a rota completa de um portal ao outro antes de reiniciar fora da tela.
+- Movimento determinístico por distância, sem teletransporte no trecho visível; Pause, reset e presets gráficos preservados.
+- Mantém três vagões, veículos terrestres/aéreos, corredor de voo e ausência de novos colisores.
+- Candidata 1.27.164: CI completa, capturas WebGL desktop/mobile e homologação visual ainda pendentes.
 
 ## 1.27.163 — Campaign Pilot e travessia do corredor de asteroides
 

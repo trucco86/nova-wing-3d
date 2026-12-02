@@ -88,8 +88,9 @@ import { createLunarFragmentShader } from './lunar-surface.js';
 import { ORBIT_REVEAL, orbitRevealAt } from './orbit-reveal.js';
 import {
   animateCityBillboards,
+  animateCityMaglevTrains,
+  createCityMaglevTrains,
   createCityPremiumInfrastructure,
-  createMaglevTrain,
 } from './city-premium.js';
 export const metal = (c, m = 0.65, r = 0.36) =>
   new T.MeshStandardMaterial({ color: c, metalness: m, roughness: r });
@@ -1236,6 +1237,9 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   crossingLights.name = 'city-elevated-crossings-lights';
   const transitTracks = new T.InstancedMesh(unit, metal('#547682', 0.64, 0.54), 180);
   transitTracks.name = 'city-suspended-transit';
+  transitTracks.userData.visualOnly = true;
+  transitTracks.userData.orientation = 'horizontal';
+  transitTracks.userData.lanes = [-345, -385];
   const buildingAnchors = [];
   let d = new T.Object3D(),
     wi = 0,
@@ -1444,13 +1448,12 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   crossingSteel.count = crossingParts;
   crossingLights.count = crossingGlow;
   let transitParts = 0;
-  for (const side of [-1, 1]) {
+  for (const z of [-345, -385]) {
     for (let segment = 0; segment < 45; segment++) {
-      const z = -22 - segment * 42;
-      const x = side * 80;
-      const y = 31 + (segment % 3) * 1.1;
-      inst(transitTracks, transitParts++, x, y, z, 7, 2.4, 41.5);
-      inst(transitTracks, transitParts++, x - side * 4, y - 1.4, z, 0.65, 0.75, 41.5);
+      const x = -440 + segment * 20;
+      for (const offset of [-5, 5]) {
+        inst(transitTracks, transitParts++, x + offset, 58, z, 1.3, 0.8, 18);
+      }
     }
   }
   transitTracks.count = transitParts;
@@ -1483,30 +1486,7 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   const maglevWindows = glowMaterial('#93eaff', 1.3);
   const civicHull = metal('#86b8bc', 0.7, 0.36);
   const civicEngine = glowMaterial('#ffd59b', 1.7);
-  for (const side of [-1, 1]) urbanLife.add(createMaglevTrain(side));
-  // A high-altitude transverse service line makes the maglev plainly visible
-  // in narrow portrait play, where side guideways at x=+/-80 are often out of
-  // the camera frustum. The train crosses ABOVE the flight corridor, not in it.
-  const maglevCrossing = new T.Group();
-  maglevCrossing.name = 'city32-cross-city-maglev-line';
-  maglevCrossing.userData.visualOnly = true;
-  maglevCrossing.userData.role = 'maglev-infrastructure';
-  const crossBeam = box(266, 3.1, 12, metal('#739caf', 0.72, 0.28), 0, 59, -345);
-  crossBeam.name = 'city32-maglev-crossing-guideway';
-  const crossNeon = box(268, 0.55, 12.3, glowMaterial('#efd29e', 1.2), 0, 61.3, -345);
-  crossNeon.name = 'city32-maglev-crossing-luminous-rail';
-  maglevCrossing.add(crossBeam, crossNeon);
-  for (const side of [-1, 1]) {
-    maglevCrossing.add(box(7, 68, 9, metal('#6a94a5', 0.76, 0.38), side * 125, 25, -345));
-  }
-  urbanLife.add(maglevCrossing);
-  const transverseTrain = createMaglevTrain(1);
-  transverseTrain.name = 'city32-cross-city-maglev-train';
-  transverseTrain.userData.role = 'maglev-crossing';
-  transverseTrain.userData.highOnly = false;
-  transverseTrain.position.set(-75, 67, -345);
-  transverseTrain.rotation.y = Math.PI / 2;
-  urbanLife.add(transverseTrain);
+  urbanLife.add(...createCityMaglevTrains());
   for (let i = 0; i < 7; i++) {
     const side = i % 2 ? 1 : -1;
     const craft = new T.Group();
@@ -1583,6 +1563,8 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   animateCityUrbanDrones(cityFar.getObjectByName('city-urban-drones'), 0);
   cityFar.getObjectByName('city-matrix-rooftop-taxis').userData.phase = 1.8;
   cityFar.getObjectByName('city32-living-metropolis').userData.phase = 2.8;
+  cityFar.getObjectByName('city-urban-life').userData.maglevPhase = 518;
+  animateCityMaglevTrains(cityFar.getObjectByName('city-urban-life'), 0);
   cityFar.getObjectByName('city33-premium-urban-life').userData.phase = 2.1;
   if (dynamicFlight) cityFar.getObjectByName('city35-lived-in-metropolis').userData.phase = 2.8;
   updateCity33Premium(cityFar.getObjectByName('city33-premium-urban-life'), 0);
@@ -2667,6 +2649,7 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
           // and resets, so quality and collision semantics do not change.
           if (sceneryTheme !== 'city' || !tile.visible) continue;
           animateCityBillboards(tile, travel);
+          animateCityMaglevTrains(life, travel);
           animateCityTraffic(traffic, travel);
           animateCityUrbanDrones(drones, travel);
           animateCity30(matrix, travel);
@@ -2675,21 +2658,8 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
           updateCity33Premium(premium, travel);
           if (services) updateCity35LivedIn(services, travel);
           for (const vehicle of life.children) {
-            if (vehicle.userData.role === 'maglev-infrastructure') continue;
-            if (vehicle.userData.role === 'maglev-crossing') {
-              // Deterministic lateral traversal, looping only outside the
-              // visible 266-unit overhead span; freezes whenever playing=false.
-              vehicle.position.x = -75 + ((travel * 0.46) % 150);
-            } else if (vehicle.userData.role === 'maglev') {
-              const side = vehicle.userData.side;
-              // An introductory, camera-visible pass on the east line begins
-              // within the first moments. A second west train follows later.
-              // Both are aligned to their own suspended guideways.
-              vehicle.position.z =
-                side > 0
-                  ? -215 - ((travel * 0.18 + 20) % 1470)
-                  : -375 - ((travel * 0.35 + 60) % 1470);
-            } else if (vehicle.userData.role === 'evacuation') {
+            if (vehicle.userData.role === 'maglev-horizontal') continue;
+            if (vehicle.userData.role === 'evacuation') {
               const i = vehicle.userData.index;
               const ascent = ((travel * 0.23 + i * 212) % 1700) / 1700;
               const side = i % 2 ? 1 : -1;
@@ -2759,9 +2729,9 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
         updateCity33Premium(tile.getObjectByName('city33-premium-urban-life'), 0);
         if (dynamicFlight)
           updateCity35LivedIn(tile.getObjectByName('city35-lived-in-metropolis'), 0);
-        const cross = tile.getObjectByName('city32-cross-city-maglev-train');
-        if (cross) cross.position.x = -75;
-        syncCityEvacuationFleet(tile.getObjectByName('city-urban-life'));
+        const life = tile.getObjectByName('city-urban-life');
+        animateCityMaglevTrains(life, 0);
+        syncCityEvacuationFleet(life);
       }
       cityHorizon.position.set(0, 0, sceneryTheme === 'city' ? -900 : 0);
       cityHorizon.visible = sceneryTheme === 'city';
