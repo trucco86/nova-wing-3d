@@ -26,6 +26,12 @@ for (const project of ['desktop', 'mobile']) {
       CITY_MAGLEV_ROUTE.trackHalfLength,
     ]);
     expect(initial.sleepers.orientation).toBe('horizontal');
+    expect(initial.station.x).toBe(0);
+    expect(initial.station.z).toBe(-365);
+    expect(initial.station.routeAxis).toBe('x');
+    expect(initial.station.trackLanes).toEqual([...CITY_MAGLEV_ROUTE.lanes]);
+    expect(initial.station.platforms).toHaveLength(2);
+    expect(initial.station.platforms.every((platform) => platform.length > 90)).toBe(true);
     await page.screenshot({ path: info.outputPath('maglev-horizontal-portals.png') });
 
     await page.evaluate(() => window.fixture.advance(8));

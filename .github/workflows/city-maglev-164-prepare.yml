@@ -7,13 +7,17 @@ on:
       - .github/workflows/city-maglev-164-prepare.yml
       - src/city-maglev-route.js
       - src/city-premium.js
+      - src/city-commerce.js
       - src/visuals.js
       - tests/city-maglev-route.test.mjs
       - tests/city-2-3-horizon-traffic.test.mjs
       - tests/city-2-5-premium.test.mjs
+      - tests/city-32-living.test.mjs
+      - tests/qa145-scene-draw-inventory.test.mjs
       - tests/dynamic-scene.js
       - tests/browser/city-maglev-horizontal-route.spec.mjs
       - specs/city-2-8-horizontal-maglev-route.md
+      - releases/1.27.164.md
 permissions:
   contents: write
 concurrency:

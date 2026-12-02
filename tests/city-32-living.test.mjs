@@ -145,6 +145,15 @@ test('horizontal maglevs enter through portals, cross the portrait camera and fr
   const main = near.getObjectByName('city-maglev-east');
   const opposing = near.getObjectByName('city-maglev-west');
   const guideway = near.getObjectByName('city-maglev-guideway-shell');
+  const station = near.getObjectByName('city-maglev-market-station');
+  assert.ok(station?.isGroup);
+  assert.equal(station.position.x, 0);
+  assert.equal(station.position.z, -365);
+  assert.equal(station.userData.routeAxis, 'x');
+  assert.deepEqual(station.userData.trackLanes, [-345, -385]);
+  const platform = station.getObjectByName('city-maglev-platform');
+  assert.ok(platform?.isMesh);
+  assert.ok(platform.scale.x > 90 && platform.scale.z < 20);
   assert.ok(main?.visible, 'eastbound train stays visible in Medium');
   assert.equal(opposing?.visible, false, 'opposing train remains High-only');
   assert.ok(main.getObjectByName('city-maglev-campaign-side-panel')?.material.map?.isTexture);

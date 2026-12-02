@@ -167,25 +167,34 @@ export function createCityCommerce() {
   const station = new T.Group();
   station.name = 'city-maglev-market-station';
   station.userData.visualOnly = true;
-  station.position.set(80, 0, -690);
+  station.userData.routeAxis = 'x';
+  station.userData.trackLanes = [-345, -385];
+  station.position.set(0, 0, -365);
   const stationHull = materials.building;
   const stationGlow = materials.retail;
   for (const side of [-1, 1]) {
     const platform = new T.Mesh(BOX, stationHull);
     platform.name = 'city-maglev-platform';
-    platform.scale.set(14, 2.1, 92);
-    platform.position.set(side * 19, 27, 0);
+    platform.scale.set(92, 2.1, 14);
+    platform.position.set(0, 57.5, side * 38);
     station.add(platform);
     const canopy = new T.Mesh(BOX, materials.canopy);
     canopy.name = 'city-maglev-station-canopy';
-    canopy.scale.set(15, 2.4, 96);
-    canopy.position.set(side * 20, 51, 0);
+    canopy.scale.set(96, 2.4, 16);
+    canopy.position.set(0, 80.5, side * 38);
     station.add(canopy);
     const edge = new T.Mesh(BOX, stationGlow);
     edge.name = 'city-maglev-platform-neon';
-    edge.scale.set(1, 0.7, 90);
-    edge.position.set(side * 12, 29, 0);
+    edge.scale.set(90, 0.7, 1);
+    edge.position.set(0, 59, side * 31);
     station.add(edge);
+    for (const x of [-42, 42]) {
+      const support = new T.Mesh(BOX, stationHull);
+      support.name = 'city-maglev-platform-support';
+      support.scale.set(3.2, 21, 3.2);
+      support.position.set(x, 69, side * 38);
+      station.add(support);
+    }
   }
   const stationTitle = new T.Mesh(
     new T.PlaneGeometry(50, 9),
@@ -196,7 +205,7 @@ export function createCityCommerce() {
     }),
   );
   stationTitle.name = 'city-maglev-station-sign';
-  stationTitle.position.set(22, 46, 41);
+  stationTitle.position.set(0, 87, 50);
   station.add(stationTitle);
   commerce.add(station);
 

@@ -9,6 +9,7 @@ The former overhead train moved only from x=-75 to x=+75, then wrapped instantly
 - Two parallel horizontal guideways run on the world X axis at z=-345 and z=-385, y=59.
 - Each guideway spans 920 units, from x=-460 to x=+460, with overlapping 20-unit segments.
 - Physical portal gantries anchor both ends. The track and portals sit outside the default 16:9 camera frustum.
+- NOVA TRANSIT station is reoriented to the horizontal route, with two elevated platforms beside the paired tracks rather than beside the retired longitudinal line.
 - The eastbound train starts at x=-518 and moves toward +X. The westbound train starts at x=+518 and moves toward -X. Their noses face their direction of travel.
 - Each three-car train is 108 units long. The route resets only after the complete train has cleared the guideway and camera view.
 - The two lanes remain separated in depth; Medium shows the eastbound train and High enables both, preserving the existing quality policy.
