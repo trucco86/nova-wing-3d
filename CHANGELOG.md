@@ -1,5 +1,9 @@
 # Histórico
 
+## 1.27.164 — Candidata em preparação
+
+- Candidata não homologada; preencher entregas e evidências antes da publicação.
+
 ## 1.27.163 — Campaign Pilot e travessia do corredor de asteroides
 
 - Adiciona jogador sintético para progressão de campanha, decisões de combate e compras.
