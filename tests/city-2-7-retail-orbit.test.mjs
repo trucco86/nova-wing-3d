@@ -29,7 +29,10 @@ test('City 2.7 has varied real shops, plazas and three mall buildings outside th
   assert.ok(retail.getObjectByName('city-mall-sky-arch')?.isMesh);
   const station = retail.getObjectByName('city-maglev-market-station');
   assert.ok(station?.isGroup);
-  assert.equal(station.position.x, 80, 'maglev station aligns with east-side train line');
+  assert.equal(station.position.x, 0, 'maglev station is centered across the paired horizontal train lines');
+  assert.equal(station.position.z, -365, 'station aligns with both horizontal guideways');
+  assert.equal(station.userData.routeAxis, 'x');
+  assert.deepEqual(station.userData.trackLanes, [-345, -385]);
   assert.equal(station.children.filter((c) => c.name === 'city-maglev-platform').length, 2);
   assert.equal(station.children.filter((c) => c.name === 'city-maglev-station-canopy').length, 2);
   assert.ok(station.getObjectByName('city-maglev-station-sign')?.material.map?.isTexture);
