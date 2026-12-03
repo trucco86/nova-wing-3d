@@ -19,8 +19,7 @@ test('two horizontal maglevs start beyond opposite portals and travel in opposit
 
 test('route wrap occurs only after the full train clears the guideway and camera view', () => {
   const cameraDistance = 377;
-  const desktopHalfWidth =
-    Math.tan((64 * Math.PI) / 360) * cameraDistance * (1366 / 768);
+  const desktopHalfWidth = Math.tan((64 * Math.PI) / 360) * cameraDistance * (1366 / 768);
   const nearestTrainEdge = Math.abs(CITY_MAGLEV_ROUTE.startX) - CITY_MAGLEV_ROUTE.trainHalfLength;
   assert.ok(nearestTrainEdge > desktopHalfWidth + 20);
   assert.ok(CITY_MAGLEV_ROUTE.startX < -CITY_MAGLEV_ROUTE.trackHalfLength);

@@ -238,7 +238,11 @@ export function createCityMaglevTrains() {
   east.userData.routeDirection = 1;
   east.userData.routePhase = 0;
   east.userData.routeAxis = 'x';
-  east.position.set(CITY_MAGLEV_ROUTE.startX, CITY_MAGLEV_ROUTE.height, CITY_MAGLEV_ROUTE.eastTrackZ);
+  east.position.set(
+    CITY_MAGLEV_ROUTE.startX,
+    CITY_MAGLEV_ROUTE.height,
+    CITY_MAGLEV_ROUTE.eastTrackZ,
+  );
   east.rotation.y = -Math.PI / 2;
 
   const west = createMaglevTrain(-1);
