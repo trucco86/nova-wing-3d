@@ -1,0 +1,48 @@
+name: Sync candidate build and validate 1.27.165
+on:
+  push:
+    branches:
+      - integration/nova-wing-release-165-nova7-audio
+    paths:
+      - .github/workflows/release-165-sync.yml
+      - src/pilot-pattern.js
+      - tests/boss-combat-ai.test.mjs
+permissions:
+  contents: write
+concurrency:
+  group: release-165-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.repository == 'trucco86/nova-wing-3d'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: integration/nova-wing-release-165-nova7-audio
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run format
+      - run: npm run build
+      - run: npm run validate
+      - run: git diff --check
+      - name: Commit synchronized candidate
+        run: |
+          git add -u
+          git diff --cached --check
+          if git diff --cached --quiet; then
+            echo 'Candidate already synchronized.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+users.noreply.github.com'
+          git commit -m 'build(release): sync anti-repeat boss fix in 1.27.165'
+          git fetch origin integration/nova-wing-release-165-nova7-audio
+          git rebase origin/integration/nova-wing-release-165-nova7-audio
+          git push origin HEAD:integration/nova-wing-release-165-nova7-audio
