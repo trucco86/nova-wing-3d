@@ -7,6 +7,7 @@
 - Áudio: reforça o impacto dos disparos da nave e do mecha, com transiente mecânico e controle da energia sustentada.
 - Plasma Titan: adiciona camadas de impacto metálico, médios e graves com limites de ganho e vozes.
 - Inclui testes Node e browser para acabamento da nave, mix de rajadas, orçamento de vozes, mute e headroom.
+- Incorpora a rota maglev horizontal contínua preparada na candidata 1.27.164, consolidando as duas entregas em uma release.
 - Candidata em validação; avaliação visual e auditiva humana, CI completa e homologação mobile ainda pendentes.
 
 ## 1.27.164 — Maglev horizontal contínuo (candidata)
