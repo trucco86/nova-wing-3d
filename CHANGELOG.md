@@ -1,5 +1,14 @@
 # Histórico
 
+## 1.27.165 — NOVA-7 e áudio de combate (candidata)
+
+- NOVA-7: amplia o acabamento traseiro com escudos térmicos, costuras e LEDs, preservando a silhueta e os limites do modelo.
+- Visual: reduz o halo da propulsão do jogador sem alterar o halo dos inimigos.
+- Áudio: reforça o impacto dos disparos da nave e do mecha, com transiente mecânico e controle da energia sustentada.
+- Plasma Titan: adiciona camadas de impacto metálico, médios e graves com limites de ganho e vozes.
+- Inclui testes Node e browser para acabamento da nave, mix de rajadas, orçamento de vozes, mute e headroom.
+- Candidata em validação; avaliação visual e auditiva humana, CI completa e homologação mobile ainda pendentes.
+
 ## 1.27.164 — Maglev horizontal contínuo (candidata)
 
 - Fase 1: substitui os trens longitudinais e o cruzamento curto por duas linhas maglev horizontais paralelas, com circulação em sentidos opostos.
