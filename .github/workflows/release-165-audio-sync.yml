@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/release-165-audio-sync.yml
       - src/audio-cues.js
+      - src/styles.css
 permissions:
   contents: write
 concurrency:
