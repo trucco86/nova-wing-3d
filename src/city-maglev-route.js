@@ -17,11 +17,8 @@ export function cityMaglevRouteX(travel, direction = 1, phase = 0) {
   if (!Number.isFinite(travel) || !Number.isFinite(phase)) return start;
   const distance = travel * CITY_MAGLEV_ROUTE.speed + phase;
   const progress =
-    ((distance % CITY_MAGLEV_ROUTE.length) + CITY_MAGLEV_ROUTE.length) %
-    CITY_MAGLEV_ROUTE.length;
-  return direction >= 0
-    ? CITY_MAGLEV_ROUTE.startX + progress
-    : CITY_MAGLEV_ROUTE.endX - progress;
+    ((distance % CITY_MAGLEV_ROUTE.length) + CITY_MAGLEV_ROUTE.length) % CITY_MAGLEV_ROUTE.length;
+  return direction >= 0 ? CITY_MAGLEV_ROUTE.startX + progress : CITY_MAGLEV_ROUTE.endX - progress;
 }
 
 export function cityMaglevOnGuideway(x) {
