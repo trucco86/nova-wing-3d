@@ -4,6 +4,7 @@ import * as T from 'three';
 import { createWorld } from '../src/visuals.js';
 import { createCityPremiumInfrastructure, createMaglevTrain } from '../src/city-premium.js';
 import { SECTORS } from '../src/campaign.js';
+import { CITY_MAGLEV_ROUTE } from '../src/city-maglev-route.js';
 
 test('City 2.5 keeps premium physical road panels, futuristic guideway and illuminated ads in Medium', () => {
   const infrastructure = createCityPremiumInfrastructure();
@@ -11,8 +12,8 @@ test('City 2.5 keeps premium physical road panels, futuristic guideway and illum
   const expectations = [
     ['city-premium-road-plates', 760],
     ['city-premium-road-lights', 380],
-    ['city-maglev-guideway-shell', 180],
-    ['city-maglev-guideway-lights', 180],
+    ['city-maglev-guideway-shell', 184],
+    ['city-maglev-guideway-lights', 186],
     ['city-maglev-supports', 90],
   ];
   for (const [name, count] of expectations) {
@@ -33,9 +34,13 @@ test('City 2.5 keeps premium physical road panels, futuristic guideway and illum
   const track = infrastructure.getObjectByName('city-maglev-guideway-shell');
   track.getMatrixAt(0, matrix);
   matrix.decompose(position, q, scale);
-  assert.equal(Math.abs(position.x), 80, 'guideway aligns with maglev train path');
-  assert.ok(position.y > 28 && position.y < 34);
-  assert.ok(infrastructure.getObjectByName('city-maglev-supports').count > 60);
+  assert.ok(position.x < -440, 'horizontal guideway begins beyond the visible city edge');
+  assert.equal(position.y, 59);
+  assert.ok(CITY_MAGLEV_ROUTE.lanes.includes(position.z), 'both horizontal lanes are present');
+  assert.ok(scale.x > 20 && scale.z > 18, 'track segments overlap into a continuous deck');
+  assert.deepEqual(track.userData.terminalXs, [-460, 460]);
+  assert.equal(track.userData.orientation, 'horizontal');
+  assert.equal(infrastructure.getObjectByName('city-maglev-supports').count, 90);
   const premium = infrastructure.getObjectByName('city-premium-high-details');
   assert.equal(premium.visible, false);
   assert.ok(premium.getObjectByName('city-premium-road-detail').count > 100);
@@ -85,11 +90,19 @@ test('City 2.5 renders in both modes, animates first visible pass, and leaves no
   assert.equal(infrastructure.visible, true);
   assert.equal(high.visible, false);
   const train = city.getObjectByName('city-maglev-east');
-  assert.ok(train.visible, 'guaranteed opening pass must be visible in Medium');
-  assert.ok(train.position.z > -350);
+  const opposing = city.getObjectByName('city-maglev-west');
+  assert.ok(train.visible, 'eastbound opening train is enabled in Medium');
+  assert.equal(train.position.x, CITY_MAGLEV_ROUTE.startX);
+  assert.equal(train.position.y, CITY_MAGLEV_ROUTE.height);
+  assert.equal(train.position.z, CITY_MAGLEV_ROUTE.eastTrackZ);
+  assert.equal(train.rotation.y, -Math.PI / 2, 'nose faces the eastbound direction');
+  assert.equal(opposing.position.x, CITY_MAGLEV_ROUTE.endX);
+  const eastStart = train.position.x;
+  const westStart = opposing.position.x;
   world.update(1, 1, 48, true);
-  assert.ok(train.position.z > -350 && train.position.z < 0);
-  assert.equal(city.getObjectByName('city-maglev-west').visible, false);
+  assert.ok(train.position.x > eastStart, 'eastbound train travels horizontally to the right');
+  assert.ok(opposing.position.x < westStart, 'westbound train travels horizontally to the left');
+  assert.equal(opposing.visible, false);
   world.setGraphicsQuality('high');
   assert.equal(high.visible, true);
   assert.equal(far.getObjectByName('city-premium-high-details').visible, true);

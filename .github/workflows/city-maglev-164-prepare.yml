@@ -1,0 +1,64 @@
+name: Prepare horizontal maglev route 1.27.164
+on:
+  push:
+    branches:
+      - fix/city-maglev-horizontal-continuity-20261202
+    paths:
+      - .github/workflows/city-maglev-164-prepare.yml
+      - src/city-maglev-route.js
+      - src/city-premium.js
+      - src/city-commerce.js
+      - src/visuals.js
+      - tests/city-maglev-route.test.mjs
+      - tests/city-2-3-horizon-traffic.test.mjs
+      - tests/city-2-5-premium.test.mjs
+      - tests/city-2-7-retail-orbit.test.mjs
+      - tests/city-32-living.test.mjs
+      - tests/qa145-scene-draw-inventory.test.mjs
+      - tests/dynamic-scene.js
+      - tests/browser/city-maglev-horizontal-route.spec.mjs
+      - specs/city-2-8-horizontal-maglev-route.md
+      - releases/1.27.164.md
+permissions:
+  contents: write
+concurrency:
+  group: city-maglev-164-prepare
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'trucco86/nova-wing-3d'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: fix/city-maglev-horizontal-continuity-20261202
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Map repository context
+        run: npm run agent:context -- --mapa
+      - name: Prepare version before source release
+        run: npm run release:prepare -- 1.27.164
+      - run: npm run format
+      - run: npm run build
+      - run: npm run validate
+      - run: git diff --check
+      - name: Commit synchronized release artifacts
+        run: |
+          git add -u
+          git diff --cached --check
+          if git diff --cached --quiet; then
+            echo 'Release 1.27.164 artifacts are synchronized.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+users.noreply.github.com'
+          git commit -m 'build(city): prepare horizontal maglev release 1.27.164'
+          git fetch origin fix/city-maglev-horizontal-continuity-20261202
+          git rebase origin/fix/city-maglev-horizontal-continuity-20261202
+          git push origin HEAD:fix/city-maglev-horizontal-continuity-20261202

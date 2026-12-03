@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { CITY_MAGLEV_ROUTE, cityMaglevRouteX } from './city-maglev-route.js';
 
 // City 2.5: premium, repeatable environment assets built without downloaded
 // textures, collisions, network access or animation dependencies.
@@ -231,6 +232,42 @@ export function createMaglevTrain(side) {
   return train;
 }
 
+export function createCityMaglevTrains() {
+  const east = createMaglevTrain(1);
+  east.userData.role = 'maglev-horizontal';
+  east.userData.routeDirection = 1;
+  east.userData.routePhase = 0;
+  east.userData.routeAxis = 'x';
+  east.position.set(
+    CITY_MAGLEV_ROUTE.startX,
+    CITY_MAGLEV_ROUTE.height,
+    CITY_MAGLEV_ROUTE.eastTrackZ,
+  );
+  east.rotation.y = -Math.PI / 2;
+
+  const west = createMaglevTrain(-1);
+  west.userData.role = 'maglev-horizontal';
+  west.userData.routeDirection = -1;
+  west.userData.routePhase = 0;
+  west.userData.routeAxis = 'x';
+  west.position.set(CITY_MAGLEV_ROUTE.endX, CITY_MAGLEV_ROUTE.height, CITY_MAGLEV_ROUTE.westTrackZ);
+  west.rotation.y = Math.PI / 2;
+  return [east, west];
+}
+
+export function animateCityMaglevTrains(urbanLife, travel) {
+  if (!urbanLife || !Number.isFinite(travel)) return;
+  const phase = urbanLife.userData.maglevPhase ?? 0;
+  for (const train of urbanLife.children) {
+    if (train.userData.role !== 'maglev-horizontal') continue;
+    train.position.x = cityMaglevRouteX(
+      travel,
+      train.userData.routeDirection,
+      phase + (train.userData.routePhase ?? 0),
+    );
+  }
+}
+
 export function createCityPremiumInfrastructure() {
   const g = new T.Group();
   g.name = 'city-premium-infrastructure';
@@ -283,25 +320,41 @@ export function createCityPremiumInfrastructure() {
     }
   }
 
-  // Real elevated guideways: stable deck, underslung spine, dual side rails,
-  // regularly spaced braces, lit markings and ground-supported piers.
-  // Align exactly with the train's ±80 path and y=36 vertical placement.
-  for (const side of [-1, 1]) {
-    for (let segment = 0; segment < 45; segment++) {
-      const z = -22 - segment * 42;
-      const x = side * 80;
-      at(trackEdge, 'edges', x, 32.65, z, 17, 1.4, 41.4);
-      at(trackEdge, 'edges', x, 29.1, z, 7, 5.2, 41.4);
-      at(trackGlow, 'trackLight', x - 8, 33.5, z, 0.65, 0.45, 40.8);
-      at(trackGlow, 'trackLight', x + 8, 33.5, z, 0.65, 0.45, 40.8);
-      if (segment % 3 === 0) {
-        at(trackSupports, 'supports', x + side * 11, 11.1, z, 5.5, 37.0, 8.2);
-        at(trackSupports, 'supports', x + side * 5.5, 29.8, z, 15.5, 3.1, 7.0);
-        at(trackSupports, 'supports', x + side * 11, -5.6, z, 12, 2.8, 13.2);
+  // Two continuous horizontal guideways cross the city from portal to portal.
+  // The paired tracks support opposing trains and extend beyond the camera view.
+  for (const z of CITY_MAGLEV_ROUTE.lanes) {
+    for (let segment = 0; segment < CITY_MAGLEV_ROUTE.trackSegments; segment++) {
+      const x = -CITY_MAGLEV_ROUTE.trackHalfLength + 10 + segment * 20;
+      at(trackEdge, 'edges', x, 59, z, 20.8, 1.4, 19.5);
+      at(trackEdge, 'edges', x, 55.4, z, 20.8, 5.2, 7.2);
+      at(trackGlow, 'trackLight', x, 60.05, z - 7.2, 20.6, 0.42, 0.7);
+      at(trackGlow, 'trackLight', x, 60.05, z + 7.2, 20.6, 0.42, 0.7);
+      if (segment % 2 === 0) at(roadFine, 'fine', x, 59.8, z, 12.2, 0.12, 0.55);
+      if (segment > 0 && segment < 45 && segment % 3 === 0) {
+        at(trackSupports, 'supports', x, 25, z - 12, 5.5, 68, 6.2);
+        at(trackSupports, 'supports', x, 25, z + 12, 5.5, 68, 6.2);
+        at(trackSupports, 'supports', x, 59, z, 7.2, 3.2, 32);
       }
-      if (segment % 2 === 0) at(roadFine, 'fine', x, 33.58, z, 12.2, 0.12, 0.55);
     }
   }
+  // Portal gantries anchor both ends; the route continues outside the camera
+  // frustum so trains enter and leave through a real structure, not a cutoff.
+  for (const end of [-1, 1]) {
+    const x = end * CITY_MAGLEV_ROUTE.trackHalfLength;
+    at(trackSupports, 'supports', x, 25, -320, 7, 68, 7);
+    at(trackSupports, 'supports', x, 25, -410, 7, 68, 7);
+    at(trackSupports, 'supports', x, 59, -365, 7, 3.2, 96);
+    at(trackGlow, 'trackLight', x, 62.2, -365, 4.8, 0.55, 88);
+  }
+  trackEdge.userData.visualOnly = true;
+  trackEdge.userData.orientation = 'horizontal';
+  trackEdge.userData.lanes = [...CITY_MAGLEV_ROUTE.lanes];
+  trackEdge.userData.terminalXs = [
+    -CITY_MAGLEV_ROUTE.trackHalfLength,
+    CITY_MAGLEV_ROUTE.trackHalfLength,
+  ];
+  trackGlow.userData.orientation = 'horizontal';
+  trackSupports.userData.terminalCount = 2;
   for (const [mesh, key, parent] of [
     [roadPlates, 'plates', g],
     [roadGlow, 'lights', g],
