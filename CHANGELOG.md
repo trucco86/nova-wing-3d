@@ -1,5 +1,26 @@
 # Histórico
 
+## 1.27.165 — Maglev, NOVA-7, áudio e combate (candidata)
+
+- Fase 1: duas linhas maglev horizontais paralelas, terminais físicos e estação NOVA TRANSIT alinhada, com circulação contínua entre portais.
+- NOVA-7: acabamento traseiro com escudos térmicos, costuras e LEDs, preservando a silhueta e os limites do modelo.
+- Visual: reduz o halo da propulsão do jogador sem alterar o halo dos inimigos.
+- Áudio: reforça os impactos dos disparos da nave e do mecha; Plasma Titan recebe camadas metálicas, médias e graves.
+- Carga de plasma permanece mais contida que o impacto de liberação, mantendo a hierarquia sonora sem elevar o pico de volume.
+- Chefes: adaptação alterna ataques físicos repetidos do Couraçado Ômega e de Marvin em ciclos consecutivos.
+- HUD: cartão de chefe é reposicionado em mobile paisagem para não encobrir os marcadores de pontos fracos.
+- Testes: rota maglev, estação, modelo NOVA-7, mix de áudio, headroom, limite de vozes, alternância de ataques e sobreposição persistente de HUD.
+- Candidata em validação; homologação visual e auditiva humana e CI final ainda pendentes. Android/iOS nativos não fazem parte desta rodada.
+
+## 1.27.164 — Maglev horizontal contínuo (candidata)
+
+- Fase 1: substitui os trens longitudinais e o cruzamento curto por duas linhas maglev horizontais paralelas, com circulação em sentidos opostos.
+- Os trilhos cobrem 920 unidades e terminam em pórticos físicos fora do enquadramento; cada trem percorre a rota completa de um portal ao outro antes de reiniciar fora da tela.
+- A estação NOVA TRANSIT foi reorientada com duas plataformas laterais alinhadas às novas linhas, sem deixar a antiga estação longitudinal desconectada.
+- Movimento determinístico por distância, sem teletransporte no trecho visível; Pause, reset e presets gráficos preservados.
+- Mantém três vagões, veículos terrestres/aéreos, corredor de voo e ausência de novos colisores.
+- Candidata 1.27.164: CI completa, capturas WebGL desktop/mobile e homologação visual ainda pendentes.
+
 ## 1.27.163 — Campaign Pilot e travessia do corredor de asteroides
 
 - Adiciona jogador sintético para progressão de campanha, decisões de combate e compras.
