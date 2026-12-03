@@ -1,14 +1,16 @@
 # Histórico
 
-## 1.27.165 — NOVA-7 e áudio de combate (candidata)
+## 1.27.165 — Maglev, NOVA-7, áudio e combate (candidata)
 
-- NOVA-7: amplia o acabamento traseiro com escudos térmicos, costuras e LEDs, preservando a silhueta e os limites do modelo.
+- Fase 1: duas linhas maglev horizontais paralelas, terminais físicos e estação NOVA TRANSIT alinhada, com circulação contínua entre portais.
+- NOVA-7: acabamento traseiro com escudos térmicos, costuras e LEDs, preservando a silhueta e os limites do modelo.
 - Visual: reduz o halo da propulsão do jogador sem alterar o halo dos inimigos.
-- Áudio: reforça o impacto dos disparos da nave e do mecha, com transiente mecânico e controle da energia sustentada.
-- Plasma Titan: adiciona camadas de impacto metálico, médios e graves com limites de ganho e vozes.
-- Inclui testes Node e browser para acabamento da nave, mix de rajadas, orçamento de vozes, mute e headroom.
-- Incorpora a rota maglev horizontal contínua preparada na candidata 1.27.164, consolidando as duas entregas em uma release.
-- Candidata em validação; avaliação visual e auditiva humana, CI completa e homologação mobile ainda pendentes.
+- Áudio: reforça os impactos dos disparos da nave e do mecha; Plasma Titan recebe camadas metálicas, médias e graves.
+- Carga de plasma permanece mais contida que o impacto de liberação, mantendo a hierarquia sonora sem elevar o pico de volume.
+- Chefes: adaptação alterna ataques físicos repetidos do Couraçado Ômega e de Marvin em ciclos consecutivos.
+- HUD: cartão de chefe é reposicionado em mobile paisagem para não encobrir os marcadores de pontos fracos.
+- Testes: rota maglev, estação, modelo NOVA-7, mix de áudio, headroom, limite de vozes, alternância de ataques e sobreposição persistente de HUD.
+- Candidata em validação; homologação visual e auditiva humana e CI final ainda pendentes. Android/iOS nativos não fazem parte desta rodada.
 
 ## 1.27.164 — Maglev horizontal contínuo (candidata)
 
