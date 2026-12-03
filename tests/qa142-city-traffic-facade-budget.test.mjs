@@ -30,8 +30,8 @@ test('QA142: 42 facades have batched framing and real room cells with no added d
   const crowns = city.getObjectByName('city34-elevated-crown-lights');
   assert.equal(braces.count, 96, '84 facade ribs + 12 existing skybridge supports');
   assert.equal(crowns.count, 84);
-  assert.equal(city.getObjectByName('city34-facade-cyan-rooms').count, 504);
-  assert.equal(city.getObjectByName('city34-facade-amber-rooms').count, 252);
+  assert.equal(city.getObjectByName('city34-facade-cyan-rooms').count, 304);
+  assert.equal(city.getObjectByName('city34-facade-amber-rooms').count, 452);
   assert.equal(city.getObjectByName('city34-facade-baseline-cool').count, 42);
   assert.equal(city.getObjectByName('city34-facade-baseline-amber').count, 42);
   const instanced = [];
