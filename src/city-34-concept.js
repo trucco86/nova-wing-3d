@@ -49,23 +49,23 @@ export function createCity34Concept() {
   towers.name = 'city34-deep-architectural-towers';
   const glazing = new T.InstancedMesh(unit, glass(), 45);
   glazing.name = 'city34-tower-glazing';
-  const crowns = new T.InstancedMesh(unit, accent('#58dfff'), 96);
+  const crowns = new T.InstancedMesh(unit, accent('#e6d2ad'), 96);
   crowns.name = 'city34-elevated-crown-lights';
   const warmLights = new T.InstancedMesh(unit, accent('#ffbd77'), 310);
   warmLights.name = 'city34-facade-amber-rooms';
-  const coolLights = new T.InstancedMesh(unit, accent('#7cdeff'), 540);
+  const coolLights = new T.InstancedMesh(unit, accent('#d8e0df'), 540);
   coolLights.name = 'city34-facade-cyan-rooms';
   // Two occupied window bands on EVERY distant tower, even in Medium mode.
   // Two instanced draws replace 84 individual lit meshes and ensure the
   // first half of the city is not the only part that receives lighting.
   const occupiedWarm = new T.InstancedMesh(unit, accent('#ffd3a0'), 42);
   occupiedWarm.name = 'city34-facade-baseline-amber';
-  const occupiedCool = new T.InstancedMesh(unit, accent('#b6edff'), 42);
+  const occupiedCool = new T.InstancedMesh(unit, accent('#dce5e2'), 42);
   occupiedCool.name = 'city34-facade-baseline-cool';
   // The structural ribs share the existing bridge's metal draw.
   const bridges = new T.InstancedMesh(unit, architecture(), 110);
   bridges.name = 'city34-multilevel-skybridges';
-  const bridgeLights = new T.InstancedMesh(unit, accent('#4ef5df'), 36);
+  const bridgeLights = new T.InstancedMesh(unit, accent('#d9bd8b'), 36);
   bridgeLights.name = 'city34-bridge-wayfinding-lights';
   let n = 0,
     g = 0,
@@ -130,7 +130,10 @@ export function createCity34Concept() {
           // Three individual occupied rooms per floor, rather than one
           // bright horizontal stripe. These stay High-only on mobile.
           for (const col of [-1, 0, 1]) {
-            const target = (i + level + col + tier) % 3 === 0 ? warmLights : coolLights;
+            // Warm occupied rooms lead the composition; neutral white rooms provide
+            // architectural contrast. Saturated cyan remains reserved for ads
+            // and selected navigation cues instead of filling most windows.
+            const target = (i * 2 + level + col + tier) % 5 < 3 ? warmLights : coolLights;
             const index = target === warmLights ? w++ : cl++;
             instance(
               target,
