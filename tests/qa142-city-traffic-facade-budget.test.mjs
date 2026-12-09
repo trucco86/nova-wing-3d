@@ -34,7 +34,11 @@ test('QA142: 42 facades have batched framing and warm-dominant room cells with n
   assert.equal(crowns.count, 84);
   assert.equal(neutralRooms.count, 304);
   assert.equal(warmRooms.count, 452);
-  assert.equal(warmRooms.count + neutralRooms.count, 756, 'all High-detail room cells remain present');
+  assert.equal(
+    warmRooms.count + neutralRooms.count,
+    756,
+    'all High-detail room cells remain present',
+  );
   assert.ok(warmRooms.count > neutralRooms.count, 'warm rooms should dominate neutral rooms');
   assert.equal(city.getObjectByName('city34-facade-baseline-cool').count, 42);
   assert.equal(city.getObjectByName('city34-facade-baseline-amber').count, 42);
