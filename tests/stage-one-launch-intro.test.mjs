@@ -211,7 +211,6 @@ test('exterior runway parallax continues after the gate and fades before live ga
   intro.destroy();
 });
 
-
 test('real player fighter never blinks during launch; normal invulnerability feedback resumes after handoff', () => {
   for (const invuln of [3, 2.75, 2.5, 1.25, 0.5, 0.01]) {
     assert.equal(
