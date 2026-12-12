@@ -1,6 +1,9 @@
 name: Source repair check
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - polish/stage1-lighting-1.27.166
   pull_request:
 permissions:
   contents: write
