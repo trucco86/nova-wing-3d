@@ -1,5 +1,13 @@
 # Histórico
 
+## 1.27.166 — Iluminação arquitetônica quente da Fase 1
+
+- Cidade: prioriza janelas âmbar e luzes arquitetônicas quentes, usando branco neutro como contraste e reduzindo o ciano dominante nas fachadas.
+- Preserva os 756 pontos de luz de salas em High, os 84 pontos de ocupação em Medium e os nove lotes instanciados, sem criar colisores.
+- Mantém a geometria, o tráfego, os trilhos maglev e a jogabilidade inalterados.
+- Testes de regressão cobrem dominância âmbar, contagem total de salas, LOD e ausência de colisores.
+- Candidata em preparação: build sincronizado, validação completa, Playwright desktop/mobile e comparação visual High/Medium ainda pendentes.
+
 ## 1.27.165 — Maglev, NOVA-7, áudio e combate (candidata)
 
 - Fase 1: duas linhas maglev horizontais paralelas, terminais físicos e estação NOVA TRANSIT alinhada, com circulação contínua entre portais.

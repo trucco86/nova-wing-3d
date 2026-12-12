@@ -8,6 +8,7 @@ import {
   firstStageLaunchAt,
   firstStageLaunchWingPose,
   createFirstStageLaunchIntro,
+  shouldRenderPlayerDuringLaunch,
 } from '../src/stage-one-launch-intro.js';
 
 test('stage-one opening has exactly three clear moments and no reverse shot', () => {
@@ -208,4 +209,29 @@ test('exterior runway parallax continues after the gate and fades before live ga
   assert.ok(lights.material.opacity < 0.001);
   intro.finish();
   intro.destroy();
+});
+
+test('real player fighter never blinks during launch; normal invulnerability feedback resumes after handoff', () => {
+  for (const invuln of [3, 2.75, 2.5, 1.25, 0.5, 0.01]) {
+    assert.equal(
+      shouldRenderPlayerDuringLaunch({ launchActive: true, invuln }),
+      true,
+      'cinematic must keep the selected player fighter continuously visible',
+    );
+  }
+  assert.equal(
+    shouldRenderPlayerDuringLaunch({ launchActive: false, invuln: 2.75 }),
+    false,
+    'normal gameplay keeps the existing invulnerability blink cadence',
+  );
+  assert.equal(
+    shouldRenderPlayerDuringLaunch({ launchActive: false, invuln: 2.5 }),
+    true,
+    'normal gameplay restores the original alternating visibility',
+  );
+  assert.equal(
+    shouldRenderPlayerDuringLaunch({ launchActive: false, cameraMode: 'cockpit', invuln: 0 }),
+    false,
+    'cockpit camera retains its existing player-visibility behavior',
+  );
 });
