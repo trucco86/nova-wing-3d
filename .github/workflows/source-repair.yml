@@ -30,16 +30,16 @@ jobs:
         run: git diff -- src tools tests specs docs skills .github README.md
       - name: Validate repaired workspace
         run: npm run validate
-      - name: Commit synchronized build output
+      - name: Commit formatting and synchronized build output
         run: |
-          if ! git diff --quiet -- index.html; then
+          if ! git diff --quiet; then
             git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add index.html
-            git commit -m "build: synchronize v1.27.166 generated index"
+            git config user.email "41898282+users.noreply.github.com"
+            git add -u
+            git commit -m "style: apply repository formatting and sync build"
             git push origin HEAD:refs/heads/${{ github.head_ref || github.ref_name }}
           else
-            echo "Generated index is already synchronized."
+            echo "Workspace is already formatted and generated index is synchronized."
           fi
       - name: Upload generated index for review
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
