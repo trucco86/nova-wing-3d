@@ -78,9 +78,13 @@ export function createVisionPolicy({
   const apiUrl = parseEndpoint(endpoint);
 
   return async (observation, recentActions = [], { profile = 'casual', step = 0 } = {}) => {
-    if (!observation?.screenshot) throw new Error('Observation must include a screenshot path');
+    if (!observation?.screenshot) {
+      throw new Error('Observation must include a screenshot path');
+    }
     const image = await readFile(observation.screenshot);
-    if (image.length > maxImageBytes) throw new Error('Observation screenshot exceeds configured size limit');
+    if (image.length > maxImageBytes) {
+      throw new Error('Observation screenshot exceeds configured size limit');
+    }
 
     const prompt = [
       'You are the player controller for Nova Wing, a browser rail shooter.',
@@ -137,10 +141,14 @@ export function createVisionPolicy({
       }
       const payload = await response.json();
       const content = payload?.choices?.[0]?.message?.content;
-      if (typeof content !== 'string') throw new Error('Vision policy provider response has no assistant content');
+      if (typeof content !== 'string') {
+        throw new Error('Vision policy provider response has no assistant content');
+      }
       return validateDecision(extractJson(content));
     } catch (error) {
-      if (error.name === 'AbortError') throw new Error(`Vision policy timed out after ${timeoutMs}ms`);
+      if (error.name === 'AbortError') {
+        throw new Error(`Vision policy timed out after ${timeoutMs}ms`, { cause: error });
+      }
       throw error;
     } finally {
       clearTimeout(timeout);
