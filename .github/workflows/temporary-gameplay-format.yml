@@ -1,0 +1,42 @@
+name: Temporary gameplay PR formatting repair
+
+on:
+  push:
+    branches:
+      - feat/gameplay-agent-m1-runtime
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/gameplay-agent-m1-runtime
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Format only the six files rejected by validation
+        run: |
+          npx prettier --write \
+            tools/gameplay-player-runtime.mjs \
+            tools/gameplay-vision-policy.mjs \
+            tools/run-gameplay-player.mjs \
+            tests/gameplay-player-runtime.test.mjs \
+            tests/gameplay-vision-policy.test.mjs \
+            specs/gameplay-agent-autonomous-player.md
+      - name: Remove temporary workflow and commit formatting
+        run: |
+          rm .github/workflows/temporary-gameplay-format.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tools/gameplay-player-runtime.mjs tools/gameplay-vision-policy.mjs tools/run-gameplay-player.mjs tests/gameplay-player-runtime.test.mjs tests/gameplay-vision-policy.test.mjs specs/gameplay-agent-autonomous-player.md .github/workflows/temporary-gameplay-format.yml
+          if ! git diff --cached --quiet; then
+            git commit -m "style(gameplay-agent): apply repository formatting"
+            git push origin HEAD:feat/gameplay-agent-m1-runtime
+          fi
