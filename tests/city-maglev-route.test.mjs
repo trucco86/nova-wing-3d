@@ -21,9 +21,14 @@ test('route wrap occurs only after the full train clears the guideway and camera
   const cameraDistance = 377;
   const desktopHalfWidth = Math.tan((64 * Math.PI) / 360) * cameraDistance * (1366 / 768);
   const nearestTrainEdge = Math.abs(CITY_MAGLEV_ROUTE.startX) - CITY_MAGLEV_ROUTE.trainHalfLength;
+  const portalClearance =
+    Math.abs(CITY_MAGLEV_ROUTE.startX) -
+    CITY_MAGLEV_ROUTE.trainHalfLength -
+    CITY_MAGLEV_ROUTE.trackHalfLength;
   assert.ok(nearestTrainEdge > desktopHalfWidth + 20);
   assert.ok(CITY_MAGLEV_ROUTE.startX < -CITY_MAGLEV_ROUTE.trackHalfLength);
   assert.ok(CITY_MAGLEV_ROUTE.endX > CITY_MAGLEV_ROUTE.trackHalfLength);
+  assert.ok(portalClearance >= 12, 'the complete train must clear the portal before route wrap');
   assert.equal(cityMaglevOnGuideway(CITY_MAGLEV_ROUTE.startX), false);
   assert.equal(cityMaglevOnGuideway(CITY_MAGLEV_ROUTE.endX), false);
 
