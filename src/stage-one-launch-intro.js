@@ -12,8 +12,9 @@ export function shouldRenderPlayerDuringLaunch({
   robotTransition = 0,
   boosting = false,
   invuln = 0,
+  spawnGraceRemaining = 0,
 } = {}) {
-  if (launchActive) return true;
+  if (launchActive || spawnGraceRemaining > 0) return true;
   return (
     cameraMode !== 'cockpit' &&
     (robotMode ||
