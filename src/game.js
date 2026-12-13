@@ -750,6 +750,7 @@ export function createGame({
     petWave = 0,
     obstacleCd = 0,
     invuln = 0,
+    spawnVisibilityGrace = 0,
     roll = 0,
     rollCd = 0,
     rollHeld = false,
@@ -1707,6 +1708,7 @@ export function createGame({
     charge = 0;
     chargeLatch = false;
     invuln = 3;
+    spawnVisibilityGrace = 3;
     energy = 100;
     hp = Math.min(maxHp(), hp + 30);
     if (resupply) bombs = Math.min(dynamicFlight ? 8 : 5, bombs + 1);
@@ -4527,6 +4529,7 @@ export function createGame({
     // after the cinematic handoff to playable flight.
     player.visible = shouldRenderPlayerDuringLaunch({
       launchActive: firstStageIntro?.active,
+      spawnGraceRemaining: spawnVisibilityGrace,
       cameraMode,
       robotMode,
       robotTransition,
@@ -4948,6 +4951,7 @@ export function createGame({
             ? ' · ESTASE ' + Math.ceil(stasis) + 's'
             : '');
     }
+    spawnVisibilityGrace = Math.max(0, spawnVisibilityGrace - dt);
     invuln -= dt;
     rollCd -= dt;
     // Dash timer is advanced inside piloting, never by a separate wall clock.
