@@ -159,7 +159,7 @@ test('horizontal maglevs enter through portals, cross the portrait camera and fr
   assert.ok(main.getObjectByName('city-maglev-campaign-side-panel')?.material.map?.isTexture);
   assert.ok(guideway?.isInstancedMesh);
   assert.equal(guideway.userData.orientation, 'horizontal');
-  assert.deepEqual(guideway.userData.terminalXs, [-460, 460]);
+  assert.deepEqual(guideway.userData.terminalXs, [-520, 520]);
   assert.equal(main.position.x, -518, 'eastbound train starts beyond the left portal');
   assert.equal(opposing.position.x, 518, 'westbound train starts beyond the right portal');
   assert.equal(main.position.z, -345);
