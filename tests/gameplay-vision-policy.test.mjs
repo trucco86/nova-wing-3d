@@ -113,3 +113,43 @@ test('vision policy enforces screenshot size limit before network call', async (
     await f.cleanup();
   }
 });
+
+
+test('vision policy accepts normalized mobile tap decisions', async () => {
+  const f = await fixture();
+  try {
+    const decide = createVisionPolicy({
+      ...base,
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({
+          choices: [{ message: { content: '{"type":"tap","x":0.42,"y":0.76,"rationale":"Tap visible fire control"}' } }],
+        }),
+      }),
+    });
+    const result = await decide({ screenshot: f.screenshot }, [], { device: 'mobile' });
+    assert.equal(result.type, 'tap');
+    assert.equal(result.x, 0.42);
+    assert.equal(result.y, 0.76);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test('vision policy rejects mobile tap coordinates outside screenshot bounds', async () => {
+  const f = await fixture();
+  try {
+    const decide = createVisionPolicy({
+      ...base,
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({
+          choices: [{ message: { content: '{"type":"tap","x":1.2,"y":0.5}' } }],
+        }),
+      }),
+    });
+    await assert.rejects(decide({ screenshot: f.screenshot }), /normalized x and y/);
+  } finally {
+    await f.cleanup();
+  }
+});
