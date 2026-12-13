@@ -8,9 +8,24 @@ import { join } from 'node:path';
  * never receive game objects, fixture APIs, snapshots, or internal telemetry.
  */
 const allowedKeys = new Set([
-  'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-  'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'KeyQ', 'KeyE',
-  'KeyZ', 'KeyB', 'KeyX', 'KeyV', 'Escape', 'KeyP',
+  'Space',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'KeyW',
+  'KeyA',
+  'KeyS',
+  'KeyD',
+  'ShiftLeft',
+  'KeyQ',
+  'KeyE',
+  'KeyZ',
+  'KeyB',
+  'KeyX',
+  'KeyV',
+  'Escape',
+  'KeyP',
 ]);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -24,20 +39,28 @@ export async function observePlayerSurface(page, step, outputDir) {
     const isVisible = (element) => {
       const style = getComputedStyle(element);
       const rect = element.getBoundingClientRect();
-      return style.visibility !== 'hidden' &&
+      return (
+        style.visibility !== 'hidden' &&
         style.display !== 'none' &&
-        rect.width > 0 && rect.height > 0;
+        rect.width > 0 &&
+        rect.height > 0
+      );
     };
     const controls = [...document.querySelectorAll('button,[role="button"],input,select')]
       .filter(isVisible)
       .slice(0, 80)
       .map((element) => ({
         role: element.getAttribute('role') || element.tagName.toLowerCase(),
-        name: (element.getAttribute('aria-label') ||
+        name: (
+          element.getAttribute('aria-label') ||
           element.getAttribute('title') ||
           element.innerText ||
           element.value ||
-          '').trim().replace(/\s+/g, ' ').slice(0, 120),
+          ''
+        )
+          .trim()
+          .replace(/\s+/g, ' ')
+          .slice(0, 120),
         disabled: Boolean(element.disabled),
       }));
     return {
@@ -65,7 +88,8 @@ export async function executePlayerAction(page, action) {
   if (action.type === 'stop') return { type: 'stop', reason: action.reason || 'policy-stop' };
 
   if (action.type === 'click') {
-    if (!action.name || typeof action.name !== 'string') throw new Error('Click action requires an accessible name');
+    if (!action.name || typeof action.name !== 'string')
+      throw new Error('Click action requires an accessible name');
     const button = page.getByRole('button', { name: action.name, exact: true }).first();
     if (!(await button.isVisible().catch(() => false))) {
       throw new Error(`Visible button not found: ${action.name}`);
@@ -129,7 +153,9 @@ export async function runPlayerSession({
   const actions = [];
   const observations = [];
   const errors = [];
-  page.on('pageerror', (error) => errors.push({ at: new Date().toISOString(), message: error.message }));
+  page.on('pageerror', (error) =>
+    errors.push({ at: new Date().toISOString(), message: error.message }),
+  );
   const startedAt = new Date().toISOString();
   let status = 'REVIEW_REQUIRED';
   let stopReason = 'step-limit';
