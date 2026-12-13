@@ -7,6 +7,8 @@
 - Mantém a geometria, o tráfego, os trilhos maglev e a jogabilidade inalterados.
 - Testes de regressão cobrem dominância âmbar, contagem total de salas, LOD e ausência de colisores.
 - Candidata em preparação: build sincronizado, validação completa, Playwright desktop/mobile e comparação visual High/Medium ainda pendentes.
+- Maglev: trilhos estendidos até portais em ±520; a rota só reinicia após a composição de três vagões ultrapassar o portal com margem mínima de 12 unidades.
+- Decolagem: nave sem piscar durante a proteção inicial de três segundos após a cinemática; feedback de invulnerabilidade em combate permanece inalterado.
 
 ## 1.27.165 — Maglev, NOVA-7, áudio e combate (candidata)
 
