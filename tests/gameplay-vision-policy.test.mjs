@@ -114,7 +114,6 @@ test('vision policy enforces screenshot size limit before network call', async (
   }
 });
 
-
 test('vision policy accepts normalized mobile tap decisions', async () => {
   const f = await fixture();
   try {
@@ -123,7 +122,13 @@ test('vision policy accepts normalized mobile tap decisions', async () => {
       fetchImpl: async () => ({
         ok: true,
         json: async () => ({
-          choices: [{ message: { content: '{"type":"tap","x":0.42,"y":0.76,"rationale":"Tap visible fire control"}' } }],
+          choices: [
+            {
+              message: {
+                content: '{"type":"tap","x":0.42,"y":0.76,"rationale":"Tap visible fire control"}',
+              },
+            },
+          ],
         }),
       }),
     });
