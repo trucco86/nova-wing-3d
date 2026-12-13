@@ -31,15 +31,21 @@ try {
     outputDir: process.env.GAMEPLAY_AGENT_OUTPUT_DIR || 'artifacts/gameplay-player',
     decide: createVisionPolicyFromEnv({ timeoutMs: timeout }),
   });
-  process.stdout.write(JSON.stringify({
-    sessionId: result.sessionId,
-    status: result.status,
-    stopReason: result.stopReason,
-    observationCount: result.observationCount,
-    actionCount: result.actionCount,
-    videoPath: result.videoPath,
-    reportPath: result.reportPath,
-  }, null, 2) + '\n');
+  process.stdout.write(
+    JSON.stringify(
+      {
+        sessionId: result.sessionId,
+        status: result.status,
+        stopReason: result.stopReason,
+        observationCount: result.observationCount,
+        actionCount: result.actionCount,
+        videoPath: result.videoPath,
+        reportPath: result.reportPath,
+      },
+      null,
+      2,
+    ) + '\n',
+  );
   if (result.status === 'BLOCKED') process.exitCode = 2;
 } finally {
   await browser.close();
