@@ -57,7 +57,7 @@ test('maglev and evac shuttles animate independently and honor graphics, phases 
   const guideway = near.getObjectByName('city-maglev-guideway-shell');
   assert.ok(guideway?.isInstancedMesh);
   assert.equal(guideway.userData.orientation, 'horizontal');
-  assert.deepEqual(guideway.userData.terminalXs, [-460, 460]);
+  assert.deepEqual(guideway.userData.terminalXs, [-520, 520]);
   const sleepers = near.getObjectByName('city-suspended-transit');
   assert.ok(sleepers?.isInstancedMesh);
   assert.equal(sleepers.userData.orientation, 'horizontal');
