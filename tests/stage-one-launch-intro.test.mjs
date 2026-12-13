@@ -235,7 +235,7 @@ test('real player fighter never blinks during launch; normal invulnerability fee
     'normal gameplay restores the original alternating visibility',
   );
   assert.equal(
-    shouldRenderPlayerDuringLaunch({ launchActive: false, cameraMode: 'cockpit', invuln: 0 }),
+    shouldRenderPlayerDuringLaunch({ launchActive: false, cameraMode: 'cockpit', invuln: 0, spawnGraceRemaining: 2 }),
     false,
     'cockpit camera retains its existing player-visibility behavior',
   );
