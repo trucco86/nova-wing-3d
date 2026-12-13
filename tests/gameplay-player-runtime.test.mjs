@@ -48,7 +48,10 @@ test('player runtime releases a key after the requested bounded duration', async
     },
   };
   const result = await executePlayerAction(page, { type: 'key', key: 'Space', durationMs: 50 });
-  assert.deepEqual(calls, [['down', 'Space'], ['up', 'Space']]);
+  assert.deepEqual(calls, [
+    ['down', 'Space'],
+    ['up', 'Space'],
+  ]);
   assert.equal(result.durationMs, 50);
 });
 
@@ -66,7 +69,13 @@ test('player runtime maps normalized touch coordinates to viewport pixels', asyn
 
 test('player runtime rejects out-of-range touch coordinates before input', async () => {
   let called = false;
-  const page = { touchscreen: { tap: async () => { called = true; } } };
+  const page = {
+    touchscreen: {
+      tap: async () => {
+        called = true;
+      },
+    },
+  };
   await assert.rejects(
     executePlayerAction(page, { type: 'tap', x: 1.1, y: 0.5 }, { width: 390, height: 844 }),
     /normalized x and y/,
@@ -90,7 +99,10 @@ test('mobile context enables touch and uses a phone viewport', () => {
 });
 
 test('desktop context does not enable mobile emulation', () => {
-  const options = createPlayerContextOptions({ device: 'desktop', sessionDir: 'artifacts/session' });
+  const options = createPlayerContextOptions({
+    device: 'desktop',
+    sessionDir: 'artifacts/session',
+  });
   assert.deepEqual(options.viewport, { width: 1366, height: 768 });
   assert.equal(options.hasTouch, undefined);
   assert.equal(options.isMobile, undefined);
