@@ -14,7 +14,7 @@ test('two horizontal maglevs start beyond opposite portals and travel in opposit
   assert.ok(east > CITY_MAGLEV_ROUTE.startX);
   assert.ok(west < CITY_MAGLEV_ROUTE.endX);
   assert.equal(east - CITY_MAGLEV_ROUTE.startX, CITY_MAGLEV_ROUTE.endX - west);
-  assert.equal(cityMaglevRouteX(0, 1, 518), 0);
+  assert.equal(cityMaglevRouteX(0, 1, 590), 0);
 });
 
 test('route wrap occurs only after the full train clears the guideway and camera view', () => {
