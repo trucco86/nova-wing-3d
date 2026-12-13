@@ -19,11 +19,16 @@ const base = {
 };
 
 test('vision policy rejects non-HTTPS remote endpoints', () => {
-  assert.throws(() => createVisionPolicy({ ...base, endpoint: 'http://vision.example.test/api' }), /HTTPS/);
+  assert.throws(
+    () => createVisionPolicy({ ...base, endpoint: 'http://vision.example.test/api' }),
+    /HTTPS/,
+  );
 });
 
 test('vision policy accepts localhost HTTP for local providers', () => {
-  assert.doesNotThrow(() => createVisionPolicy({ ...base, endpoint: 'http://127.0.0.1:11434/v1/chat/completions' }));
+  assert.doesNotThrow(() =>
+    createVisionPolicy({ ...base, endpoint: 'http://127.0.0.1:11434/v1/chat/completions' }),
+  );
 });
 
 test('vision policy sends screenshot and visible observations to provider', async () => {
@@ -36,18 +41,34 @@ test('vision policy sends screenshot and visible observations to provider', asyn
         request = { url, options, body: JSON.parse(options.body) };
         return {
           ok: true,
-          json: async () => ({ choices: [{ message: { content: JSON.stringify({
-            type: 'key', key: 'Space', durationMs: 300, rationale: 'Fire at visible target', confidence: 0.8,
-          }) } }] }),
+          json: async () => ({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    type: 'key',
+                    key: 'Space',
+                    durationMs: 300,
+                    rationale: 'Fire at visible target',
+                    confidence: 0.8,
+                  }),
+                },
+              },
+            ],
+          }),
         };
       },
     });
-    const result = await decide({
-      screenshot: f.screenshot,
-      title: 'Nova Wing',
-      text: 'Press Space to fire',
-      controls: [{ role: 'button', name: 'Start' }],
-    }, [], { profile: 'beginner', step: 2 });
+    const result = await decide(
+      {
+        screenshot: f.screenshot,
+        title: 'Nova Wing',
+        text: 'Press Space to fire',
+        controls: [{ role: 'button', name: 'Start' }],
+      },
+      [],
+      { profile: 'beginner', step: 2 },
+    );
     assert.equal(result.type, 'key');
     assert.equal(result.confidence, 0.8);
     assert.equal(request.options.headers.authorization, 'Bearer test-secret');
@@ -82,7 +103,9 @@ test('vision policy enforces screenshot size limit before network call', async (
     const decide = createVisionPolicy({
       ...base,
       maxImageBytes: 2,
-      fetchImpl: async () => { called = true; },
+      fetchImpl: async () => {
+        called = true;
+      },
     });
     await assert.rejects(decide({ screenshot: f.screenshot }), /exceeds configured size limit/);
     assert.equal(called, false);
