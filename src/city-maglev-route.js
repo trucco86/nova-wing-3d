@@ -10,7 +10,7 @@ export const CITY_MAGLEV_ROUTE = Object.freeze({
   height: 67,
   eastTrackZ: -345,
   westTrackZ: -385,
-  trackSegments: 46,
+  trackSegments: 52,
   lanes: Object.freeze([-345, -385]),
 });
 
