@@ -220,9 +220,14 @@ test('real player fighter never blinks during launch; normal invulnerability fee
     );
   }
   assert.equal(
-    shouldRenderPlayerDuringLaunch({ launchActive: false, invuln: 2.75 }),
+    shouldRenderPlayerDuringLaunch({ launchActive: false, invuln: 2.75, spawnGraceRemaining: 0 }),
     false,
     'normal gameplay keeps the existing invulnerability blink cadence',
+  );
+  assert.equal(
+    shouldRenderPlayerDuringLaunch({ launchActive: false, invuln: 2.75, spawnGraceRemaining: 1 }),
+    true,
+    'spawn protection remains visually stable immediately after the cinematic handoff',
   );
   assert.equal(
     shouldRenderPlayerDuringLaunch({ launchActive: false, invuln: 2.5 }),
