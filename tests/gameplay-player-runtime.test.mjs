@@ -51,14 +51,20 @@ test('player runtime releases a key after the requested bounded duration', async
     key: 'Space',
     durationMs: 50,
   });
-  assert.deepEqual(calls, [['down', 'Space'], ['up', 'Space']]);
+  assert.deepEqual(calls, [
+    ['down', 'Space'],
+    ['up', 'Space'],
+  ]);
   assert.equal(result.durationMs, 50);
 });
 
 test('player runtime can stop with an explicit reason', async () => {
-  const result = await executePlayerAction({}, {
-    type: 'stop',
-    reason: 'no-safe-action',
-  });
+  const result = await executePlayerAction(
+    {},
+    {
+      type: 'stop',
+      reason: 'no-safe-action',
+    },
+  );
   assert.deepEqual(result, { type: 'stop', reason: 'no-safe-action' });
 });
