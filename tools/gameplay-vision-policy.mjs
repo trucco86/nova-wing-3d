@@ -42,8 +42,10 @@ function validateDecision(value) {
   if (type === 'key' && typeof value.key !== 'string') {
     throw new Error('Vision policy key action requires a key');
   }
-  if (['key', 'wait'].includes(type) &&
-      (!Number.isFinite(Number(value.durationMs)) || Number(value.durationMs) < 1)) {
+  if (
+    ['key', 'wait'].includes(type) &&
+    (!Number.isFinite(Number(value.durationMs)) || Number(value.durationMs) < 1)
+  ) {
     throw new Error('Vision policy key/wait action requires a positive durationMs');
   }
   if (type === 'stop' && value.reason != null && typeof value.reason !== 'string') {
@@ -120,19 +122,21 @@ export function createVisionPolicy({
           model,
           temperature: 0.2,
           response_format: { type: 'json_object' },
-          messages: [{
-            role: 'user',
-            content: [
-              { type: 'text', text: prompt },
-              {
-                type: 'image_url',
-                image_url: {
-                  url: `data:image/png;base64,${image.toString('base64')}`,
-                  detail: 'high',
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: prompt },
+                {
+                  type: 'image_url',
+                  image_url: {
+                    url: `data:image/png;base64,${image.toString('base64')}`,
+                    detail: 'high',
+                  },
                 },
-              },
-            ],
-          }],
+              ],
+            },
+          ],
         }),
       });
       if (!response.ok) {
