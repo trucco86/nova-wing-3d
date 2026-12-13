@@ -28,16 +28,31 @@ const browser = await chromium.launch({ headless: true });
 
 try {
   const result = await runPlayerSession({
-    browser, url, profile, device, maxSteps,
+    browser,
+    url,
+    profile,
+    device,
+    maxSteps,
     outputDir: process.env.GAMEPLAY_AGENT_OUTPUT_DIR || 'artifacts/gameplay-player',
     decide: createVisionPolicyFromEnv({ timeoutMs: timeout }),
   });
-  process.stdout.write(JSON.stringify({
-    sessionId: result.sessionId, status: result.status, stopReason: result.stopReason,
-    device: result.device, viewport: result.viewport,
-    observationCount: result.observationCount, actionCount: result.actionCount,
-    videoPath: result.videoPath, reportPath: result.reportPath,
-  }, null, 2) + '\n');
+  process.stdout.write(
+    JSON.stringify(
+      {
+        sessionId: result.sessionId,
+        status: result.status,
+        stopReason: result.stopReason,
+        device: result.device,
+        viewport: result.viewport,
+        observationCount: result.observationCount,
+        actionCount: result.actionCount,
+        videoPath: result.videoPath,
+        reportPath: result.reportPath,
+      },
+      null,
+      2,
+    ) + '\n',
+  );
   if (result.status === 'BLOCKED') process.exitCode = 2;
 } finally {
   await browser.close();
