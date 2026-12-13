@@ -9,6 +9,7 @@ O produto não é apenas uma suíte Playwright, um bot que segue uma sequência 
 ## Diagnóstico honesto do estado atual
 
 A implementação existente de Gameplay Quality Agent é uma **sonda observacional determinística**:
+
 - abre rotas de laboratório por cenário;
 - usa `window.fixture` e APIs internas de QA para avançar o tempo e consultar snapshots;
 - executa verificações predefinidas em cidade, Marte, Reator e Europa;
@@ -23,12 +24,14 @@ O agente autônomo ainda precisa ser construído. Não devemos apresentar a sond
 ### 1. Separar jogar de observar
 
 **Player Runtime**
+
 - Interage somente pela superfície que um jogador teria: viewport, pixels renderizados, texto e controles acessíveis/visíveis.
 - Envia teclado, mouse e toque pelo navegador.
 - Não consulta posições internas, HP oculto, colisores, estado de chefe, APIs de fixture ou snapshots para decidir o próximo movimento.
 - Pode manter memória da sessão e inferir estado a partir do que foi apresentado ao jogador.
 
 **Observer / Evidence Runtime**
+
 - Coleta console errors, falhas de rede, screenshots, vídeo, duração, inputs enviados e checkpoints.
 - Pode consumir telemetria de QA para explicar um achado, mas deve marcá-la como evidência privilegiada, separada da percepção do Player Runtime.
 - Nunca injeta comandos no Player Runtime nem corrige o comportamento durante uma sessão.
@@ -38,6 +41,7 @@ Essa separação evita que o agente pareça inteligente por acessar informaçõe
 ### 2. Política de jogador, não roteiro
 
 O Player Runtime recebe observações e escolhe uma ação com base em:
+
 - objetivo atual (entender menu, iniciar, sobreviver, explorar, combater, concluir);
 - sinais visíveis (HUD, inimigos, projéteis, alertas, tutorial, estado da nave);
 - perfil comportamental;
@@ -48,6 +52,7 @@ A política pode usar um modelo multimodal por trás de uma interface substituí
 ### 3. Perfis de jogadores
 
 Os perfis alteram preferências e tolerância a risco, não o acesso a informações:
+
 - **Iniciante:** explora menus, demora a reconhecer controles, usa movimentos simples, precisa de instruções claras.
 - **Casual:** procura progresso e diversão, evita repetição e não otimiza cada combate.
 - **Agressivo:** prioriza combate e avanço, aceita risco maior.
@@ -70,6 +75,7 @@ Cada perfil precisa de parâmetros versionados e sessões repetíveis. Perfis n�
 ## Contrato de sessão
 
 Cada sessão deve persistir:
+
 - `schemaVersion`, `sessionId`, data, SHA, URL/ambiente, versão do jogo;
 - dispositivo lógico, viewport, escala, perfil e configuração do Player Runtime;
 - objetivo e limites da sessão;
@@ -85,6 +91,7 @@ O relatório deve distinguir `playerObserved` (o que o jogador poderia perceber)
 ## Contrato de feedback
 
 Cada achado deve conter:
+
 - **Título e severidade:** P0 bloqueador, P1 alto, P2 médio, P3 baixo.
 - **Tipo:** defeito funcional, usabilidade, dificuldade/balanceamento, feedback visual/sonoro, performance observada ou hipótese de design.
 - **Perfil e ambiente afetados.**
@@ -101,12 +108,14 @@ O agente pode sugerir mudanças e abrir issue/PR experimental, mas não deve alt
 ## Validação de mudanças
 
 A comparação pré/pós deve manter constantes, tanto quanto possível:
+
 - SHA e configuração de cada build registrados;
 - perfil, viewport, dispositivo lógico e objetivo;
 - duração/critério de término;
 - número de repetições suficiente para separar ruído de melhoria.
 
 Medir pelo menos:
+
 - taxa de início e conclusão da jornada;
 - tempo até primeira ação bem-sucedida;
 - mortes, reinícios e bloqueios;
@@ -121,11 +130,13 @@ Não usar tempo acelerado da fixture como FPS real ou duração percebida por hu
 ## Marcos de implementação
 
 ### M0 - Contrato e separação de responsabilidades
+
 - Esta especificação.
 - Inventário explícito das capacidades determinísticas existentes.
 - Definição de interfaces entre browser control, observation, player policy, session recorder e report.
 
 ### M1 - Jogador autônomo mínimo em navegador real
+
 - Entrar pela URL normal de DEV ou PR preview.
 - Capturar screenshot e texto visível.
 - Enviar teclado/toque reais pelo Playwright.
@@ -134,16 +145,19 @@ Não usar tempo acelerado da fixture como FPS real ou duração percebida por hu
 - Começar por uma jornada curta de menu até gameplay em desktop; mobile vem em seguida.
 
 ### M2 - Perfis e exploração
+
 - Perfis iniciante, casual, agressivo e explorador.
 - Descoberta de controles e objetivos sem sequência de ações fixa.
 - Repetições e memória por build.
 
 ### M3 - Feedback crítico
+
 - Classificação de achados, evidência, reprodução e recomendação.
 - Triagem de falsos positivos e confiança calibrada.
 - Revisão humana para avaliações subjetivas.
 
 ### M4 - Validador de entregas
+
 - Rodar baseline antes e depois de uma mudança.
 - Comparar sessões equivalentes e procurar regressões cruzadas.
 - Parecer de qualidade para DEV/HML; sem aprovação automática de produção.
@@ -151,6 +165,7 @@ Não usar tempo acelerado da fixture como FPS real ou duração percebida por hu
 ## Critérios de aceite do primeiro marco executável (M1)
 
 M1 só estará concluído quando uma execução demonstrar:
+
 1. O navegador abre a URL normal do jogo, sem rota `__dynamic` ou `qa*`.
 2. O agente identifica a tela inicial a partir do que está visível.
 3. O agente descobre/inicia a jornada usando inputs reais do browser.
