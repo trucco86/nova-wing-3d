@@ -321,6 +321,26 @@ export function createCityDestructionScene() {
   signRoot.add(billboard);
   root.add(signRoot);
 
+  // A recognizable section of elevated maglev guideway falls alongside the
+  // billboard: paired rails, sleepers, deck beam, torn support and cable.
+  // Shared box geometry keeps this set piece cheap on mobile GPUs.
+  const guideway = new T.Group();
+  guideway.name = 'city-falling-guideway';
+  block(guideway, armor, 'city-guideway-deck-beam', 0, 0, 0, 18, 3.2, 34);
+  for (const side of [-1, 1]) {
+    block(guideway, orange, 'city-guideway-running-rail', side * 6.2, 2.1, 0, 0.85, 1.05, 34);
+    block(guideway, dark, 'city-guideway-power-rail', side * 8.1, 1.3, 0, 0.55, 0.7, 34);
+  }
+  for (let i = 0; i < 9; i++) {
+    block(guideway, steel(), 'city-guideway-cross-sleeper', 0, 1.55, -15 + i * 3.75, 17.5, 0.65, 1.15);
+  }
+  for ( (const side of [-1, 1])) {
+    const cable = block(guideway, orange, 'city-guideway-torn-power-cable', side * 8.8, 3.8, 3, 0.28, 0.28, 14);
+    cable.rotation.x = side * 0.18;
+  }
+  guideway.userData.visualOnly = true;
+  root.add(guideway);
+
   const car = new T.Group();
   car.name = 'city-falling-hovercar';
   block(car, armor, 'city-hovercar-hull', 0, 0, 0, 12, 3.3, 21);
@@ -385,7 +405,7 @@ export function createCityDestructionScene() {
   facade.add(collapseFlash);
   root.add(facade);
 
-  root.userData.nodes = { signRoot, billboard, car, carBurst, facade, collapse, collapseFlash };
+  root.userData.nodes = { signRoot, billboard, guideway, car, carBurst, facade, collapse, collapseFlash };
   const impacts = {
     billboard: createCityRoadImpact('city-billboard-road-impact', '#6b97a6'),
     vehicle: createCityRoadImpact('city-hovercar-road-impact', '#a39d97'),
@@ -401,7 +421,7 @@ export function updateCityDestructionScene(root, seconds, visible = true) {
   if (!root) return null;
   const state = cityDestructionAt(seconds);
   root.visible = Boolean(visible) && seconds < 23.5;
-  const { signRoot, billboard, car, carBurst, facade, collapse, collapseFlash } =
+  const { signRoot, billboard, guideway, car, carBurst, facade, collapse, collapseFlash } =
     root.userData.nodes;
   signRoot.visible = seconds >= 4.8 && seconds < 10.3;
   // Move across the real central flight lane rather than falling exclusively
@@ -414,6 +434,12 @@ export function updateCityDestructionScene(root, seconds, visible = true) {
   billboard.rotation.z = -state.billboard * 1.15;
   billboard.rotation.x = state.billboard * 0.4;
   keepCityDebrisAboveGround(signRoot);
+
+  guideway.visible = seconds >= 5.35 && seconds < 10.1;
+  const railFall = smooth((seconds - 5.4) / 2.25);
+  guideway.position.set(43 - railFall * 24, 58 - railFall * 61, -215 + Math.max(0, seconds - 5.4) * 48);
+  guideway.rotation.set(railFall * 0.24, 0.08, -railFall * 0.72);
+  keepCityDebrisAboveGround(guideway);
 
   // Previously the falling car reached player depth only as it vanished
   // at 12.3s. Move the same rendered vehicle into the play lane earlier so
@@ -491,10 +517,11 @@ export function cityDestructionImpactState(root) {
 
 export function cityDestructionGroundState(root) {
   if (!root?.userData?.nodes) return null;
-  const { signRoot, car, facade, collapse } = root.userData.nodes;
+  const { signRoot, guideway, car, facade, collapse } = root.userData.nodes;
   return {
     floorY: CITY_STREET_TOP_Y,
     billboardBottomY: cityRigidBottomY(signRoot),
+    guidewayBottomY: cityRigidBottomY(guideway),
     vehicleBottomY: cityRigidBottomY(car),
     towerBottomY: cityBoxBottomY(facade.getObjectByName('city-tower-surviving-shell')),
     facadeFragmentBottoms: collapse.children.map(cityBoxBottomY),
