@@ -137,6 +137,10 @@ test('rotated sign, exploding hovercar and all seven facade fragments never ente
 test('hanging maglev warns from above, then blocks left/center but leaves real right flight lane', () => {
   const wreck = createCityHangingTrainObstacle();
   assert.equal(wreck.userData.kind, 'city-hanging-train');
+  const carriages = wreck.getObjectByName('city-maglev-damaged-carriages');
+  assert.ok(carriages.getObjectByName('city-wreck-maglev-door-frame'));
+  assert.ok(carriages.getObjectByName('city-wreck-maglev-levitation-pod'));
+  assert.ok(carriages.getObjectByName('city-wreck-maglev-coupler'));
   assert.equal(wreck.userData.safeLane, 'right');
   assert.equal(wreck.userData.solids.length, 0, 'warning may not have invisible collider');
   assert.ok(wreck.getObjectByName('city-maglev-damaged-carriages'));
