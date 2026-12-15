@@ -44,7 +44,7 @@ jobs:
             cp docs/control-center/index.html dist/control-center/index.html
           fi
           touch dist/.nojekyll
-          printf 'sha=%s\\nref=%s\\n' "$GITHUB_SHA" "$GITHUB_REF" > dist/BUILD.txt
+          printf 'sha=%s\nref=%s\n' "$GITHUB_SHA" "$GITHUB_REF" > dist/BUILD.txt
       - name: Check Cloudflare credentials
         id: credentials
         env:
