@@ -385,6 +385,12 @@ export function createCityDestructionScene() {
       6 + (i % 2) * 6,
       3.1,
     );
+    // Preserve unmistakable building cues at gameplay distance: a cut
+    // floor slab, paired window bays and an exposed vertical structural rib.
+    block(piece, glass(), 'city-facade-fragment-window', -1.65, 0.35, 1.62, 2.25, 2.15, 0.12);
+    block(piece, glass(), 'city-facade-fragment-window', 1.55, 0.35, 1.62, 2.1, 2.15, 0.12);
+    block(piece, steel(), 'city-facade-fragment-floor-slab', 0, -2.55, 0, 7.8, 0.55, 3.35);
+    block(piece, armor, 'city-facade-fragment-exposed-rib', -3.35, 0, 0.2, 0.42, 6.2, 3.35);
     piece.userData.origin = piece.position.clone();
     piece.userData.fall = (i % 3) * 5 + 12;
     piece.userData.fallIndex = i;
