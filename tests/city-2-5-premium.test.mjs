@@ -12,8 +12,8 @@ test('City 2.5 keeps premium physical road panels, futuristic guideway and illum
   const expectations = [
     ['city-premium-road-plates', 760],
     ['city-premium-road-lights', 380],
-    ['city-maglev-guideway-shell', 184],
-    ['city-maglev-guideway-lights', 186],
+    ['city-maglev-guideway-shell', 208],
+    ['city-maglev-guideway-lights', 210],
     ['city-maglev-supports', 90],
   ];
   for (const [name, count] of expectations) {
@@ -38,7 +38,7 @@ test('City 2.5 keeps premium physical road panels, futuristic guideway and illum
   assert.equal(position.y, 59);
   assert.ok(CITY_MAGLEV_ROUTE.lanes.includes(position.z), 'both horizontal lanes are present');
   assert.ok(scale.x > 20 && scale.z > 18, 'track segments overlap into a continuous deck');
-  assert.deepEqual(track.userData.terminalXs, [-460, 460]);
+  assert.deepEqual(track.userData.terminalXs, [-520, 520]);
   assert.equal(track.userData.orientation, 'horizontal');
   assert.equal(infrastructure.getObjectByName('city-maglev-supports').count, 90);
   const premium = infrastructure.getObjectByName('city-premium-high-details');

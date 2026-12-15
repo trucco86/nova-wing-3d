@@ -1,14 +1,16 @@
 export const CITY_MAGLEV_ROUTE = Object.freeze({
-  trackHalfLength: 460,
+  // Portals sit at ±520; route endpoints leave the complete 108-unit train
+  // beyond the portal before wrapping, with a visible clearance margin.
+  trackHalfLength: 520,
   trainHalfLength: 54,
-  startX: -518,
-  endX: 518,
-  length: 1036,
+  startX: -590,
+  endX: 590,
+  length: 1180,
   speed: 0.46,
   height: 67,
   eastTrackZ: -345,
   westTrackZ: -385,
-  trackSegments: 46,
+  trackSegments: 52,
   lanes: Object.freeze([-345, -385]),
 });
 

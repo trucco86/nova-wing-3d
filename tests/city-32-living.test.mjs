@@ -159,9 +159,9 @@ test('horizontal maglevs enter through portals, cross the portrait camera and fr
   assert.ok(main.getObjectByName('city-maglev-campaign-side-panel')?.material.map?.isTexture);
   assert.ok(guideway?.isInstancedMesh);
   assert.equal(guideway.userData.orientation, 'horizontal');
-  assert.deepEqual(guideway.userData.terminalXs, [-460, 460]);
-  assert.equal(main.position.x, -518, 'eastbound train starts beyond the left portal');
-  assert.equal(opposing.position.x, 518, 'westbound train starts beyond the right portal');
+  assert.deepEqual(guideway.userData.terminalXs, [-520, 520]);
+  assert.equal(main.position.x, -590, 'eastbound train starts beyond the left portal');
+  assert.equal(opposing.position.x, 590, 'westbound train starts beyond the right portal');
   assert.equal(main.position.z, -345);
   assert.equal(opposing.position.z, -385);
   assert.equal(main.rotation.y, -Math.PI / 2, 'eastbound nose faces right');
@@ -179,8 +179,8 @@ test('horizontal maglevs enter through portals, cross the portrait camera and fr
   world.update(1, 2, 48, false);
   assert.deepEqual([main.position.x, opposing.position.x], stopped, 'pause freezes both trains');
   world.reset();
-  assert.equal(main.position.x, -518);
-  assert.equal(opposing.position.x, 518);
+  assert.equal(main.position.x, -590);
+  assert.equal(opposing.position.x, 590);
   world.setSector(SECTORS[1]);
   assert.equal(
     near.getObjectByName('city-urban-life').visible,

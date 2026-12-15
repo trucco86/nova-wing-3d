@@ -321,6 +321,7 @@ export function createCityPremiumInfrastructure() {
   }
 
   // Two continuous horizontal guideways cross the city from portal to portal.
+  // 52 segments per lane reach the relocated ±520 portals without a visible cutoff.
   // The paired tracks support opposing trains and extend beyond the camera view.
   for (const z of CITY_MAGLEV_ROUTE.lanes) {
     for (let segment = 0; segment < CITY_MAGLEV_ROUTE.trackSegments; segment++) {
