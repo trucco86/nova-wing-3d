@@ -63,16 +63,13 @@ export function createCity34Concept() {
   const occupiedCool = new T.InstancedMesh(unit, accent('#dce5e2'), 42);
   occupiedCool.name = 'city34-facade-baseline-cool';
   // The structural ribs share the existing bridge's metal draw.
-  const bridges = new T.InstancedMesh(unit, architecture(), 110);
-  bridges.name = 'city34-multilevel-skybridges';
-  const bridgeLights = new T.InstancedMesh(unit, accent('#d9bd8b'), 36);
-  bridgeLights.name = 'city34-bridge-wayfinding-lights';
+  const structuralRibs = new T.InstancedMesh(unit, architecture(), 84);
+  structuralRibs.name = 'city34-tower-structural-ribs';
   let n = 0,
     g = 0,
     c = 0,
     w = 0,
-    b = 0,
-    bl = 0,
+    ribs = 0,
     cl = 0,
     ow = 0,
     oc = 0;
@@ -94,8 +91,8 @@ export function createCity34Concept() {
         // facade grid without creating a Mesh/material for each building.
         for (const edge of [-1, 1]) {
           instance(
-            bridges,
-            b++,
+            structuralRibs,
+            ribs++,
             x + edge * width * 0.37,
             h / 2 - 6,
             z + 13.17 + tier * 2,
@@ -148,24 +145,12 @@ export function createCity34Concept() {
           }
         }
       }
-  // Three distinct elevated connections, above any ship flight path.
-  for (const [i, z] of [-520, -700, -920].entries()) {
-    const y = 93 + i * 23;
-    instance(bridges, b++, 0, y, z, 198 + i * 43, 5.5, 17);
-    instance(bridges, b++, 0, y + 9, z, 186 + i * 43, 2.5, 15);
-    instance(bridgeLights, bl++, 0, y - 2.3, z + 8.9, 194 + i * 43, 0.67, 0.75);
-    for (const side of [-1, 1]) {
-      instance(bridges, b++, side * (95 + i * 20), y - 31, z, 6, 63, 12);
-      instance(bridgeLights, bl++, side * (95 + i * 20), y - 4, z + 6.1, 1.1, 57, 0.55);
-    }
-  }
   finish(towers, n, root);
   finish(glazing, g, root);
   finish(crowns, c, root);
   finish(occupiedWarm, ow, root);
   finish(occupiedCool, oc, root);
-  finish(bridges, b, root);
-  finish(bridgeLights, bl, root);
+  finish(structuralRibs, ribs, root);
   finish(warmLights, w, high);
   finish(coolLights, cl, high);
   // Advertising towers reinforce the specific concept composition; no
