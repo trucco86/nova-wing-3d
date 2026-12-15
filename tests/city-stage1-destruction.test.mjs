@@ -56,14 +56,19 @@ test('billboard, falling car, building façade and explosions animate only at au
   assert.equal(root.userData.visualOnly, true);
   const sign = root.getObjectByName('city-sign-structure');
   const car = root.getObjectByName('city-falling-hovercar');
+  const guideway = root.getObjectByName('city-falling-guideway');
   const tower = root.getObjectByName('city-collapsing-facade');
-  assert.ok(sign && car && tower);
+  assert.ok(sign && guideway && car && tower);
   updateCityDestructionScene(root, 3.5);
   assert.equal(sign.visible, false);
+  assert.equal(guideway.visible, false);
   assert.equal(car.visible, false);
   assert.equal(tower.visible, false);
   updateCityDestructionScene(root, 6.5);
   assert.equal(sign.visible, true);
+  assert.equal(guideway.visible, true);
+  assert.ok(guideway.getObjectByName('city-guideway-running-rail'));
+  assert.equal(guideway.getObjectByName('city-guideway-cross-sleeper').userData.visualOnly, true);
   assert.ok(sign.getObjectByName('city-falling-advertisement').rotation.z < -0.2);
   updateCityDestructionScene(root, 9.4);
   assert.equal(car.visible, true);
@@ -91,6 +96,7 @@ test('rotated sign, exploding hovercar and all seven facade fragments never ente
     assert.equal(contact.floorY, CITY_STREET_TOP_Y);
     for (const [name, bottom] of [
       ['billboard', contact.billboardBottomY],
+      ['guideway', contact.guidewayBottomY],
       ['vehicle', contact.vehicleBottomY],
       ['tower', contact.towerBottomY],
       ...contact.facadeFragmentBottoms.map((y, i) => ['facade-' + i, y]),
