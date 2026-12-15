@@ -335,7 +335,17 @@ export function createCityDestructionScene() {
     block(guideway, steel(), 'city-guideway-cross-sleeper', 0, 1.55, -15 + i * 3.75, 17.5, 0.65, 1.15);
   }
   for (const side of [-1, 1]) {
-    const cable = block(guideway, orange, 'city-guideway-torn-power-cable', side * 8.8, 3.8, 3, 0.28, 0.28, 14);
+    const cable = block(
+      guideway,
+      orange,
+      'city-guideway-torn-power-cable',
+      side * 8.8,
+      3.8,
+      3,
+      0.28,
+      0.28,
+      14,
+    );
     cable.rotation.x = side * 0.18;
   }
   guideway.userData.visualOnly = true;
@@ -387,10 +397,50 @@ export function createCityDestructionScene() {
     );
     // Preserve unmistakable building cues at gameplay distance: a cut
     // floor slab, paired window bays and an exposed vertical structural rib.
-    block(piece, glass(), 'city-facade-fragment-window', -1.65, 0.35, 1.62, 2.25, 2.15, 0.12);
-    block(piece, glass(), 'city-facade-fragment-window', 1.55, 0.35, 1.62, 2.1, 2.15, 0.12);
-    block(piece, steel(), 'city-facade-fragment-floor-slab', 0, -2.55, 0, 7.8, 0.55, 3.35);
-    block(piece, armor, 'city-facade-fragment-exposed-rib', -3.35, 0, 0.2, 0.42, 6.2, 3.35);
+    block(
+      piece,
+      glass(),
+      'city-facade-fragment-window',
+      -1.65,
+      0.35,
+      1.62,
+      2.25,
+      2.15,
+      0.12,
+    );
+    block(
+      piece,
+      glass(),
+      'city-facade-fragment-window',
+      1.55,
+      0.35,
+      1.62,
+      2.1,
+      2.15,
+      0.12,
+    );
+    block(
+      piece,
+      steel(),
+      'city-facade-fragment-floor-slab',
+      0,
+      -2.55,
+      0,
+      7.8,
+      0.55,
+      3.35,
+    );
+    block(
+      piece,
+      armor,
+      'city-facade-fragment-exposed-rib',
+      -3.35,
+      0,
+      0.2,
+      0.42,
+      6.2,
+      3.35,
+    );
     piece.userData.origin = piece.position.clone();
     piece.userData.fall = (i % 3) * 5 + 12;
     piece.userData.fallIndex = i;
@@ -411,7 +461,16 @@ export function createCityDestructionScene() {
   facade.add(collapseFlash);
   root.add(facade);
 
-  root.userData.nodes = { signRoot, billboard, guideway, car, carBurst, facade, collapse, collapseFlash };
+  root.userData.nodes = {
+    signRoot,
+    billboard,
+    guideway,
+    car,
+    carBurst,
+    facade,
+    collapse,
+    collapseFlash,
+  };
   const impacts = {
     billboard: createCityRoadImpact('city-billboard-road-impact', '#6b97a6'),
     vehicle: createCityRoadImpact('city-hovercar-road-impact', '#a39d97'),
@@ -443,7 +502,11 @@ export function updateCityDestructionScene(root, seconds, visible = true) {
 
   guideway.visible = seconds >= 5.35 && seconds < 10.1;
   const railFall = smooth((seconds - 5.4) / 2.25);
-  guideway.position.set(43 - railFall * 24, 58 - railFall * 61, -215 + Math.max(0, seconds - 5.4) * 48);
+  guideway.position.set(
+    43 - railFall * 24,
+    58 - railFall * 61,
+    -215 + Math.max(0, seconds - 5.4) * 48,
+  );
   guideway.rotation.set(railFall * 0.24, 0.08, -railFall * 0.72);
   keepCityDebrisAboveGround(guideway);
 
