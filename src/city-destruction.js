@@ -328,11 +328,31 @@ export function createCityDestructionScene() {
   guideway.name = 'city-falling-guideway';
   block(guideway, armor, 'city-guideway-deck-beam', 0, 0, 0, 18, 3.2, 34);
   for (const side of [-1, 1]) {
-    block(guideway, orange, 'city-guideway-running-rail', side * 6.2, 2.1, 0, 0.85, 1.05, 34);
+    block(
+      guideway,
+      orange,
+      'city-guideway-running-rail',
+      side * 6.2,
+      2.1,
+      0,
+      0.85,
+      1.05,
+      34,
+    );
     block(guideway, dark, 'city-guideway-power-rail', side * 8.1, 1.3, 0, 0.55, 0.7, 34);
   }
   for (let i = 0; i < 9; i++) {
-    block(guideway, steel(), 'city-guideway-cross-sleeper', 0, 1.55, -15 + i * 3.75, 17.5, 0.65, 1.15);
+    block(
+      guideway,
+      steel(),
+      'city-guideway-cross-sleeper',
+      0,
+      1.55,
+      -15 + i * 3.75,
+      17.5,
+      0.65,
+      1.15,
+    );
   }
   for (const side of [-1, 1]) {
     const cable = block(
@@ -630,9 +650,39 @@ export function createCityHangingTrainObstacle() {
     // Passenger doors and lower skirt make each carriage read as a vehicle,
     // while the levitation pods explain how it rides the elevated guideway.
     for (const flank of [-1, 1]) {
-      block(train, armor, 'city-wreck-maglev-door-frame', flank * 8.12, -0.2, z, 0.42, 4.9, 5.2);
-      block(train, neon, 'city-wreck-maglev-door-indicator', flank * 8.36, 0.1, z, 0.12, 2.8, 0.28);
-      block(train, dark, 'city-wreck-maglev-underbody-skirt', flank * 6.9, -3.1, z, 1.2, 1.5, 27);
+      block(
+        train,
+        armor,
+        'city-wreck-maglev-door-frame',
+        flank * 8.12,
+        -0.2,
+        z,
+        0.42,
+        4.9,
+        5.2,
+      );
+      block(
+        train,
+        neon,
+        'city-wreck-maglev-door-indicator',
+        flank * 8.36,
+        0.1,
+        z,
+        0.12,
+        2.8,
+        0.28,
+      );
+      block(
+        train,
+        dark,
+        'city-wreck-maglev-underbody-skirt',
+        flank * 6.9,
+        -3.1,
+        z,
+        1.2,
+        1.5,
+        27,
+      );
       for (let j = 0; j < 2; j++) {
         const pod = block(
           train,
@@ -661,7 +711,17 @@ export function createCityHangingTrainObstacle() {
         );
       }
     }
-    block(train, warning, 'city-wreck-maglev-coupler', 0, -0.2, z + (car > 0 ? -16.5 : 16.5), 3.4, 2.2, 2.1);
+    block(
+      train,
+      warning,
+      'city-wreck-maglev-coupler',
+      0,
+      -0.2,
+      z + (car > 0 ? -16.5 : 16.5),
+      3.4,
+      2.2,
+      2.1,
+    );
   }
   for (const z of [-36, 36]) {
     const nose = new T.Mesh(new T.ConeGeometry(7, 17, 5), armor);
