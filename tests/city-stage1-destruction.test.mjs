@@ -78,6 +78,9 @@ test('billboard, falling car, building façade and explosions animate only at au
   assert.ok(tower.getObjectByName('city-tower-impact-flash').visible);
   const fragments = tower.getObjectByName('city-tower-damaged-crown').children;
   assert.ok(fragments.every((node) => node.position.y < node.userData.origin.y));
+  assert.ok(tower.getObjectByName('city-facade-fragment-window'));
+  assert.ok(tower.getObjectByName('city-facade-fragment-floor-slab'));
+  assert.ok(tower.getObjectByName('city-facade-fragment-exposed-rib'));
   updateCityDestructionScene(root, 23.5);
   assert.equal(root.visible, false);
   assert.equal(updateCityDestructionScene(root, 6.5, false).seconds, 6.5);
