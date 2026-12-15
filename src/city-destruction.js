@@ -334,7 +334,7 @@ export function createCityDestructionScene() {
   for (let i = 0; i < 9; i++) {
     block(guideway, steel(), 'city-guideway-cross-sleeper', 0, 1.55, -15 + i * 3.75, 17.5, 0.65, 1.15);
   }
-  for ( (const side of [-1, 1])) {
+  for (const side of [-1, 1]) {
     const cable = block(guideway, orange, 'city-guideway-torn-power-cable', side * 8.8, 3.8, 3, 0.28, 0.28, 14);
     cable.rotation.x = side * 0.18;
   }
