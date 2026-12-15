@@ -1,49 +1,42 @@
-name: Source repair check
+name: Source repair diagnostics
+
 on:
+  # Manual diagnostics only. Never let a bot push commits from a PR workflow:
+  # that creates a second PR event and can trigger approval-required loops.
   workflow_dispatch:
-  push:
-    branches:
-      - polish/stage1-lighting-1.27.166
-  pull_request:
+
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: source-diagnostics-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  repair-diagnostics:
+  diagnostics:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: true
-          ref: ${{ github.head_ref || github.ref_name }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Format and build in isolated runner
-        run: |
-          npm run format
-          npm run build
-      - name: Show generated changes
-        run: git status --short
-      - name: Show automated source formatting patch
-        run: git diff -- src tools tests specs docs skills .github README.md
-      - name: Validate repaired workspace
+      - name: Verify formatting
+        run: npm run format:check
+      - name: Lint
+        run: npm run lint
+      - name: Full Node test suite
+        run: npm test
+      - name: Validate repository invariants
         run: npm run validate
-      - name: Commit formatting and synchronized build output
-        run: |
-          if ! git diff --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -u
-            git commit -m "style: apply repository formatting and sync build"
-            git push origin HEAD:refs/heads/${{ github.head_ref || github.ref_name }}
-          else
-            echo "Workspace is already formatted and generated index is synchronized."
-          fi
-      - name: Upload generated index for review
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - name: Verify reproducible distribution
+        run: npm run build:check
+      - name: Upload diagnostic evidence
         if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: generated-index
-          path: index.html
+          name: source-diagnostics
+          path: artifacts/
+          if-no-files-found: ignore
