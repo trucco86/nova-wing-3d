@@ -62,7 +62,7 @@ export function createCity34Concept() {
   occupiedWarm.name = 'city34-facade-baseline-amber';
   const occupiedCool = new T.InstancedMesh(unit, accent('#dce5e2'), 42);
   occupiedCool.name = 'city34-facade-baseline-cool';
-  // The structural ribs share the existing bridge's metal draw.
+  // Tower mullions share one instanced metal draw to keep the skyline lightweight.
   const structuralRibs = new T.InstancedMesh(unit, architecture(), 84);
   structuralRibs.name = 'city34-tower-structural-ribs';
   let n = 0,
