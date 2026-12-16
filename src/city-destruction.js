@@ -602,7 +602,7 @@ export function createCityHangingTrainObstacle() {
     for (const flank of [-1, 1]) {
       block(train, armor, 'city-wreck-maglev-door-frame', flank * 8.12, -0.2, z, 0.42, 4.9, 5.2);
       block(train, neon, 'city-wreck-maglev-door-indicator', flank * 8.36, 0.1, z, 0.12, 2.8, 0.28);
-      block(train, dark, 'city-wreck-maglev-underbody-skirt', flank * 6.9, -3.1, z, 1.2, 1.5, 27);
+      block(train, char(), 'city-wreck-maglev-underbody-skirt', flank * 6.9, -3.1, z, 1.2, 1.5, 27);
       for (let j = 0; j < 2; j++) {
         const pod = block(
           train,
