@@ -1,5 +1,5 @@
 name: Deploy isolated web environments (Cloudflare Pages)
-# Keep reproducible build and fast feedback as strict preview gates.
+# Keep reproducible build and fast feedback as strict, approval-free preview gates.
 
 on:
   pull_request:
