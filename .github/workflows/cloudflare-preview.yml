@@ -68,4 +68,4 @@ jobs:
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
       - name: Report missing preview configuration
         if: steps.credentials.outputs.configured != 'true'
-        run: echo 'Fast checks passed, but no hosted preview exists until Cloudflare credentials are configured.'
+        run: echo 'Preview-only gate. Full Node and browser CI remain required. Fast checks passed, but no hosted preview exists until Cloudflare credentials are configured.'
