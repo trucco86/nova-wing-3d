@@ -187,7 +187,7 @@ export function createCity34Concept() {
     mediumOccupiedRooms: ow + oc,
     highOccupiedRooms: w + cl,
     facadeRibs: n * 2,
-    materialBatches: 9, // original seven instanced groups plus two QA141 Medium lights
+    materialBatches: 8, // towers, glazing, crown lights, High rooms, Medium rooms and structural ribs
     nonColliding: true,
   };
   setCity34ConceptQuality(root, 'medium');

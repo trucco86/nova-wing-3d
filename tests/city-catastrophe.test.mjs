@@ -151,7 +151,12 @@ test('concept skyline includes premium layers but central flight lane remains op
   const architecture = city.userData.architecture;
   assert.ok(architecture.length >= 36);
   assert.ok(architecture.every((tower) => Math.abs(tower.x) > 65));
-  assert.ok(city.getObjectByName('city34-multilevel-skybridges').count >= 6);
+  assert.equal(
+    city.getObjectByName('city34-multilevel-skybridges'),
+    undefined,
+    'decorative disconnected skybridges are removed from the concept skyline',
+  );
+  assert.equal(city.getObjectByName('city34-tower-structural-ribs').count, 84);
   assert.ok(city.getObjectByName('city34-facade-cyan-rooms').count >= 100);
   assert.ok(city.getObjectByName('city34-concept-ad-nova-wing'));
   assert.ok(city.getObjectByName('city34-concept-ad-aerorail'));
