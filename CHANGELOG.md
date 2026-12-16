@@ -1,5 +1,14 @@
 # Histórico
 
+## 1.27.167 — Destruição urbana coerente da Fase 1
+
+- Fase 1: adiciona trecho de guia maglev em queda com trilhos paralelos, travessas, viga estrutural, trilhos de energia e cabos rompidos.
+- Trem descarrilado recebe portas, pods de levitação e acopladores para leitura clara dos vagões.
+- Fragmentos de fachada passam a preservar janelas, lajes e nervuras estruturais; o diagnóstico de contato com o solo considera toda a geometria visível.
+- Skybridges decorativas desconectadas são removidas do conceito do skyline; pontes ferroviárias jogáveis permanecem preservadas.
+- Colisores de objetos em queda são alinhados às malhas visíveis, incluindo o novo guideway.
+- Candidata em validação: build reproduzível e fast checks verdes; validação completa e shards browser são gates obrigatórios. Homologação visual High/Medium desktop/mobile ainda pendente.
+
 ## 1.27.166 — Iluminação arquitetônica quente da Fase 1
 
 - Cidade: prioriza janelas âmbar e luzes arquitetônicas quentes, usando branco neutro como contraste e reduzindo o ciano dominante nas fachadas.
