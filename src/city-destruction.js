@@ -328,17 +328,7 @@ export function createCityDestructionScene() {
   guideway.name = 'city-falling-guideway';
   block(guideway, armor, 'city-guideway-deck-beam', 0, 0, 0, 18, 3.2, 34);
   for (const side of [-1, 1]) {
-    block(
-      guideway,
-      orange,
-      'city-guideway-running-rail',
-      side * 6.2,
-      2.1,
-      0,
-      0.85,
-      1.05,
-      34,
-    );
+    block(guideway, orange, 'city-guideway-running-rail', side * 6.2, 2.1, 0, 0.85, 1.05, 34);
     block(guideway, dark, 'city-guideway-power-rail', side * 8.1, 1.3, 0, 0.55, 0.7, 34);
   }
   for (let i = 0; i < 9; i++) {
@@ -417,50 +407,10 @@ export function createCityDestructionScene() {
     );
     // Preserve unmistakable building cues at gameplay distance: a cut
     // floor slab, paired window bays and an exposed vertical structural rib.
-    block(
-      piece,
-      glass(),
-      'city-facade-fragment-window',
-      -1.65,
-      0.35,
-      1.62,
-      2.25,
-      2.15,
-      0.12,
-    );
-    block(
-      piece,
-      glass(),
-      'city-facade-fragment-window',
-      1.55,
-      0.35,
-      1.62,
-      2.1,
-      2.15,
-      0.12,
-    );
-    block(
-      piece,
-      steel(),
-      'city-facade-fragment-floor-slab',
-      0,
-      -2.55,
-      0,
-      7.8,
-      0.55,
-      3.35,
-    );
-    block(
-      piece,
-      armor,
-      'city-facade-fragment-exposed-rib',
-      -3.35,
-      0,
-      0.2,
-      0.42,
-      6.2,
-      3.35,
-    );
+    block(piece, glass(), 'city-facade-fragment-window', -1.65, 0.35, 1.62, 2.25, 2.15, 0.12);
+    block(piece, glass(), 'city-facade-fragment-window', 1.55, 0.35, 1.62, 2.1, 2.15, 0.12);
+    block(piece, steel(), 'city-facade-fragment-floor-slab', 0, -2.55, 0, 7.8, 0.55, 3.35);
+    block(piece, armor, 'city-facade-fragment-exposed-rib', -3.35, 0, 0.2, 0.42, 6.2, 3.35);
     piece.userData.origin = piece.position.clone();
     piece.userData.fall = (i % 3) * 5 + 12;
     piece.userData.fallIndex = i;
@@ -650,39 +600,9 @@ export function createCityHangingTrainObstacle() {
     // Passenger doors and lower skirt make each carriage read as a vehicle,
     // while the levitation pods explain how it rides the elevated guideway.
     for (const flank of [-1, 1]) {
-      block(
-        train,
-        armor,
-        'city-wreck-maglev-door-frame',
-        flank * 8.12,
-        -0.2,
-        z,
-        0.42,
-        4.9,
-        5.2,
-      );
-      block(
-        train,
-        neon,
-        'city-wreck-maglev-door-indicator',
-        flank * 8.36,
-        0.1,
-        z,
-        0.12,
-        2.8,
-        0.28,
-      );
-      block(
-        train,
-        dark,
-        'city-wreck-maglev-underbody-skirt',
-        flank * 6.9,
-        -3.1,
-        z,
-        1.2,
-        1.5,
-        27,
-      );
+      block(train, armor, 'city-wreck-maglev-door-frame', flank * 8.12, -0.2, z, 0.42, 4.9, 5.2);
+      block(train, neon, 'city-wreck-maglev-door-indicator', flank * 8.36, 0.1, z, 0.12, 2.8, 0.28);
+      block(train, dark, 'city-wreck-maglev-underbody-skirt', flank * 6.9, -3.1, z, 1.2, 1.5, 27);
       for (let j = 0; j < 2; j++) {
         const pod = block(
           train,
