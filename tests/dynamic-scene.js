@@ -1,45 +1,48 @@
-import * as T from 'three';
-import { createGame } from '../src/game.js';
-import { installMobileRpgAccordion } from '../src/mobile-rpg.js';
-import { installCompactMenu } from '../src/compact-menu.js';
-import { defeatBoss } from './combat-helper.mjs';
-import { SECTORS } from '../src/campaign.js';
+import * as T from "three";
+import { createGame } from "../src/game.js";
+import { installMobileRpgAccordion } from "../src/mobile-rpg.js";
+import { installCompactMenu } from "../src/compact-menu.js";
+import { defeatBoss } from "./combat-helper.mjs";
+import { SECTORS } from "../src/campaign.js";
 const params = new URLSearchParams(location.search);
-const sector = Number(params.get('sector') ?? 0);
-const freshCampaign = params.get('freshCampaign') === '1';
-if (freshCampaign) localStorage.removeItem('nova-wing-3d-v1');
+const sector = Number(params.get("sector") ?? 0);
+const freshCampaign = params.get("freshCampaign") === "1";
+if (freshCampaign) localStorage.removeItem("nova-wing-3d-v1");
 else
   localStorage.setItem(
-    'nova-wing-3d-v1',
+    "nova-wing-3d-v1",
     JSON.stringify({
       version: 1,
       sector,
       credits: 650,
       weapon: 0,
       armor: 0,
-      pods: Number(params.get('pods') ?? 0),
-      strategy: { xp: Number(params.get('xp') ?? 0), arsenal: 0, special: 0 },
+      pods: Number(params.get("pods") ?? 0),
+      strategy: { xp: Number(params.get("xp") ?? 0), arsenal: 0, special: 0 },
     }),
   );
 let rendering = true,
   capture = true;
 let lastRenderStats = null;
 let lastScene = null;
+let drawProfile = null;
 const game = createGame({
   autoLoop: false,
   // Test the actual pre-mission flow without starting a requestAnimationFrame
   // loop or altering the other deterministic browser fixtures.
-  preflightMap: params.get('preflight') === '1',
+  preflightMap: params.get("preflight") === "1",
   // Existing gameplay probes skip the pre-mission film; opt in with ?intro=1
   // for dedicated browser assertions of the real Five Cats opening.
-  enableSquadIntro: params.get('intro') === '1',
-  enableAsteroidCourse: params.get('asteroidCourse') === '1' || params.get('encounters') === '1',
-  spawnEncounters: params.get('arcade') === '1' || params.get('encounters') === '1',
+  enableSquadIntro: params.get("intro") === "1",
+  enableAsteroidCourse:
+    params.get("asteroidCourse") === "1" || params.get("encounters") === "1",
+  spawnEncounters:
+    params.get("arcade") === "1" || params.get("encounters") === "1",
   // Explicit opt-out keeps legacy encounter tests isolated. In ordinary
   // gameplay and encounter-enabled fixtures, the authored train/boost path remains on.
-  enableCitySetpieces: params.has('citySetpieces')
-    ? params.get('citySetpieces') === '1'
-    : params.get('encounters') === '1',
+  enableCitySetpieces: params.has("citySetpieces")
+    ? params.get("citySetpieces") === "1"
+    : params.get("encounters") === "1",
   rendererFactory(options) {
     const renderer = new T.WebGLRenderer(options);
     const render = renderer.render.bind(renderer);
@@ -50,10 +53,56 @@ const game = createGame({
       // reference or GPU counters. Postprocessing passes likewise do not
       // represent gameplay draw calls.
       const realWorld = Boolean(
-        args[0]?.fog?.isFogExp2 || args[0]?.getObjectByName?.('launch-city'),
+        args[0]?.fog?.isFogExp2 || args[0]?.getObjectByName?.("launch-city"),
       );
       if (realWorld) lastScene = args[0];
-      render(...args);
+      // Profile only an explicitly requested checkpoint, never every frame.
+      // Actual renderBufferDirect counter deltas include instancing, material
+      // groups and double-sided passes instead of estimating from scene nodes.
+      const profile = realWorld ? drawProfile : null;
+      if (profile) {
+        profile.groups.clear();
+        const draw = renderer.renderBufferDirect;
+        renderer.renderBufferDirect = function (...drawArgs) {
+          const [, drawScene, , material, object] = drawArgs;
+          if (drawScene !== args[0]) return draw.apply(this, drawArgs);
+          const before = renderer.info.render;
+          const previousCalls = before.calls;
+          const previousTriangles = before.triangles;
+          const result = draw.apply(this, drawArgs);
+          const calls = renderer.info.render.calls - previousCalls;
+          const triangles = renderer.info.render.triangles - previousTriangles;
+          if (calls > 0) {
+            let root = object;
+            let owner = object;
+            while (owner.parent && owner.parent !== drawScene && !owner.name)
+              owner = owner.parent;
+            while (root.parent && root.parent !== drawScene) root = root.parent;
+            const identity = [
+              root.name || root.type,
+              owner.name || owner.type,
+              material.type,
+            ];
+            const key = JSON.stringify(identity);
+            const entry = profile.groups.get(key) ?? {
+              root: identity[0],
+              owner: identity[1],
+              material: identity[2],
+              calls: 0,
+              triangles: 0,
+            };
+            entry.calls += calls;
+            entry.triangles += triangles;
+            profile.groups.set(key, entry);
+          }
+          return result;
+        };
+        try {
+          render(...args);
+        } finally {
+          renderer.renderBufferDirect = draw;
+        }
+      } else render(...args);
       if (realWorld) {
         lastRenderStats = {
           calls: renderer.info.render.calls,
@@ -74,7 +123,8 @@ function advance(seconds, { renderAfter = true } = {}) {
   // Fast deterministic simulation can postpone the expensive software-GPU
   // frame until a visual checkpoint, without skipping physics or game logic.
   rendering = false;
-  for (let t = 0; t < seconds - 1e-8; t += 0.05) game.step(Math.min(0.05, seconds - t));
+  for (let t = 0; t < seconds - 1e-8; t += 0.05)
+    game.step(Math.min(0.05, seconds - t));
   rendering = capture && renderAfter;
   game.step(0);
   rendering = capture;
@@ -83,11 +133,44 @@ window.fixture = {
   game,
   advance,
   renderStats: () => (lastRenderStats ? { ...lastRenderStats } : null),
+  profileWorldDraws() {
+    if (!lastScene) throw new Error("QA scene not rendered");
+    const profile = { groups: new Map() };
+    const previousRendering = rendering;
+    drawProfile = profile;
+    rendering = true;
+    try {
+      game.step(0);
+      const groups = Array.from(profile.groups.values()).sort(
+        (a, b) => b.calls - a.calls || b.triangles - a.triangles,
+      );
+      const attributed = groups.reduce(
+        (total, group) => ({
+          calls: total.calls + group.calls,
+          triangles: total.triangles + group.triangles,
+        }),
+        { calls: 0, triangles: 0 },
+      );
+      const stats = { ...lastRenderStats };
+      return {
+        stats,
+        attributed,
+        unattributed: {
+          calls: stats.calls - attributed.calls,
+          triangles: stats.triangles - attributed.triangles,
+        },
+        groups,
+      };
+    } finally {
+      drawProfile = null;
+      rendering = previousRendering;
+    }
+  },
   // QA151: prove the LIVE WebGL world actually uses the soft dust map, not
   // just a detached createMarsSandstorm() object in a unit test.
   marsDustVisualState() {
-    const storm = lastScene?.getObjectByName('mars-sandstorm');
-    const dots = storm?.getObjectByName('mars-sandstorm-particle-field');
+    const storm = lastScene?.getObjectByName("mars-sandstorm");
+    const dots = storm?.getObjectByName("mars-sandstorm-particle-field");
     const map = dots?.material?.map;
     const data = map?.image?.data;
     const width = map?.image?.width ?? 0;
@@ -107,31 +190,46 @@ window.fixture = {
   // QA122 visual proof: inspect real WebGL scene and static urban GPU batches,
   // never a mocked HUD or a separate synthetic moon.
   city122State() {
-    if (!lastScene) throw new Error('QA122 real scene was not rendered');
-    const moon = lastScene.getObjectByName('world-orbital-globe');
-    const realMoon = lastScene.getObjectByName('launch-orbit-moon');
-    const tiles = ['launch-city', 'launch-city-far'].map((name) => {
+    if (!lastScene) throw new Error("QA122 real scene was not rendered");
+    const moon = lastScene.getObjectByName("world-orbital-globe");
+    const realMoon = lastScene.getObjectByName("launch-orbit-moon");
+    const tiles = ["launch-city", "launch-city-far"].map((name) => {
       const tile = lastScene.getObjectByName(name);
-      const root = tile?.getObjectByName('city122-lived-in-street-blocks');
-      if (!tile || !root) throw new Error('QA122 street or duplicated road tile is absent');
+      const root = tile?.getObjectByName("city122-lived-in-street-blocks");
+      if (!tile || !root)
+        throw new Error("QA122 street or duplicated road tile is absent");
       return {
         name,
         visible: tile.visible && root.visible,
-        mediumBatches: root.getObjectByName('city122-visible-street-life-medium').children.length,
-        highBatches: root.getObjectByName('city122-extra-street-furniture-high').children.length,
+        mediumBatches: root.getObjectByName(
+          "city122-visible-street-life-medium",
+        ).children.length,
+        highBatches: root.getObjectByName("city122-extra-street-furniture-high")
+          .children.length,
         quality: root.userData.quality,
         lots: root.userData.sidewalkParcels.length,
         outerLots: root.userData.outerParcels.length,
         groundCells: root.userData.groundCells.length,
-        groundKinds: [...new Set(root.userData.groundCells.map((lot) => lot.type))],
+        groundKinds: [
+          ...new Set(root.userData.groundCells.map((lot) => lot.type)),
+        ],
         vaporPlumes: root.userData.vaporSources.length,
         groundSignals: root.userData.groundSignalIndices.length,
-        outerKinds: [...new Set(root.userData.outerParcels.map((lot) => lot.kind))],
-        occupiedSidewalks: root.getObjectByName('city122-grounded-pedestrian-pavements').count,
-        storefronts: root.getObjectByName('city122-real-ground-floor-storefront-glazing').count,
-        trees: root.getObjectByName('city122-grounded-street-tree-canopies').count,
+        outerKinds: [
+          ...new Set(root.userData.outerParcels.map((lot) => lot.kind)),
+        ],
+        occupiedSidewalks: root.getObjectByName(
+          "city122-grounded-pedestrian-pavements",
+        ).count,
+        storefronts: root.getObjectByName(
+          "city122-real-ground-floor-storefront-glazing",
+        ).count,
+        trees: root.getObjectByName("city122-grounded-street-tree-canopies")
+          .count,
         pedestrians: root.userData.pedestrians?.length ?? 0,
-        adScreens: tile.getObjectByName('city-premium-ad-inventory')?.userData.total ?? 0,
+        adScreens:
+          tile.getObjectByName("city-premium-ad-inventory")?.userData.total ??
+          0,
       };
     });
     return {
@@ -142,25 +240,39 @@ window.fixture = {
         x: moon?.position.x ?? null,
         y: moon?.position.y ?? null,
         z: moon?.position.z ?? null,
-        backgroundDepth: moon?.material?.uniforms?.backgroundDepth?.value ?? null,
-        orbitalFractured: realMoon?.material?.fragmentShader.includes('branchA') ?? false,
+        backgroundDepth:
+          moon?.material?.uniforms?.backgroundDepth?.value ?? null,
+        orbitalFractured:
+          realMoon?.material?.fragmentShader.includes("branchA") ?? false,
         realOrbitalMoonVisible: realMoon?.visible ?? false,
       },
-      citySky: lastScene.getObjectByName('launch-sky-dome')?.material?.uniforms?.cityGlow?.value,
+      citySky:
+        lastScene.getObjectByName("launch-sky-dome")?.material?.uniforms
+          ?.cityGlow?.value,
     };
   },
   cityMaglevState() {
-    if (!lastScene) throw new Error('City maglev scene was not rendered');
-    return ['launch-city', 'launch-city-far'].map((name) => {
+    if (!lastScene) throw new Error("City maglev scene was not rendered");
+    return ["launch-city", "launch-city-far"].map((name) => {
       const tile = lastScene.getObjectByName(name);
-      const life = tile?.getObjectByName('city-urban-life');
-      const east = life?.getObjectByName('city-maglev-east');
-      const west = life?.getObjectByName('city-maglev-west');
-      const guideway = tile?.getObjectByName('city-maglev-guideway-shell');
-      const sleepers = tile?.getObjectByName('city-suspended-transit');
-      const station = tile?.getObjectByName('city-maglev-market-station');
-      if (!tile || !life || !east || !west || !guideway || !sleepers || !station)
-        throw new Error('Horizontal maglev route is incomplete in the live WebGL scene');
+      const life = tile?.getObjectByName("city-urban-life");
+      const east = life?.getObjectByName("city-maglev-east");
+      const west = life?.getObjectByName("city-maglev-west");
+      const guideway = tile?.getObjectByName("city-maglev-guideway-shell");
+      const sleepers = tile?.getObjectByName("city-suspended-transit");
+      const station = tile?.getObjectByName("city-maglev-market-station");
+      if (
+        !tile ||
+        !life ||
+        !east ||
+        !west ||
+        !guideway ||
+        !sleepers ||
+        !station
+      )
+        throw new Error(
+          "Horizontal maglev route is incomplete in the live WebGL scene",
+        );
       return {
         name,
         visible: tile.visible,
@@ -185,14 +297,17 @@ window.fixture = {
           lanes: guideway.userData.lanes,
           terminalXs: guideway.userData.terminalXs,
         },
-        sleepers: { count: sleepers.count, orientation: sleepers.userData.orientation },
+        sleepers: {
+          count: sleepers.count,
+          orientation: sleepers.userData.orientation,
+        },
         station: {
           x: station.position.x,
           z: station.position.z,
           routeAxis: station.userData.routeAxis,
           trackLanes: station.userData.trackLanes,
           platforms: station.children
-            .filter((child) => child.name === 'city-maglev-platform')
+            .filter((child) => child.name === "city-maglev-platform")
             .map((platform) => ({
               x: platform.position.x,
               z: platform.position.z,
@@ -206,25 +321,27 @@ window.fixture = {
   // Private QA fixture only: render exact same camera and clock with and
   // without the new 285m architecture; production has no such debug switch.
   graphics40Horizon() {
-    if (!lastScene) throw new Error('QA visual scene was not initialized');
-    const landmark = lastScene.getObjectByName('city40-distant-signature');
+    if (!lastScene) throw new Error("QA visual scene was not initialized");
+    const landmark = lastScene.getObjectByName("city40-distant-signature");
     return landmark
       ? {
           visible: landmark.visible,
           metrics: { ...landmark.userData.metrics },
           localZ: landmark.userData.localZ,
           visualOnly: landmark.userData.visualOnly,
-          aperture: landmark.userData.aperture ? { ...landmark.userData.aperture } : null,
+          aperture: landmark.userData.aperture
+            ? { ...landmark.userData.aperture }
+            : null,
         }
       : null;
   },
   graphics40Details() {
     const tiles = [];
-    if (!lastScene) throw new Error('QA scene not rendered');
+    if (!lastScene) throw new Error("QA scene not rendered");
     lastScene.traverse((node) => {
-      if (node.name !== 'city40-hero-architecture') return;
-      const masonry = node.getObjectByName('city40-sculpted-masonry')?.material;
-      const glass = node.getObjectByName('city40-deep-bay-glazing')?.material;
+      if (node.name !== "city40-hero-architecture") return;
+      const masonry = node.getObjectByName("city40-sculpted-masonry")?.material;
+      const glass = node.getObjectByName("city40-deep-bay-glazing")?.material;
       tiles.push({
         variant: node.userData.variant,
         buildings: node.userData.buildings.length,
@@ -234,23 +351,24 @@ window.fixture = {
         ),
         metrics: { ...node.userData.metrics },
         reflectionFaces: masonry?.envMap?.images?.length ?? 0,
-        reflectionsShared: Boolean(masonry?.envMap) && masonry.envMap === glass?.envMap,
+        reflectionsShared:
+          Boolean(masonry?.envMap) && masonry.envMap === glass?.envMap,
         batches: node.children.flatMap((group) => group.children).length,
       });
     });
     return tiles;
   },
   graphics40Visible(enabled) {
-    if (!lastScene) throw new Error('QA visual scene was not initialized');
+    if (!lastScene) throw new Error("QA visual scene was not initialized");
     let roots = 0;
     lastScene.traverse((node) => {
       // The scenic landmark is non-playable and joins this comparison
       // without changing the two-tile public QA fixture contract.
-      if (node.name === 'city40-distant-signature') {
+      if (node.name === "city40-distant-signature") {
         node.visible = !!enabled;
         return;
       }
-      if (node.name !== 'city40-hero-architecture') return;
+      if (node.name !== "city40-hero-architecture") return;
       node.visible = !!enabled;
       roots++;
     });
@@ -265,18 +383,18 @@ window.fixture = {
     if (sector === 0) {
       advance(23);
       window.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          code: 'ShiftLeft',
-          key: 'Shift',
+        new KeyboardEvent("keydown", {
+          code: "ShiftLeft",
+          key: "Shift",
           bubbles: true,
           cancelable: true,
         }),
       );
       advance(3.6);
       window.dispatchEvent(
-        new KeyboardEvent('keyup', {
-          code: 'ShiftLeft',
-          key: 'Shift',
+        new KeyboardEvent("keyup", {
+          code: "ShiftLeft",
+          key: "Shift",
           bubbles: true,
           cancelable: true,
         }),
@@ -293,18 +411,18 @@ window.fixture = {
 // QA encounter variants start from the same authorized developer path that
 // players use, not from an artificial HUD mock or an incomplete wave timer.
 // These URLs exist only on the localhost visual fixture server.
-const qaSector = params.get('qaBoss');
-const qaSubboss = params.get('qaSubboss');
-const qaTunnel = params.get('qaTunnel');
+const qaSector = params.get("qaBoss");
+const qaSubboss = params.get("qaSubboss");
+const qaTunnel = params.get("qaTunnel");
 if (qaTunnel !== null) {
-  if (!game.startDeveloperScenario(Number(qaTunnel), 'tunnel'))
-    throw new Error('Developer/QA Europa tunnel fixture unavailable');
+  if (!game.startDeveloperScenario(Number(qaTunnel), "tunnel"))
+    throw new Error("Developer/QA Europa tunnel fixture unavailable");
 } else if (qaSubboss !== null) {
-  if (!game.startDeveloperScenario(Number(qaSubboss), 'subboss'))
-    throw new Error('Developer/QA subboss fixture unavailable');
+  if (!game.startDeveloperScenario(Number(qaSubboss), "subboss"))
+    throw new Error("Developer/QA subboss fixture unavailable");
 } else if (qaSector !== null) {
-  if (!game.startDeveloperScenario(Number(qaSector), 'boss'))
-    throw new Error('Developer/QA boss fixture unavailable');
+  if (!game.startDeveloperScenario(Number(qaSector), "boss"))
+    throw new Error("Developer/QA boss fixture unavailable");
 } else game.start(!freshCampaign);
 game.step(0);
-document.body.dataset.ready = 'true';
+document.body.dataset.ready = "true";
