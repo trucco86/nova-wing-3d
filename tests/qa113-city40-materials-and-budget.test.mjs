@@ -144,3 +144,21 @@ test('QA113: portrait-visible skyline landmark stays distant and non-collidable 
   world.setGraphicsQuality('high');
   assert.equal(landmark.getObjectByName('city40-landmark-high').visible, true);
 });
+
+test('QA113: distant High trim skips subpixel submissions and returns at higher resolution', () => {
+  const scene = new T.Scene();
+  const world = createWorld(scene, () => 0.47, true);
+  world.setSector(SECTORS[0]);
+  world.setGraphicsQuality('high');
+  const landmark = scene.getObjectByName('city40-distant-signature');
+  const fine = landmark.getObjectByName('city40-landmark-fine-frames');
+  const camera = new T.PerspectiveCamera(60, 16 / 9, 0.1, 2500);
+  camera.position.set(0, 10, 32);
+  world.updateCitySkylineDetail(camera, 768);
+  assert.equal(fine.visible, false, 'subpixel trim skips its own draw');
+  assert.equal(landmark.getObjectByName('city40-landmark-high').visible, true);
+  assert.equal(landmark.getObjectByName('city40-landmark-faceted-spires').visible, true);
+  assert.equal(landmark.getObjectByName('city40-landmark-glazing').visible, true);
+  world.updateCitySkylineDetail(camera, 2160);
+  assert.equal(fine.visible, true, 'higher physical resolution restores precision');
+});

@@ -81,6 +81,24 @@ test('City 3.4 adds thousands of distinct framed windows in Medium, not addition
   assert.ok(frames.count > 5000 && frames.count === glass.count);
   assert.ok(warm.count > 200 && warm.count < glass.count / 2);
   assert.ok(glass.instanceColor, 'restrained glass palette for each pane');
+  assert.equal(frames.geometry.index.count / 3, 6, 'front and lateral frame rims retain depth');
+  const frameNormals = frames.geometry.attributes.normal;
+  const renderedNormals = new Set();
+  for (const i of frames.geometry.index.array) {
+    renderedNormals.add(
+      [frameNormals.getX(i), frameNormals.getY(i), frameNormals.getZ(i)].join(','),
+    );
+  }
+  assert.deepEqual([...renderedNormals].sort(), ['-1,0,0', '0,0,1', '1,0,0']);
+  assert.equal(glass.geometry, warm.geometry, 'shared front-facing surface');
+  assert.equal(glass.geometry.index.count / 3, 2, 'two triangles per pane');
+  const positions = glass.geometry.attributes.position;
+  const normals = glass.geometry.attributes.normal;
+  for (let i = 0; i < positions.count; i++) {
+    assert.equal(positions.getZ(i), 0.5, 'matches the original cuboid front face');
+    assert.equal(normals.getZ(i), 1, 'original front-face lighting normal');
+  }
+  assert.equal(glass.material.side, T.FrontSide);
   assert.ok(medium.getObjectByName('city34-architectural-floor-cornices').count >= 400);
   const structure = medium.getObjectByName('city33-facade-recessed-glass');
   const panel = new T.Matrix4();

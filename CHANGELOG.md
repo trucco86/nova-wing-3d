@@ -1,5 +1,12 @@
 # Histórico
 
+## 1.27.168 — Orçamento de renderização das fachadas (candidata)
+
+- Fase 1: painéis de vidro e luzes de ocupação usam uma superfície instanciada, mantendo posição, materiais, cores e densidade; molduras preservam frente e relevos laterais, com faces traseiras e horizontais dispensadas.
+- Skyline: evita o draw de acabamento fino distante quando sua faixa mais espessa fica abaixo de um pixel físico, com histerese e retorno em resolução superior.
+- QA113: comparação pareada em cidade com semente fixa, contadores WebGL, capturas e limite de diferença de pixels. Métricas de submissão não representam FPS em GPU física.
+- Candidata sujeita à validação completa, shards browser e gates de produção.
+
 ## 1.27.167 — Destruição urbana coerente da Fase 1
 
 - Fase 1: adiciona trecho de guia maglev em queda com trilhos paralelos, travessas, viga estrutural, trilhos de energia e cabos rompidos.

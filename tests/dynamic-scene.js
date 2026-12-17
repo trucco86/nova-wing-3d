@@ -21,6 +21,16 @@ else
       strategy: { xp: Number(params.get('xp') ?? 0), arsenal: 0, special: 0 },
     }),
   );
+// Explicitly opt in to a reproducible city only in paired performance probes.
+function seededRandom(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = Math.imul(state ^ (state >>> 15), state | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
 let rendering = true,
   capture = true;
 let lastRenderStats = null;
@@ -28,6 +38,7 @@ let lastScene = null;
 let drawProfile = null;
 const game = createGame({
   autoLoop: false,
+  ...(params.has('seed') ? { random: seededRandom(Number(params.get('seed'))) } : {}),
   // Test the actual pre-mission flow without starting a requestAnimationFrame
   // loop or altering the other deterministic browser fixtures.
   preflightMap: params.get('preflight') === '1',
@@ -121,10 +132,35 @@ function advance(seconds, { renderAfter = true } = {}) {
   game.step(0);
   rendering = capture;
 }
+const originalFacadeGeometry = new WeakMap();
+let legacyFacadeBox;
 window.fixture = {
   game,
   advance,
   renderStats: () => (lastRenderStats ? { ...lastRenderStats } : null),
+  facadeLegacyGeometry(enabled) {
+    if (!lastScene) throw new Error('QA scene not rendered');
+    let batches = 0;
+    lastScene.traverse((node) => {
+      if (
+        ![
+          'city34-detailed-window-frames',
+          'city34-tempered-glass-panes',
+          'city34-warm-occupied-windows',
+        ].includes(node.name)
+      )
+        return;
+      if (!originalFacadeGeometry.has(node)) originalFacadeGeometry.set(node, node.geometry);
+      if (enabled) {
+        legacyFacadeBox ??= new T.BoxGeometry(1, 1, 1);
+        node.geometry = legacyFacadeBox;
+      } else node.geometry = originalFacadeGeometry.get(node);
+      batches++;
+    });
+    rendering = true;
+    game.step(0);
+    return { batches, stats: { ...lastRenderStats } };
+  },
   profileWorldDraws() {
     if (!lastScene) throw new Error('QA scene not rendered');
     const profile = { groups: new Map() };
