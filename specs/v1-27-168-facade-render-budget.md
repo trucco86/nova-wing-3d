@@ -5,6 +5,6 @@ QA113 draw attribution on v1.27.167 identified the instanced window frames and g
 ## Acceptance
 
 - Glazing and warm lights use two triangles per instance rather than twelve. Frames remain solid.
-- A paired QA113 comparison restores the legacy box geometry in the private browser fixture and renders both variants with the same seeded city and paused simulation. It must show at least 15% fewer submitted world triangles and no draw-call increase on desktop and mobile, with less than 2% materially changed sampled canvas pixels.
-- Existing QA113 material, memory, visibility and shader checks remain mandatory. Save the paired screenshots and log absolute counters. The software WebGL backend measures submission cost, not physical-device FPS.
+- A separate paired QA113 comparison restores the legacy box geometry in the private browser fixture and renders both variants with the same seeded city and paused simulation. It must show at least 15% fewer submitted world triangles and no draw-call increase on desktop and mobile, with less than 2% materially changed sampled canvas pixels.
+- Existing randomized QA113 material, memory, visibility, architecture draw-increment and shader checks remain unchanged and mandatory. Save the paired screenshots and log absolute counters. The software WebGL backend measures submission cost, not physical-device FPS.
 - Full quality, six browser shards and release production gates remain required.

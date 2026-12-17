@@ -61,7 +61,7 @@ test('QA113: detailed PBR city and a single shared reflection probe stay within 
   });
   const mobile = info.project.name === 'mobile';
   await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1366, height: 768 });
-  await page.goto('/__dynamic.html?sector=0&seed=113');
+  await page.goto('/__dynamic.html?sector=0');
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
   const details = await page.evaluate(() => window.fixture.graphics40Details());
   expect(details).toHaveLength(2);
@@ -129,6 +129,52 @@ test('QA113: detailed PBR city and a single shared reflection probe stay within 
     body: JSON.stringify(profile),
     contentType: 'application/json',
   });
+  expect(problems).toEqual([]);
+  // Log compact evidence; screenshot attachments remain the visual record.
+  console.info(
+    'QA113_RENDER_COST=' +
+      JSON.stringify({
+        platform: info.project.name,
+        original: original.stats,
+        premium: premium.stats,
+        changedFraction,
+        details,
+      }),
+  );
+  await info.attach('qa113-gpu-and-material-profile', {
+    body: JSON.stringify({
+      platform: info.project.name,
+      original: original.stats,
+      premium: premium.stats,
+      changedFraction,
+      details,
+    }),
+    contentType: 'application/json',
+  });
+});
+
+// Keep the original city40 visibility and draw increment gate unchanged. The
+// seeded comparison isolates the city34 geometry and does not toggle city40.
+test('QA113: seeded facade geometry lowers submitted triangles without visual loss', async ({
+  page,
+}, info) => {
+  test.setTimeout(180000);
+  const problems = [];
+  page.on('pageerror', (err) => problems.push(err.message));
+  page.on('console', (msg) => {
+    if (
+      msg.type() === 'error' &&
+      /WebGLProgram|Shader Error|VALIDATE_STATUS false|shader compilation|WebGL: INVALID/i.test(
+        msg.text(),
+      )
+    )
+      problems.push(msg.text());
+  });
+  const mobile = info.project.name === 'mobile';
+  await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1366, height: 768 });
+  await page.goto('/__dynamic.html?sector=0&seed=113');
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await page.evaluate(() => window.fixture.advance(6));
   // Restore the exact old cuboids in the private harness. Compare on the same
   // paused flight checkpoint; the production path has no benchmark toggle.
   const legacy = await page.evaluate(() => window.fixture.facadeLegacyGeometry(true));
@@ -160,25 +206,4 @@ test('QA113: detailed PBR city and a single shared reflection probe stay within 
   expect(reduction).toBeGreaterThanOrEqual(0.15);
   expect(facadePixelDelta).toBeLessThan(0.02);
   expect(problems).toEqual([]);
-  // Log compact evidence; screenshot attachments remain the visual record.
-  console.info(
-    'QA113_RENDER_COST=' +
-      JSON.stringify({
-        platform: info.project.name,
-        original: original.stats,
-        premium: premium.stats,
-        changedFraction,
-        details,
-      }),
-  );
-  await info.attach('qa113-gpu-and-material-profile', {
-    body: JSON.stringify({
-      platform: info.project.name,
-      original: original.stats,
-      premium: premium.stats,
-      changedFraction,
-      details,
-    }),
-    contentType: 'application/json',
-  });
 });
