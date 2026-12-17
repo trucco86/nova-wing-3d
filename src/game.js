@@ -4546,7 +4546,10 @@ export function createGame({
     );
     // Keep a true solid in the game world but render the nearby underside
     // translucent when it would eclipse the pilot and the gameplay corridor.
-    if (dynamicFlight) world.updateCityCameraOcclusion(camera.position, player.position, dt);
+    if (dynamicFlight) {
+      world.updateCityCameraOcclusion(camera.position, player.position, dt);
+      world.updateCitySkylineDetail(camera, renderer.domElement?.height);
+    }
     if (robotMode) updateMechaLock(dt, dx, dy);
     mechaEngine?.update({
       dt,

@@ -200,7 +200,7 @@ test('QA113: seeded facade geometry lowers submitted triangles without visual lo
     body: JSON.stringify(facadeEvidence),
     contentType: 'application/json',
   });
-  expect(legacy.batches).toBe(4);
+  expect(legacy.batches).toBe(6);
   expect(optimized.batches).toBe(legacy.batches);
   expect(optimized.stats.calls).toBeLessThanOrEqual(legacy.stats.calls);
   expect(reduction).toBeGreaterThanOrEqual(0.15);

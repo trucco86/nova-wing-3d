@@ -22,6 +22,7 @@ import {
   setCity40HeroQuality,
   createCity40SkylineLandmark,
   setCity40SkylineQuality,
+  updateCity40SkylineDetail,
 } from './city-40-hero-section.js';
 import { createCityCatastrophe } from './city-catastrophe.js';
 import { createCityFallingSolids } from './city-falling-solids.js';
@@ -1684,7 +1685,9 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   cityHorizon.add(skylineGate);
   // Graphics 4.0: focal skyline architecture actually visible in portrait
   // mode. Non-playable landmark stays behind the flight corridor.
-  cityHorizon.add(createCity40SkylineLandmark());
+  const city40Skyline = createCity40SkylineLandmark();
+  const city40SkylineFine = city40Skyline.getObjectByName('city40-landmark-fine-frames');
+  cityHorizon.add(city40Skyline);
   cityHorizon.add(createCityHorizonMegastructure());
   cityHorizon.add(createCity32Skyline());
   const conceptCity = createCity34Concept();
@@ -2005,6 +2008,10 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
             city35LivedInSnapshot(tile.getObjectByName('city35-lived-in-metropolis')),
           )
         : [],
+    updateCitySkylineDetail(camera, bufferHeight) {
+      if (sceneryTheme === 'city' && cityHorizon.visible)
+        updateCity40SkylineDetail(city40SkylineFine, camera, bufferHeight);
+    },
     updateCityCameraOcclusion(camera, pilot, dt) {
       return (
         cityBridgeCameraFade?.update(

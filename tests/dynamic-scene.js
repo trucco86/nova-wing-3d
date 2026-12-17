@@ -142,7 +142,13 @@ window.fixture = {
     if (!lastScene) throw new Error('QA scene not rendered');
     let batches = 0;
     lastScene.traverse((node) => {
-      if (!['city34-tempered-glass-panes', 'city34-warm-occupied-windows'].includes(node.name))
+      if (
+        ![
+          'city34-detailed-window-frames',
+          'city34-tempered-glass-panes',
+          'city34-warm-occupied-windows',
+        ].includes(node.name)
+      )
         return;
       if (!originalFacadeGeometry.has(node)) originalFacadeGeometry.set(node, node.geometry);
       if (enabled) {

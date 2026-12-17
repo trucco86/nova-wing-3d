@@ -974,3 +974,20 @@ export function setCity40SkylineQuality(horizon, quality) {
   if (!root) return;
   root.getObjectByName('city40-landmark-high').visible = quality === 'high';
 }
+
+// The far landmark's fine trim is at most 1.7 world units thick. Skip just
+// that draw when even its thickest strip projects below one physical pixel.
+// Solid spires, aperture, glass and the High quality selection stay intact.
+const landmarkCenter = new T.Vector3();
+export function updateCity40SkylineDetail(fine, camera, bufferHeight) {
+  if (!fine?.parent?.visible || !camera?.isPerspectiveCamera || !(bufferHeight > 0)) return;
+  const sphere = fine.geometry.boundingSphere;
+  if (!sphere) return;
+  landmarkCenter.copy(sphere.center);
+  fine.localToWorld(landmarkCenter);
+  const closest = Math.max(1, landmarkCenter.distanceTo(camera.position) - sphere.radius);
+  const pixels = (1.7 * bufferHeight * camera.projectionMatrix.elements[5]) / (2 * closest);
+  // A tiny hysteresis band prevents toggling on consecutive frames near the threshold.
+  if (fine.visible && pixels < 1) fine.visible = false;
+  else if (!fine.visible && pixels > 1.25) fine.visible = true;
+}

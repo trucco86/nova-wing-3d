@@ -81,7 +81,15 @@ test('City 3.4 adds thousands of distinct framed windows in Medium, not addition
   assert.ok(frames.count > 5000 && frames.count === glass.count);
   assert.ok(warm.count > 200 && warm.count < glass.count / 2);
   assert.ok(glass.instanceColor, 'restrained glass palette for each pane');
-  assert.equal(frames.geometry.index.count / 3, 12, 'solid frame retains its depth');
+  assert.equal(frames.geometry.index.count / 3, 6, 'front and lateral frame rims retain depth');
+  const frameNormals = frames.geometry.attributes.normal;
+  const renderedNormals = new Set();
+  for (const i of frames.geometry.index.array) {
+    renderedNormals.add(
+      [frameNormals.getX(i), frameNormals.getY(i), frameNormals.getZ(i)].join(','),
+    );
+  }
+  assert.deepEqual([...renderedNormals].sort(), ['-1,0,0', '0,0,1', '1,0,0']);
   assert.equal(glass.geometry, warm.geometry, 'shared front-facing surface');
   assert.equal(glass.geometry.index.count / 3, 2, 'two triangles per pane');
   const positions = glass.geometry.attributes.position;
