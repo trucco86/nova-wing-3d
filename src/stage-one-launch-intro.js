@@ -1,6 +1,26 @@
 import * as T from 'three';
 import { SQUAD_PILOTS } from './five-cats-squad.js';
 
+/** Keep the real player fighter continuously visible during the launch cinematic.
+ * Initial spawn invulnerability still protects gameplay, but its damage-feedback
+ * blink must not interrupt the cinematic-to-gameplay visual handoff.
+ */
+export function shouldRenderPlayerDuringLaunch({
+  launchActive = false,
+  cameraMode = 'chase',
+  robotMode = false,
+  robotTransition = 0,
+  boosting = false,
+  invuln = 0,
+  spawnGraceRemaining = 0,
+} = {}) {
+  if (cameraMode === 'cockpit') return false;
+  if (launchActive || spawnGraceRemaining > 0) return true;
+  return (
+    robotMode || robotTransition > 0 || boosting || invuln <= 0 || Math.floor(invuln * 12) % 2 === 0
+  );
+}
+
 // Three continuous views: hangar, crossing front gate and flying toward mission.
 // No pilot close-ups, reverse angles or second protagonist.
 export const FIRST_STAGE_LAUNCH_SECONDS = 6.5;

@@ -149,6 +149,60 @@ window.fixture = {
       citySky: lastScene.getObjectByName('launch-sky-dome')?.material?.uniforms?.cityGlow?.value,
     };
   },
+  cityMaglevState() {
+    if (!lastScene) throw new Error('City maglev scene was not rendered');
+    return ['launch-city', 'launch-city-far'].map((name) => {
+      const tile = lastScene.getObjectByName(name);
+      const life = tile?.getObjectByName('city-urban-life');
+      const east = life?.getObjectByName('city-maglev-east');
+      const west = life?.getObjectByName('city-maglev-west');
+      const guideway = tile?.getObjectByName('city-maglev-guideway-shell');
+      const sleepers = tile?.getObjectByName('city-suspended-transit');
+      const station = tile?.getObjectByName('city-maglev-market-station');
+      if (!tile || !life || !east || !west || !guideway || !sleepers || !station)
+        throw new Error('Horizontal maglev route is incomplete in the live WebGL scene');
+      return {
+        name,
+        visible: tile.visible,
+        phase: life.userData.maglevPhase ?? 0,
+        east: {
+          x: east.position.x,
+          y: east.position.y,
+          z: east.position.z,
+          rotationY: east.rotation.y,
+          visible: east.visible,
+        },
+        west: {
+          x: west.position.x,
+          y: west.position.y,
+          z: west.position.z,
+          rotationY: west.rotation.y,
+          visible: west.visible,
+        },
+        guideway: {
+          count: guideway.count,
+          orientation: guideway.userData.orientation,
+          lanes: guideway.userData.lanes,
+          terminalXs: guideway.userData.terminalXs,
+        },
+        sleepers: { count: sleepers.count, orientation: sleepers.userData.orientation },
+        station: {
+          x: station.position.x,
+          z: station.position.z,
+          routeAxis: station.userData.routeAxis,
+          trackLanes: station.userData.trackLanes,
+          platforms: station.children
+            .filter((child) => child.name === 'city-maglev-platform')
+            .map((platform) => ({
+              x: platform.position.x,
+              z: platform.position.z,
+              length: platform.scale.x,
+              width: platform.scale.z,
+            })),
+        },
+      };
+    });
+  },
   // Private QA fixture only: render exact same camera and clock with and
   // without the new 285m architecture; production has no such debug switch.
   graphics40Horizon() {

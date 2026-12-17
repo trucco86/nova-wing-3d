@@ -59,6 +59,45 @@ test('Marvin and Hydra counter player altitude without invisible retargeting', (
   }
 });
 
+test('Omega and Marvin change attack family after consecutive repeated melee patterns', () => {
+  const pilotPattern = { axis: 'mixed', boostHeavy: false, observed: true };
+  const omega = {
+    sector: 7,
+    phase: 2,
+    robot: true,
+    playerX: 0,
+    playerY: 12,
+    orbit: 0,
+    pilotPattern,
+  };
+  const omegaFirst = chooseBossIntent({ ...omega, cycle: 2 });
+  assert.equal(omegaFirst.kind, 'hammer-slam');
+  const omegaNext = chooseBossIntent({
+    ...omega,
+    cycle: 3,
+    previousKind: omegaFirst.kind,
+  });
+  assert.equal(omegaNext.kind, 'bite');
+
+  const marvin = {
+    sector: 9,
+    phase: 2,
+    robot: true,
+    playerX: 8,
+    playerY: 12,
+    orbit: 1.2,
+    pilotPattern,
+  };
+  const marvinFirst = chooseBossIntent({ ...marvin, cycle: 1 });
+  assert.equal(marvinFirst.kind, 'claw-swipe');
+  const marvinNext = chooseBossIntent({
+    ...marvin,
+    cycle: 2,
+    previousKind: marvinFirst.kind,
+  });
+  assert.equal(marvinNext.kind, 'tentacle-grab');
+});
+
 test('Marvin escalates aggression in final phase while keeping ranged counterplay and mecha reaction', () => {
   const base = { sector: 9, phase: 3, playerX: 0, playerY: 12, orbit: 0 };
   assert.equal(chooseBossIntent({ ...base, cycle: 3 }).kind, 'tentacle-grab');

@@ -49,30 +49,27 @@ export function createCity34Concept() {
   towers.name = 'city34-deep-architectural-towers';
   const glazing = new T.InstancedMesh(unit, glass(), 45);
   glazing.name = 'city34-tower-glazing';
-  const crowns = new T.InstancedMesh(unit, accent('#58dfff'), 96);
+  const crowns = new T.InstancedMesh(unit, accent('#e6d2ad'), 96);
   crowns.name = 'city34-elevated-crown-lights';
   const warmLights = new T.InstancedMesh(unit, accent('#ffbd77'), 310);
   warmLights.name = 'city34-facade-amber-rooms';
-  const coolLights = new T.InstancedMesh(unit, accent('#7cdeff'), 540);
+  const coolLights = new T.InstancedMesh(unit, accent('#d8e0df'), 540);
   coolLights.name = 'city34-facade-cyan-rooms';
   // Two occupied window bands on EVERY distant tower, even in Medium mode.
   // Two instanced draws replace 84 individual lit meshes and ensure the
   // first half of the city is not the only part that receives lighting.
   const occupiedWarm = new T.InstancedMesh(unit, accent('#ffd3a0'), 42);
   occupiedWarm.name = 'city34-facade-baseline-amber';
-  const occupiedCool = new T.InstancedMesh(unit, accent('#b6edff'), 42);
+  const occupiedCool = new T.InstancedMesh(unit, accent('#dce5e2'), 42);
   occupiedCool.name = 'city34-facade-baseline-cool';
-  // The structural ribs share the existing bridge's metal draw.
-  const bridges = new T.InstancedMesh(unit, architecture(), 110);
-  bridges.name = 'city34-multilevel-skybridges';
-  const bridgeLights = new T.InstancedMesh(unit, accent('#4ef5df'), 36);
-  bridgeLights.name = 'city34-bridge-wayfinding-lights';
+  // Tower mullions share one instanced metal draw to keep the skyline lightweight.
+  const structuralRibs = new T.InstancedMesh(unit, architecture(), 84);
+  structuralRibs.name = 'city34-tower-structural-ribs';
   let n = 0,
     g = 0,
     c = 0,
     w = 0,
-    b = 0,
-    bl = 0,
+    ribs = 0,
     cl = 0,
     ow = 0,
     oc = 0;
@@ -94,8 +91,8 @@ export function createCity34Concept() {
         // facade grid without creating a Mesh/material for each building.
         for (const edge of [-1, 1]) {
           instance(
-            bridges,
-            b++,
+            structuralRibs,
+            ribs++,
             x + edge * width * 0.37,
             h / 2 - 6,
             z + 13.17 + tier * 2,
@@ -130,7 +127,10 @@ export function createCity34Concept() {
           // Three individual occupied rooms per floor, rather than one
           // bright horizontal stripe. These stay High-only on mobile.
           for (const col of [-1, 0, 1]) {
-            const target = (i + level + col + tier) % 3 === 0 ? warmLights : coolLights;
+            // Warm occupied rooms lead the composition; neutral white rooms provide
+            // architectural contrast. Saturated cyan remains reserved for ads
+            // and selected navigation cues instead of filling most windows.
+            const target = (i * 2 + level + col + tier) % 5 < 3 ? warmLights : coolLights;
             const index = target === warmLights ? w++ : cl++;
             instance(
               target,
@@ -145,24 +145,12 @@ export function createCity34Concept() {
           }
         }
       }
-  // Three distinct elevated connections, above any ship flight path.
-  for (const [i, z] of [-520, -700, -920].entries()) {
-    const y = 93 + i * 23;
-    instance(bridges, b++, 0, y, z, 198 + i * 43, 5.5, 17);
-    instance(bridges, b++, 0, y + 9, z, 186 + i * 43, 2.5, 15);
-    instance(bridgeLights, bl++, 0, y - 2.3, z + 8.9, 194 + i * 43, 0.67, 0.75);
-    for (const side of [-1, 1]) {
-      instance(bridges, b++, side * (95 + i * 20), y - 31, z, 6, 63, 12);
-      instance(bridgeLights, bl++, side * (95 + i * 20), y - 4, z + 6.1, 1.1, 57, 0.55);
-    }
-  }
   finish(towers, n, root);
   finish(glazing, g, root);
   finish(crowns, c, root);
   finish(occupiedWarm, ow, root);
   finish(occupiedCool, oc, root);
-  finish(bridges, b, root);
-  finish(bridgeLights, bl, root);
+  finish(structuralRibs, ribs, root);
   finish(warmLights, w, high);
   finish(coolLights, cl, high);
   // Advertising towers reinforce the specific concept composition; no
@@ -199,7 +187,7 @@ export function createCity34Concept() {
     mediumOccupiedRooms: ow + oc,
     highOccupiedRooms: w + cl,
     facadeRibs: n * 2,
-    materialBatches: 9, // original seven instanced groups plus two QA141 Medium lights
+    materialBatches: 8, // towers, glazing, crown lights, High rooms, Medium rooms and structural ribs
     nonColliding: true,
   };
   setCity34ConceptQuality(root, 'medium');

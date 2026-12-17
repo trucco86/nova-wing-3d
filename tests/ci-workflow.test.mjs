@@ -65,7 +65,11 @@ test('preview builds fresh sources and runs FAST tests but never grants release 
     false,
     'Preview deliberately has a separate non-release gate; FULL stays on CI',
   );
-  assert.equal(preview.jobs.deploy.environment, 'nova-preview');
+  assert.equal(
+    preview.jobs.deploy.environment,
+    undefined,
+    'QA preview remains approval-free; production is gated separately',
+  );
   assert.match(
     String(preview.jobs.deploy.if),
     /head\.repo\.full_name == github\.repository/,

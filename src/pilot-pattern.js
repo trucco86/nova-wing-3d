@@ -65,6 +65,23 @@ export function adaptiveBossAttack({ sector, kind, phase, cycle, previousKind, p
     5: ['ice-quake', 'cryo-pincer'],
     8: ['orion-gravity-pulse', 'orion-iris-shear'],
   };
+  const repeatAlternatives = {
+    7: {
+      bite: 'hammer-slam',
+      'claw-swipe': 'tentacle-grab',
+      'hammer-slam': 'bite',
+      'tentacle-grab': 'claw-swipe',
+      'tentacle-sweep': 'bite',
+    },
+    9: {
+      bite: 'claw-swipe',
+      'claw-swipe': 'tentacle-grab',
+      'tentacle-grab': 'bite',
+      'marvin-rear-thruster-sweep': 'claw-swipe',
+    },
+  };
+  const repeatedFallback = repeatAlternatives[sector]?.[kind];
+  if (kind === previousKind && repeatedFallback) return repeatedFallback;
   const pair = families[sector];
   if (!pair) return kind;
   // One repeat is acceptable. Alternating if the pilot keeps forcing the

@@ -74,11 +74,15 @@ test('QA145 diagnostic: catalogue stage 1 scene cost by category on High', () =>
   assert.ok(categories['launch-city'].meshCount >= 50);
   assert.ok(categories['launch-city-far'].meshCount >= 50);
   assert.ok(details['city-urban-life'].individualMeshes > 0);
-  assert.equal(details['city-urban-life'].individualMeshes, 19);
+  assert.equal(
+    details['city-urban-life'].individualMeshes,
+    10,
+    'two three-car trains retain their authored noses and campaign side panels',
+  );
   assert.equal(
     details['city-urban-life'].meshCount,
-    40,
-    '7 evacuation shuttles preserve all geometry with 3 batched draws instead of 49 meshes',
+    25,
+    'two horizontal trains plus seven lightweight shuttle proxies and the shared evacuation fleet',
   );
   world.setGraphicsQuality('medium');
   const medium = audit(scene);

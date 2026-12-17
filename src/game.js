@@ -197,7 +197,10 @@ import { createFiveCatsSquad } from './five-cats-runtime.js';
 import { renderRadioSpeaker, renderCinematicPortrait } from './radio-portraits.js';
 import { SQUAD_SPECIALS, SQUAD_INTRO_DURATION } from './five-cats-squad.js';
 import { CINEMATIC_FLEET } from './cinematic-formation.js';
-import { createFirstStageLaunchIntro } from './stage-one-launch-intro.js';
+import {
+  createFirstStageLaunchIntro,
+  shouldRenderPlayerDuringLaunch,
+} from './stage-one-launch-intro.js';
 import { combatFeedback } from './combat-feedback.js';
 import { shouldWarnBoss } from './boss-telegraph.js';
 import { bossEncounterGate, SUBBOSS_BOSS_RECOVERY_SECONDS } from './encounter-separation.js';
@@ -747,6 +750,7 @@ export function createGame({
     petWave = 0,
     obstacleCd = 0,
     invuln = 0,
+    spawnVisibilityGrace = 0,
     roll = 0,
     rollCd = 0,
     rollHeld = false,
@@ -1704,6 +1708,7 @@ export function createGame({
     charge = 0;
     chargeLatch = false;
     invuln = 3;
+    spawnVisibilityGrace = 3;
     energy = 100;
     hp = Math.min(maxHp(), hp + 30);
     if (resupply) bombs = Math.min(dynamicFlight ? 8 : 5, bombs + 1);
@@ -4519,16 +4524,18 @@ export function createGame({
       player.position.set(contact.x, contact.y, contact.z);
       if (contact.collided) asteroidImpact('course');
     }
-    // Keep transformation and flight-mech readable even during the initial
-    // invulnerability flicker. Damage protection is unchanged; ordinary ship
-    // mode retains the original blink feedback when invulnerable.
-    player.visible =
-      cameraMode !== 'cockpit' &&
-      (robotMode ||
-        robotTransition > 0 ||
-        boosting ||
-        invuln <= 0 ||
-        Math.floor(invuln * 12) % 2 === 0);
+    // The launch intro owns the camera and must keep the real fighter visible.
+    // Spawn invulnerability remains active, but its blink feedback starts only
+    // after the cinematic handoff to playable flight.
+    player.visible = shouldRenderPlayerDuringLaunch({
+      launchActive: firstStageIntro?.active,
+      spawnGraceRemaining: spawnVisibilityGrace,
+      cameraMode,
+      robotMode,
+      robotTransition,
+      boosting,
+      invuln,
+    });
     flightCamera.update(
       dt,
       player.position,
@@ -4944,6 +4951,7 @@ export function createGame({
             ? ' · ESTASE ' + Math.ceil(stasis) + 's'
             : '');
     }
+    spawnVisibilityGrace = Math.max(0, spawnVisibilityGrace - dt);
     invuln -= dt;
     rollCd -= dt;
     // Dash timer is advanced inside piloting, never by a separate wall clock.

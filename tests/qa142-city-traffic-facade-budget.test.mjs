@@ -15,7 +15,7 @@ function instancePose(mesh, i) {
   return Array.from(matrix.elements);
 }
 
-test('QA142: 42 facades have batched framing and real room cells with no added draw', () => {
+test('QA142: 42 facades have batched framing and warm-dominant room cells with no added draw', () => {
   const city = createCity34Concept();
   const stats = city.userData.fenestration;
   assert.deepEqual(stats, {
@@ -23,22 +23,30 @@ test('QA142: 42 facades have batched framing and real room cells with no added d
     mediumOccupiedRooms: 84,
     highOccupiedRooms: 756,
     facadeRibs: 84,
-    materialBatches: 9,
+    materialBatches: 8,
     nonColliding: true,
   });
-  const braces = city.getObjectByName('city34-multilevel-skybridges');
+  const ribs = city.getObjectByName('city34-tower-structural-ribs');
   const crowns = city.getObjectByName('city34-elevated-crown-lights');
-  assert.equal(braces.count, 96, '84 facade ribs + 12 existing skybridge supports');
+  const neutralRooms = city.getObjectByName('city34-facade-cyan-rooms');
+  const warmRooms = city.getObjectByName('city34-facade-amber-rooms');
+  assert.equal(ribs.count, 84, 'two structural ribs per tower');
   assert.equal(crowns.count, 84);
-  assert.equal(city.getObjectByName('city34-facade-cyan-rooms').count, 504);
-  assert.equal(city.getObjectByName('city34-facade-amber-rooms').count, 252);
+  assert.equal(neutralRooms.count, 304);
+  assert.equal(warmRooms.count, 452);
+  assert.equal(
+    warmRooms.count + neutralRooms.count,
+    756,
+    'all High-detail room cells remain present',
+  );
+  assert.ok(warmRooms.count > neutralRooms.count, 'warm rooms should dominate neutral rooms');
   assert.equal(city.getObjectByName('city34-facade-baseline-cool').count, 42);
   assert.equal(city.getObjectByName('city34-facade-baseline-amber').count, 42);
   const instanced = [];
   city.traverse((node) => {
     if (node.isInstancedMesh) instanced.push(node);
   });
-  assert.equal(instanced.length, 9, 'no additional GPU material batches');
+  assert.equal(instanced.length, 8, 'no additional GPU material batches');
   city.traverse((node) => {
     assert.notEqual(node.userData.hitbox, true);
     assert.notEqual(node.userData.collider, true);

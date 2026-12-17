@@ -61,4 +61,5 @@ test('reactor orbit HUD label overlap advisory', async ({ page }, info) => {
   console.log('HUD_OVERLAP ' + JSON.stringify({ project: info.project.name, ...result }));
   expect(errors).toEqual([]);
   expect(result.status).not.toBe('BLOCKED');
+  expect(result.findings, 'visible HUD labels must not persistently overlap').toEqual([]);
 });

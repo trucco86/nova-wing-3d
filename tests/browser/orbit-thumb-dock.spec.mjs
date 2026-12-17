@@ -90,6 +90,11 @@ test('P0 touch orbit dock remains thumb-reachable and radar has a separate telem
     for (const id of ['boss', 'rpg', 'camera', 'status', 'score', 'orbit', 'actions']) {
       expect(overlaps(geo.radar, geo[id]), 'radar must not overlap ' + id).toBe(false);
     }
+    if (viewport.width > 550 && viewport.height < 550) {
+      expect(geo.boss, 'landscape boss card must be visible').not.toBeNull();
+      expect(overlaps(geo.boss, geo.rpg), 'boss card must not cover the RPG control').toBe(false);
+      expect(overlaps(geo.boss, geo.orbit), 'boss card must not cover the orbit dock').toBe(false);
+    }
 
     const center = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
     const tapTarget = await page.evaluate(
