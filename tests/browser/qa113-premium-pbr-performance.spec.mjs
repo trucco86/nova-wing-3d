@@ -105,6 +105,30 @@ test('QA113: detailed PBR city and a single shared reflection probe stay within 
   expect(premium.stats.calls).toBeGreaterThanOrEqual(original.stats.calls);
   expect(premium.stats.calls - original.stats.calls).toBeLessThanOrEqual(10);
   expect(premium.stats.triangles).toBeGreaterThan(original.stats.triangles);
+  // Attribution is opt-in and runs at the same deterministic gameplay checkpoint.
+  // Validate against real renderer counters; do not time SwiftShader as device FPS.
+  const profile = await page.evaluate(() => window.fixture.profileWorldDraws());
+  expect(profile.groups.length).toBeGreaterThan(0);
+  expect(profile.attributed.calls).toBeGreaterThan(0);
+  expect(profile.attributed.triangles).toBeGreaterThan(0);
+  expect(profile.unattributed.calls).toBeGreaterThanOrEqual(0);
+  expect(profile.unattributed.triangles).toBeGreaterThanOrEqual(0);
+  expect(profile.attributed.calls / profile.stats.calls).toBeGreaterThan(0.8);
+  console.info(
+    'QA113_DRAW_ATTRIBUTION=' +
+      JSON.stringify({
+        platform: info.project.name,
+        stats: profile.stats,
+        attributed: profile.attributed,
+        unattributed: profile.unattributed,
+        topCalls: profile.groups.slice(0, 12),
+        topTriangles: [...profile.groups].sort((a, b) => b.triangles - a.triangles).slice(0, 12),
+      }),
+  );
+  await info.attach('qa113-draw-attribution', {
+    body: JSON.stringify(profile),
+    contentType: 'application/json',
+  });
   expect(problems).toEqual([]);
   // Log compact evidence; screenshot attachments remain the visual record.
   console.info(

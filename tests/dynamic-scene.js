@@ -25,6 +25,7 @@ let rendering = true,
   capture = true;
 let lastRenderStats = null;
 let lastScene = null;
+let drawProfile = null;
 const game = createGame({
   autoLoop: false,
   // Test the actual pre-mission flow without starting a requestAnimationFrame
@@ -53,7 +54,48 @@ const game = createGame({
         args[0]?.fog?.isFogExp2 || args[0]?.getObjectByName?.('launch-city'),
       );
       if (realWorld) lastScene = args[0];
-      render(...args);
+      // Profile only an explicitly requested checkpoint, never every frame.
+      // Actual renderBufferDirect counter deltas include instancing, material
+      // groups and double-sided passes instead of estimating from scene nodes.
+      const profile = realWorld ? drawProfile : null;
+      if (profile) {
+        profile.groups.clear();
+        const draw = renderer.renderBufferDirect;
+        renderer.renderBufferDirect = function (...drawArgs) {
+          const [, drawScene, , material, object] = drawArgs;
+          if (drawScene !== args[0]) return draw.apply(this, drawArgs);
+          const before = renderer.info.render;
+          const previousCalls = before.calls;
+          const previousTriangles = before.triangles;
+          const result = draw.apply(this, drawArgs);
+          const calls = renderer.info.render.calls - previousCalls;
+          const triangles = renderer.info.render.triangles - previousTriangles;
+          if (calls > 0) {
+            let root = object;
+            let owner = object;
+            while (owner.parent && owner.parent !== drawScene && !owner.name) owner = owner.parent;
+            while (root.parent && root.parent !== drawScene) root = root.parent;
+            const identity = [root.name || root.type, owner.name || owner.type, material.type];
+            const key = JSON.stringify(identity);
+            const entry = profile.groups.get(key) ?? {
+              root: identity[0],
+              owner: identity[1],
+              material: identity[2],
+              calls: 0,
+              triangles: 0,
+            };
+            entry.calls += calls;
+            entry.triangles += triangles;
+            profile.groups.set(key, entry);
+          }
+          return result;
+        };
+        try {
+          render(...args);
+        } finally {
+          renderer.renderBufferDirect = draw;
+        }
+      } else render(...args);
       if (realWorld) {
         lastRenderStats = {
           calls: renderer.info.render.calls,
@@ -83,6 +125,39 @@ window.fixture = {
   game,
   advance,
   renderStats: () => (lastRenderStats ? { ...lastRenderStats } : null),
+  profileWorldDraws() {
+    if (!lastScene) throw new Error('QA scene not rendered');
+    const profile = { groups: new Map() };
+    const previousRendering = rendering;
+    drawProfile = profile;
+    rendering = true;
+    try {
+      game.step(0);
+      const groups = Array.from(profile.groups.values()).sort(
+        (a, b) => b.calls - a.calls || b.triangles - a.triangles,
+      );
+      const attributed = groups.reduce(
+        (total, group) => ({
+          calls: total.calls + group.calls,
+          triangles: total.triangles + group.triangles,
+        }),
+        { calls: 0, triangles: 0 },
+      );
+      const stats = { ...lastRenderStats };
+      return {
+        stats,
+        attributed,
+        unattributed: {
+          calls: stats.calls - attributed.calls,
+          triangles: stats.triangles - attributed.triangles,
+        },
+        groups,
+      };
+    } finally {
+      drawProfile = null;
+      rendering = previousRendering;
+    }
+  },
   // QA151: prove the LIVE WebGL world actually uses the soft dust map, not
   // just a detached createMarsSandstorm() object in a unit test.
   marsDustVisualState() {
