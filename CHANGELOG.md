@@ -1,5 +1,11 @@
 # Histórico
 
+## 1.27.168 — Orçamento de renderização das fachadas (candidata)
+
+- Fase 1: painéis de vidro e luzes de ocupação usam uma superfície instanciada, mantendo molduras tridimensionais, posição, materiais, cores e densidade.
+- QA113: comparação pareada em cidade com semente fixa, contadores WebGL, capturas e limite de diferença de pixels. Métricas de submissão não representam FPS em GPU física.
+- Candidata sujeita à validação completa, shards browser e gates de produção.
+
 ## 1.27.167 — Destruição urbana coerente da Fase 1
 
 - Fase 1: adiciona trecho de guia maglev em queda com trilhos paralelos, travessas, viga estrutural, trilhos de energia e cabos rompidos.

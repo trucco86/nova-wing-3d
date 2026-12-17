@@ -4,6 +4,10 @@ import { advertisingTexture, CITY32_ADS } from './city-32-living.js';
 // City 3.3 — premium architecture, transit and active construction.
 // World-space geometry is entirely decorative; no scene colliders or pickups.
 const cube = new T.BoxGeometry(1, 1, 1);
+// The thin glazing and emissive inserts sit inside solid architectural frames.
+// Keep the original positive-Z face (including normal, UV and instance matrix)
+// while avoiding five nearly invisible faces per pane. Shared by both road tiles.
+const facadeSurface = new T.PlaneGeometry(1, 1).translate(0, 0, 0.5);
 const lightGeometry = new T.SphereGeometry(1, 6, 4);
 const renderObject = new T.Object3D();
 // The city is cloned for the second road tile. Keep live references in a
@@ -62,8 +66,8 @@ const amber = new T.MeshBasicMaterial({ color: '#ffe0a1', toneMapped: false });
 const safety = new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
 const cyan = new T.MeshBasicMaterial({ color: '#77dce7', toneMapped: false });
 
-function batch(parent, name, material, entries, premium = false) {
-  const mesh = new T.InstancedMesh(cube, material, entries.length);
+function batch(parent, name, material, entries, premium = false, geometry = cube) {
+  const mesh = new T.InstancedMesh(geometry, material, entries.length);
   mesh.name = name;
   mesh.userData.visualOnly = true;
   mesh.userData.premium = premium;
@@ -222,8 +226,8 @@ function architecturalDetail(root, buildings) {
     }
   });
   batch(medium, 'city34-detailed-window-frames', fineMetal, windowFrames);
-  batch(medium, 'city34-tempered-glass-panes', panelGlass, glassPanes);
-  batch(medium, 'city34-warm-occupied-windows', amber, interiorLights);
+  batch(medium, 'city34-tempered-glass-panes', panelGlass, glassPanes, false, facadeSurface);
+  batch(medium, 'city34-warm-occupied-windows', amber, interiorLights, false, facadeSurface);
   batch(medium, 'city34-architectural-floor-cornices', cladding, floorCornices);
   batch(medium, 'city33-facade-recessed-panels', cladding, facade);
   batch(medium, 'city33-facade-recessed-glass', panelGlass, windowRecess);

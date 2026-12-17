@@ -61,7 +61,7 @@ test('QA113: detailed PBR city and a single shared reflection probe stay within 
   });
   const mobile = info.project.name === 'mobile';
   await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1366, height: 768 });
-  await page.goto('/__dynamic.html?sector=0');
+  await page.goto('/__dynamic.html?sector=0&seed=113');
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
   const details = await page.evaluate(() => window.fixture.graphics40Details());
   expect(details).toHaveLength(2);
@@ -129,6 +129,36 @@ test('QA113: detailed PBR city and a single shared reflection probe stay within 
     body: JSON.stringify(profile),
     contentType: 'application/json',
   });
+  // Restore the exact old cuboids in the private harness. Compare on the same
+  // paused flight checkpoint; the production path has no benchmark toggle.
+  const legacy = await page.evaluate(() => window.fixture.facadeLegacyGeometry(true));
+  const legacyCanvas = await page.locator('#game').screenshot({
+    path: info.outputPath('qa113-legacy-facade.png'),
+  });
+  const optimized = await page.evaluate(() => window.fixture.facadeLegacyGeometry(false));
+  const optimizedCanvas = await page.locator('#game').screenshot({
+    path: info.outputPath('qa113-optimized-facade.png'),
+  });
+  const facadePixelDelta = await scenePixelDelta(page, legacyCanvas, optimizedCanvas);
+  const reduction = 1 - optimized.stats.triangles / legacy.stats.triangles;
+  const facadeEvidence = {
+    platform: info.project.name,
+    seed: 113,
+    legacy,
+    optimized,
+    reduction,
+    facadePixelDelta,
+  };
+  console.info('QA113_FACADE_BUDGET=' + JSON.stringify(facadeEvidence));
+  await info.attach('qa113-facade-budget', {
+    body: JSON.stringify(facadeEvidence),
+    contentType: 'application/json',
+  });
+  expect(legacy.batches).toBe(4);
+  expect(optimized.batches).toBe(legacy.batches);
+  expect(optimized.stats.calls).toBeLessThanOrEqual(legacy.stats.calls);
+  expect(reduction).toBeGreaterThanOrEqual(0.15);
+  expect(facadePixelDelta).toBeLessThan(0.02);
   expect(problems).toEqual([]);
   // Log compact evidence; screenshot attachments remain the visual record.
   console.info(
