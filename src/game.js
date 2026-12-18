@@ -4995,7 +4995,8 @@ export function createGame({
       sectorIndex === 0 ? orbitalLaunchSequence.snapshot().atmosphereSeconds : 0,
     );
     const quietFirstSubboss =
-      (!cityPacing.ascentCombat &&
+      (!enableCitySetpieces &&
+        !cityPacing.ascentCombat &&
         dynamicFlight &&
         firstSubbossQuiet(sectorIndex, elapsed, current().duration)) ||
       cityPacing.subbossIntroQuiet;
@@ -5019,7 +5020,14 @@ export function createGame({
               cityPacing.ascentCombat,
             )
           : null;
-      const count = cityDensity?.count ?? 2 + Math.floor(sectorIndex / 4);
+      const activeFighters = enemies.filter(
+        (target) => !target.dead && target.kind === 'fighter',
+      ).length;
+      const waveSizes = [2, 4, 3, 1, 4, 2];
+      const requested = waveSizes[fighterWaveSerial % waveSizes.length];
+      const count = dynamicFlight
+        ? Math.max(0, Math.min(requested, cityDensity?.count ?? 8 - activeFighters))
+        : 2 + Math.floor(sectorIndex / 4);
       // When the GPU-safe active cap is reached, retry later instead of
       // allocating another overlapping formation or skipping a wave cycle.
       if (count > 0) {
