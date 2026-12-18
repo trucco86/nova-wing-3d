@@ -41,6 +41,7 @@ test('only regular stage four flight pauses for the embedded reactor access', ()
     active: false,
     boss: false,
     subbossActive: false,
+    subbossResolved: true,
     dynamicFlight: true,
     encounter: 'stage',
   };
@@ -52,6 +53,8 @@ test('only regular stage four flight pauses for the embedded reactor access', ()
   assert.equal(shouldEnterDevastadorReactorAccess({ ...base, active: true }), false);
   assert.equal(shouldEnterDevastadorReactorAccess({ ...base, boss: true }), false);
   assert.equal(shouldEnterDevastadorReactorAccess({ ...base, subbossActive: true }), false);
+  assert.equal(shouldEnterDevastadorReactorAccess({ ...base, subbossResolved: false }), false);
+  assert.equal(shouldEnterDevastadorReactorAccess({ ...base, subbossResolved: undefined }), false);
   assert.equal(shouldEnterDevastadorReactorAccess({ ...base, encounter: 'boss' }), false);
   assert.equal(shouldEnterDevastadorReactorAccess({ ...base, encounter: 'subboss' }), false);
   assert.equal(shouldEnterDevastadorReactorAccess({ ...base, dynamicFlight: false }), false);

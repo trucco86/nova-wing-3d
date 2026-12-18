@@ -205,7 +205,7 @@ import { combatFeedback } from './combat-feedback.js';
 import { shouldWarnBoss } from './boss-telegraph.js';
 import { bossEncounterGate, SUBBOSS_BOSS_RECOVERY_SECONDS } from './encounter-separation.js';
 import { FIGHTER_ROLES, fighterMotion, fighterAdvance, fighterAimOffsets } from './enemy-roles.js';
-import { fighterWaveAt } from './sector-waves.js';
+import { fighterWaveAt, fighterWaveSize } from './sector-waves.js';
 import {
   fighterAllowedDuringArrival,
   arrivalFighterDepth,
@@ -2433,7 +2433,9 @@ export function createGame({
           : ground
             ? -7
             : kind === 'subboss'
-              ? 10
+              ? dynamicFlight
+                ? clamp(player.position.y, 10, verticalFlightLimit() - 14)
+                : 10
               : dynamicFlight && sectorIndex === 0
                 ? rnd(12, 24)
                 : rnd(1, 19));
@@ -5023,8 +5025,7 @@ export function createGame({
       const activeFighters = enemies.filter(
         (target) => !target.dead && target.kind === 'fighter',
       ).length;
-      const waveSizes = [2, 4, 3, 1, 4, 2];
-      const requested = waveSizes[fighterWaveSerial % waveSizes.length];
+      const requested = fighterWaveSize(fighterWaveSerial);
       const count = dynamicFlight
         ? Math.max(0, Math.min(requested, cityDensity?.count ?? 8 - activeFighters))
         : 2 + Math.floor(sectorIndex / 4);
@@ -5033,7 +5034,7 @@ export function createGame({
       if (count > 0) {
         if (dynamicFlight) {
           const wave = fighterWaveAt(sectorIndex, fighterWaveSerial++, count);
-          lastFighterWave = { name: wave.name, rhythm: wave.rhythm, cycle: wave.cycle };
+          lastFighterWave = { name: wave.name, rhythm: wave.rhythm, cycle: wave.cycle, count };
           const recentPattern = pilotPatternReader.snapshot();
           wave.slots.forEach((slot, arrivalIndex) =>
             enemy('fighter', {
@@ -5217,6 +5218,7 @@ export function createGame({
         active: reactorAccessStarted,
         boss: !!boss,
         subbossActive: activeSubboss,
+        subbossResolved: !spawnEncounters || (subDone && Number.isFinite(subbossClearedAt)),
         encounter: developerSession ? developerScenario?.encounter : 'stage',
         dynamicFlight: dynamicFlight && typeof onReactorAccessRequested === 'function',
       })

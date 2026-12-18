@@ -1,5 +1,11 @@
 # Histórico
 
+## 1.27.170 — Candidata de ritmo e subchefes
+
+- Ondas de 1 a 6 caças solicitados, com formações determinísticas e limites simultâneos preservados.
+- Subchefes web entram na faixa de altitude do piloto; o setor 4 exige a resolução do subchefe antes do acesso ao reator.
+- Testes direcionados e regressões do harness cobrem altitude, ondas, subida orbital e travas de progressão. Homologação completa pendente.
+
 ## 1.27.169 — Superfícies das janelas frontais (candidata)
 
 - Fase 1: janelas frontais base, frias e âmbar compartilham uma superfície de dois triângulos, mantendo transformações, densidade, materiais, cores e chamadas de desenho.

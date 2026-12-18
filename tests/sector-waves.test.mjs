@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fighterWaveAt, SECTOR_WAVE_PROGRAMS } from '../src/sector-waves.js';
+import { fighterWaveAt, fighterWaveSize, SECTOR_WAVE_PROGRAMS } from '../src/sector-waves.js';
 import { harness } from './harness.mjs';
 
 test('ten sectors have distinctive, deterministic and bounded fighter formations', () => {
@@ -51,4 +51,17 @@ test('expanded formations preserve unique slots and deterministic ordering', () 
       }
     }
   }
+});
+
+test('combat alternates patrols and larger formations with a bounded repeatable rhythm', () => {
+  const sizes = Array.from({ length: 8 }, (_, cycle) => fighterWaveSize(cycle));
+  assert.ok(sizes.includes(1));
+  assert.ok(Math.max(...sizes) >= 6);
+  assert.ok(new Set(sizes).size >= 5);
+  assert.ok(sizes.every((count) => count >= 1 && count <= 8));
+  assert.deepEqual(
+    sizes,
+    Array.from({ length: 8 }, (_, cycle) => fighterWaveSize(cycle + 8)),
+  );
+  assert.throws(() => fighterWaveSize(-1), RangeError);
 });

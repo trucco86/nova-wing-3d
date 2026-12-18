@@ -16,6 +16,13 @@ export const SECTOR_WAVE_PROGRAMS = Object.freeze(
     ['DEFESA DE MARVIN', 'escort', 'vee', 'wall'],
   ].map(([name, ...rhythms]) => Object.freeze({ name, rhythms: Object.freeze(rhythms) })),
 );
+// Smaller patrols alternate with stronger intercept formations. The caller
+// still applies the current difficulty/transit budget and active-unit cap.
+const WAVE_SIZES = Object.freeze([2, 4, 3, 1, 6, 2, 5, 3]);
+export function fighterWaveSize(cycle) {
+  if (!Number.isInteger(cycle) || cycle < 0) throw new RangeError('Invalid wave cycle');
+  return WAVE_SIZES[cycle % WAVE_SIZES.length];
+}
 const SLOTS = Object.freeze({
   stagger: [
     [-16, 24, 0],

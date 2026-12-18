@@ -14,3 +14,39 @@ Objetivo: expandir o protótipo em uma campanha pública de dez setores, preserv
 A adaptação mantém identidade e principais sistemas do original; não promete reprodução quadro a quadro. Bases, eventos e pods seguem regras documentadas próprias desta edição.
 
 A versão 1.2 detalha os contratos de batalha, equipamentos e áudio em [boss-spectacle](boss-spectacle.md). A derrota inclui oito segundos de colapso antes da loja/vitória; o subchefe deve ser eliminado para liberar a sequência.
+
+## Regressão P0: ritmo e subchefes
+
+Critérios adicionais para a campanha web, sem alterar a progressão nativa:
+
+- Cada setor deve apresentar o subchefe durante a partida normal, antes do chefe
+  final. A seleção direta do subchefe no laboratório não prova esse comportamento.
+- O setor da cidade deve preservar o trem suspenso, o Super Boost obrigatório e a
+  chegada real à órbita. Durante a subida, as ondas aéreas podem preencher a
+  janela de combate sem introduzir obstáculos aleatórios; a primeira apresentação
+  do subchefe e a base orbital permanecem separadas.
+- No setor do Devastador, o acesso ao reator não pode substituir um subchefe
+  que ainda não entrou em combate; a entrada normal deve aguardar a resolução
+  do confronto. O acesso direto de QA continua sendo um atalho explícito.
+- As ondas devem variar em quantidade, formação e papéis de ataque e respeitar
+  o limite de unidades simultâneas. A capacidade de gerar uma formação não é
+  autorização para aumentar sua frequência ou remover os limites de desempenho.
+- Intervalos sem novos inimigos em trechos livres devem ser medidos; diferenciar
+  descanso cinematográfico, aproximação ainda fora da câmera, combate em curso
+  e um intervalo vazio não intencional. Não preencher túneis sólidos com caças.
+- Pausa e reinício devem congelar/restaurar os relógios de encontro, sem
+  duplicação de subchefes ou ondas.
+
+### Evidência exigida para homologação
+
+- Testes puros de `stage-one-pacing`, `sector-waves` e `subboss-tactics`:
+  janelas, limites de unidades, ordem e diversidade determinística.
+- Harness de partida normal, sem salto direto ao subchefe: registrar tempo de
+  cada chegada, presença do alvo, combate, retirada/derrota e início do chefe,
+  nos dez setores. No setor 4, verificar a ordem subchefe, reator e chefe.
+- Playwright desktop e mobile: revisar cadência, subchefe dentro do campo de
+  visão, pausas previstas, saturação, transições e custo de renderização. Medir
+  maior intervalo vazio por setor e comparar ao baseline, sem confundir tempo
+  acelerado do harness com FPS em dispositivo físico.
+- CI FULL e homologação do SHA candidato; os testes puros isolados não
+  certificam a integração, o build ou a experiência final.
