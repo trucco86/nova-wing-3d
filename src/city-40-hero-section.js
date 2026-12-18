@@ -68,6 +68,16 @@ function geometryBuilder() {
     quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], tint);
   }
 
+  function surface(x, y, z, w, h, depth, tint) {
+    if (Math.min(w, h, depth) <= 0) throw new Error('City40 detail dimensions must be positive');
+    const x0 = x - w / 2,
+      x1 = x + w / 2,
+      y0 = y - h / 2,
+      y1 = y + h / 2,
+      frontZ = z + depth / 2;
+    quad([x0, y0, frontZ], [x1, y0, frontZ], [x1, y1, frontZ], [x0, y1, frontZ], tint);
+  }
+
   // The chamfered shoulders and roof crowns have a non-rectangular silhouette,
   // rather than being additional generic cubes.
   function polygonPrism(corners, frontZ, depth, tint) {
@@ -164,7 +174,7 @@ function geometryBuilder() {
       elements,
     };
   }
-  return { box, polygonPrism, sidePrism, finish };
+  return { box, surface, polygonPrism, sidePrism, finish };
 }
 
 function finishMaterialMap(type) {
@@ -619,7 +629,7 @@ function makeFacade(host, style, groups) {
       const pitch = bayWidth / pairs;
       const px = x + (col - (pairs - 1) / 2) * pitch;
       shadow.box(px, floorY, z + 0.84, pitch * 0.89, glazingHeight + 0.62, 0.3, p.shade);
-      glass.box(
+      glass.surface(
         px,
         floorY,
         z + 1.49,
@@ -843,12 +853,12 @@ export function createCity40SkylineLandmark() {
         0.3,
         (level + (side > 0 ? 1 : 0)) % 3 ? '#8bc6d7' : '#c9e8e1',
       );
-      trim.box(x, y + 4.9, z + 6.1, 15, 0.34, 0.28, '#dae2dc');
+      trim.surface(x, y + 4.9, z + 6.1, 15, 0.34, 0.28, '#dae2dc');
       // Occupied window cells are framed by real glazing and use the same
       // physical glass draw as the skyline, even in Medium mode.
       for (const col of [-1, 0, 1]) {
         const lit = (level + col + (side < 0 ? 1 : 0)) % 3;
-        glass.box(
+        glass.surface(
           x + col * 3.45,
           y - 1.1,
           z + 6.05,
@@ -858,16 +868,16 @@ export function createCity40SkylineLandmark() {
           lit === 0 ? '#ffe0b6' : '#b7e8f4',
         );
       }
-      trim.box(x, y - 4.75, z + 6.3, 14.5, 0.25, 0.33, '#8eaeb9');
+      trim.surface(x, y - 4.75, z + 6.3, 14.5, 0.25, 0.33, '#8eaeb9');
     }
     // Thin fluted ribs and roof instrumentation are physically attached
     // to the existing pylons. Precision is confined to the High batch.
     for (const rib of [-1, 1]) {
       trim.box(x + rib * 10.2, 139, z + 7.8, 0.42, 173, 0.36, '#d2e8ea');
-      glass.box(x + rib * 7.4, 188, z + 8.15, 0.95, 80, 0.34, '#9ed5e6');
+      glass.surface(x + rib * 7.4, 188, z + 8.15, 0.95, 80, 0.34, '#9ed5e6');
     }
-    glass.box(x, 190, z + 7.6, 2.9, 103, 0.5, side < 0 ? '#a9e2ed' : '#efc5a8');
-    trim.box(x, 255.5, z + 7.9, 5, 0.8, 0.38, '#eff4f4');
+    glass.surface(x, 190, z + 7.6, 2.9, 103, 0.5, side < 0 ? '#a9e2ed' : '#efc5a8');
+    trim.surface(x, 255.5, z + 7.9, 5, 0.8, 0.38, '#eff4f4');
   }
   // QA114: a faceted orbital aperture gives the city a distinctive,
   // readable silhouette while adding ZERO draw calls. Twelve angled

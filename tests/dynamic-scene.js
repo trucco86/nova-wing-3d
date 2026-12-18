@@ -161,6 +161,29 @@ window.fixture = {
     game.step(0);
     return { batches, stats: { ...lastRenderStats } };
   },
+  cityWindowLegacyGeometry(enabled) {
+    if (!lastScene) throw new Error('QA scene not rendered');
+    let batches = 0;
+    lastScene.traverse((node) => {
+      if (
+        ![
+          'city-base-facade-windows',
+          'city-facade-windows-cool',
+          'city-facade-windows-amber',
+        ].includes(node.name)
+      )
+        return;
+      if (!originalFacadeGeometry.has(node)) originalFacadeGeometry.set(node, node.geometry);
+      if (enabled) {
+        legacyFacadeBox ??= new T.BoxGeometry(1, 1, 1);
+        node.geometry = legacyFacadeBox;
+      } else node.geometry = originalFacadeGeometry.get(node);
+      batches++;
+    });
+    rendering = true;
+    game.step(0);
+    return { batches, stats: { ...lastRenderStats } };
+  },
   profileWorldDraws() {
     if (!lastScene) throw new Error('QA scene not rendered');
     const profile = { groups: new Map() };
