@@ -3,6 +3,7 @@
 ## 1.27.169 — Superfícies das janelas frontais (candidata)
 
 - Fase 1: janelas frontais base, frias e âmbar compartilham uma superfície de dois triângulos, mantendo transformações, densidade, materiais, cores e chamadas de desenho.
+- Skyline distante: vidros e acabamentos frontais subpixel também dispensam faces invisíveis, preservando o limite existente de 3% do QA114 após a redução do baseline urbano.
 - Janelas laterais voltadas ao corredor preservam volume e paralaxe durante o voo.
 - QA113: comparação High pareada exige redução mínima de 15% nos triângulos, nenhuma chamada adicional e menos de 2% de pixels materialmente alterados em desktop e mobile.
 - Métricas em renderizador de software validam orçamento geométrico e pixels, não FPS em GPU física.
