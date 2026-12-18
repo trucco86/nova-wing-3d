@@ -1,5 +1,16 @@
 # Histórico
 
+## 1.27.169 — Superfícies das janelas frontais (candidata)
+
+- Fase 1: janelas frontais base, frias e âmbar compartilham uma superfície de dois triângulos, mantendo transformações, densidade, materiais, cores e chamadas de desenho.
+- Janelas laterais voltadas ao corredor preservam volume e paralaxe durante o voo.
+- QA113: comparação High pareada exige redução mínima de 15% nos triângulos, nenhuma chamada adicional e menos de 2% de pixels materialmente alterados em desktop e mobile.
+- Métricas em renderizador de software validam orçamento geométrico e pixels, não FPS em GPU física.
+
+## 1.27.169 — Candidata em preparação
+
+- Candidata não homologada; preencher entregas e evidências antes da publicação.
+
 ## 1.27.168 — Orçamento de renderização das fachadas (candidata)
 
 - Fase 1: painéis de vidro e luzes de ocupação usam uma superfície instanciada, mantendo posição, materiais, cores e densidade; molduras preservam frente e relevos laterais, com faces traseiras e horizontais dispensadas.

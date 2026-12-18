@@ -1201,12 +1201,14 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
     // City 3.3: brushed steel, slate, limestone and tempered glazing.
     bodyMat = metal('#dceaf0', 0.78, 0.235),
     roofMat = metal('#e0eef3', 0.81, 0.2);
-  const bodies = new T.InstancedMesh(unit, bodyMat, 200),
+  const facadeSurface = new T.PlaneGeometry(1, 1).translate(0, 0, 0.5),
+    bodies = new T.InstancedMesh(unit, bodyMat, 200),
     caps = new T.InstancedMesh(unit, roofMat, 200),
     edges = new T.InstancedMesh(unit, cityNeon('#8dd6c7'), 400),
-    windows = new T.InstancedMesh(unit, cityNeon('#cedee5'), 4800);
+    windows = new T.InstancedMesh(facadeSurface, cityNeon('#cedee5'), 4800);
   bodies.name = 'city-base-building-bodies';
   caps.name = 'city-base-building-roofs';
+  windows.name = 'city-base-facade-windows';
   // Rich high-quality architecture in three additional GPU-instanced draw calls.
   // Decoration stays outside the flight corridor and adds no collision volumes.
   const cityHighDetails = new T.Group();
@@ -1216,9 +1218,9 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   const antennas = new T.InstancedMesh(unit, metal('#668495', 0.82, 0.28), 200);
   // City 2.2: layered facade details. One instanced draw call per material
   // instead of thousands of independent meshes, only visible on High.
-  const facadeWindowsCool = new T.InstancedMesh(unit, cityNeon('#bbd9de'), 15000);
+  const facadeWindowsCool = new T.InstancedMesh(facadeSurface, cityNeon('#bbd9de'), 15000);
   facadeWindowsCool.name = 'city-facade-windows-cool';
-  const facadeWindowsAmber = new T.InstancedMesh(unit, cityNeon('#ffce88'), 3000);
+  const facadeWindowsAmber = new T.InstancedMesh(facadeSurface, cityNeon('#ffce88'), 3000);
   facadeWindowsAmber.name = 'city-facade-windows-amber';
   const facadeSideWindows = new T.InstancedMesh(unit, cityNeon('#cddbe0'), 6600);
   facadeSideWindows.name = 'city-facade-side-windows';
