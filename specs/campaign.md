@@ -45,8 +45,14 @@ Critérios adicionais para a campanha web, sem alterar a progressão nativa:
   a quatro; depois, manter o limite de oito. Não antecipar subchefes, obstáculos
   de superfície nem a abertura da arena. Marte, cidade, asteroides e o percurso
   orbital específico de Saturno mantêm suas janelas próprias.
+- Caças e subchefes dinâmicos alternam três aberturas de rajada: a primeira
+  preserva a assinatura original, as seguintes variam a cobertura lateral,
+  sem aumentar quantidade de projéteis, cadência ou dano. O índice avança
+  somente após disparo real; o aquecimento introdutório do subchefe da cidade
+  conserva o tiro único e não consome o ciclo. O padrão secundário e os avisos
+  de ataque permanecem iguais.
 - Pausa e reinício devem congelar/restaurar os relógios de encontro, sem
-  duplicação de subchefes ou ondas.
+  duplicação de subchefes ou ondas; cada nova unidade inicia seu próprio ciclo.
 
 ### Evidência exigida para homologação
 

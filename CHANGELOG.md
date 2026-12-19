@@ -1,5 +1,9 @@
 # Histórico
 
+## 1.27.173 — Variedade de rajadas por papel e subchefe
+
+- Caças e subchefes alternam três padrões laterais previsíveis por unidade, mantendo a assinatura inicial, a quantidade de projéteis, a cadência, o dano e os avisos de ataque. Candidata não homologada.
+
 ## 1.27.172 — Reconhecimento na subida e sincronização de contrato
 
 - Um caça de reconhecimento antecipa o combate aéreo para quatro segundos após o esgotamento do Super Boost, sem abrir a janela dos mechas ou os perigos de superfície.
