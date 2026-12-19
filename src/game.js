@@ -275,6 +275,7 @@ export function createGame({
   document = globalThis.document,
   window = globalThis.window,
   rendererFactory = (options) => new T.WebGLRenderer(options),
+  cinematicStageFactory = createCinematicStage,
   requestFrame = globalThis.requestAnimationFrame,
   now = () => performance.now(),
   random = Math.random,
@@ -800,6 +801,7 @@ export function createGame({
     menuThemePlaying = false,
     cinematic = null,
     cinematicStage = null,
+    skipGesture = null,
     bossVolley = 0,
     bossCombat = null,
     collapse = null,
@@ -3426,15 +3428,50 @@ export function createGame({
     } else if (state === 'playing' && appActive) music?.resume();
     return rpgTacticalPaused;
   }
-  function skipStageOneLaunch() {
-    if (state !== 'playing' || !firstStageIntro?.active || !(squad?.snapshot().intro > 0))
-      return false;
-    squad.skipIntro();
-    firstStageIntro.finish();
+  // A skip is a one-shot handoff. Only suppress a following pointer click
+  // near the same point for a short time; keyboard and different controls
+  // remain usable immediately.
+  function rememberSkipGesture(event) {
+    if (
+      !event ||
+      (!event.pointerType && !(event.detail > 0)) ||
+      !Number.isFinite(event.clientX) ||
+      !Number.isFinite(event.clientY)
+    )
+      return;
+    skipGesture = { x: event.clientX, y: event.clientY, at: now() };
+  }
+  function repeatedSkipGesture(event) {
+    if (!skipGesture || !event || (!event.pointerType && !(event.detail > 0))) return false;
+    const age = now() - skipGesture.at;
+    return (
+      age >= 0 &&
+      age < 450 &&
+      Math.hypot(event.clientX - skipGesture.x, event.clientY - skipGesture.y) <= 32
+    );
+  }
+  function completeStageOneLaunch() {
+    squad?.skipIntro();
+    firstStageIntro?.finish();
+    releaseControls();
     flightCamera.reset(player.position);
     stageIntroTime = 0;
     document.body.classList.remove('stage-intro', 'launch-cinematic');
     $('launchSkip').hidden = true;
+    $('game').focus?.({ preventScroll: true });
+  }
+  function skipStageOneLaunch(event) {
+    if (
+      !appActive ||
+      state !== 'playing' ||
+      !firstStageIntro?.active ||
+      !(squad?.snapshot().intro > 0)
+    )
+      return false;
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    completeStageOneLaunch();
+    rememberSkipGesture(event);
     return true;
   }
   function pause() {
@@ -3796,19 +3833,44 @@ export function createGame({
     $('cinematicSpeaker').textContent = beat.speaker;
     renderCinematicPortrait(document, beat.speaker);
     $('cinematicCaption').textContent = beat.text;
-    cinematicStage?.update(cinematic.elapsed, window.innerWidth, window.innerHeight);
+    try {
+      cinematicStage?.update(cinematic.elapsed, window.innerWidth, window.innerHeight);
+    } catch (error) {
+      releaseCinematicStage();
+      $('cinematicCanvas').hidden = true;
+      console.warn('Nova Wing: cinematic renderer stopped; retaining captions', error);
+    }
     $('cinematicProgress').style.width =
       (Math.min(1, cinematic.elapsed / cinematic.duration) * 100).toFixed(1) + '%';
   }
-  function finishCinematic() {
-    if (!cinematic) return;
+  function releaseCinematicStage() {
+    const stage = cinematicStage;
+    cinematicStage = null;
+    // The optional GPU scene must never block mission navigation if its
+    // context was lost or disposal fails.
+    try {
+      stage?.destroy();
+    } catch (error) {
+      console.warn('Nova Wing: cinematic cleanup failed', error);
+    }
+  }
+  function finishCinematic(event) {
+    if (!cinematic || state !== 'menu' || !appActive) return false;
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
     const playMission = cinematic.playMission;
     cinematic = null;
-    cinematicStage?.destroy();
-    cinematicStage = null;
+    releaseCinematicStage();
     $('cinematic').hidden = true;
     if (playMission) start(false, null, false);
-    else $('menu').hidden = false;
+    else {
+      $('menu').hidden = false;
+      $('watchIntro').focus?.({ preventScroll: true });
+    }
+    // Start may synchronously build the briefing/world. The guard must start
+    // when the new controls become available, not before that work.
+    rememberSkipGesture(event);
+    return true;
   }
   function advanceCinematic(dt) {
     if (!cinematic) return;
@@ -3816,10 +3878,14 @@ export function createGame({
     if (cinematic.elapsed >= cinematic.duration) finishCinematic();
     else updateCinematic();
   }
+  function canUseMenuAction() {
+    return state === 'menu' && appActive && !cinematic && !settingsOpen;
+  }
   function beginCinematic(playMission = true) {
-    if (!dynamicFlight || !appActive) {
+    if (!canUseMenuAction()) return false;
+    if (!dynamicFlight) {
       if (playMission) start();
-      return;
+      return true;
     }
     const introDuration = cinematicDuration(CINEMATICS.intro);
     const scenes = [
@@ -3839,10 +3905,26 @@ export function createGame({
     // stacking contexts otherwise intercept taps meant for the skip action.
     $('menu').hidden = true;
     $('cinematic').hidden = false;
-    if (!cinematicStage) cinematicStage = createCinematicStage($('cinematicCanvas'));
+    const skip = $('cinematicSkip');
+    skip.textContent = localization.translate(
+      playMission ? 'PULAR / INICIAR VOO ↗' : 'VOLTAR AO MENU',
+    );
+    skip.setAttribute(
+      'aria-label',
+      localization.translate(playMission ? 'Pular abertura' : 'VOLTAR AO MENU'),
+    );
+    if (!cinematicStage) {
+      try {
+        cinematicStage = cinematicStageFactory($('cinematicCanvas'));
+      } catch (error) {
+        $('cinematicCanvas').hidden = true;
+        console.warn('Nova Wing: cinematic renderer unavailable', error);
+      }
+    }
     $('cinematic').classList[settings.subtitles ? 'remove' : 'add']('hide-subtitles');
-    $('cinematicSkip').focus?.({ preventScroll: true });
+    skip.focus?.({ preventScroll: true });
     updateCinematic();
+    return true;
   }
   function beginMenuTheme() {
     if (state !== 'menu' || !appActive) return;
@@ -3952,11 +4034,19 @@ export function createGame({
       );
     };
   }
-  $('start').onclick = () => (settings.intro ? beginCinematic() : start());
-  $('continue').onclick = () => start(true);
+  $('start').onclick = (event) => {
+    if (canUseMenuAction() && !repeatedSkipGesture(event))
+      settings.intro ? beginCinematic() : start();
+  };
+  $('continue').onclick = (event) => {
+    if (canUseMenuAction() && !repeatedSkipGesture(event)) start(true);
+  };
   $('menuMusic').onclick = beginMenuTheme;
-  $('watchIntro').onclick = () => beginCinematic(false);
-  $('cinematicSkip').onclick = () => finishCinematic();
+  $('watchIntro').onclick = (event) => {
+    if (!repeatedSkipGesture(event)) beginCinematic(false);
+  };
+  $('cinematicSkip').onpointerdown = rememberSkipGesture;
+  $('cinematicSkip').onclick = finishCinematic;
   $('optionsFromMenu').onclick = openSettings;
   $('pauseOptions').onclick = openSettings;
   $('pauseTabControls').onclick = () => showPausePanel('controls');
@@ -4044,8 +4134,11 @@ export function createGame({
   applySettings();
   $('nextSector').onclick = dynamicFlight ? showCampaignMap : nextSector;
   if (!dynamicFlight) $('nextSector').textContent = 'SALTAR PARA O PRÓXIMO SETOR ↗';
-  $('mapBack').onclick = backToShop;
+  $('mapBack').onclick = (event) => {
+    if (!repeatedSkipGesture(event)) backToShop();
+  };
   $('mapLaunch').onclick = nextSector;
+  $('launchSkip').onpointerdown = rememberSkipGesture;
   $('launchSkip').onclick = skipStageOneLaunch;
   for (const k of Object.keys(SHOP)) $('buy' + k).onclick = () => buy(k);
   $('equipScatter').onclick = equipScatter;
@@ -4090,7 +4183,9 @@ export function createGame({
     if (state === 'playing') togglePods();
   };
   $('restart').onclick = start;
-  $('pause').onclick = pause;
+  $('pause').onclick = (event) => {
+    if (!repeatedSkipGesture(event)) pause();
+  };
   $('sound').onclick = () => {
     muted = !muted;
     audioCues?.setEnabled(!muted);
@@ -4116,7 +4211,7 @@ export function createGame({
     if (cinematic) {
       if (['Enter', 'Space', 'Escape'].includes(e.code)) {
         e.preventDefault?.();
-        finishCinematic();
+        finishCinematic(e);
       }
       return;
     }
@@ -4698,13 +4793,7 @@ export function createGame({
       });
       const remaining = squad.snapshot().intro;
       if (remaining > 0) firstStageIntro?.update(SQUAD_INTRO_DURATION - remaining, camera.aspect);
-      else {
-        firstStageIntro?.finish();
-        $('launchSkip').hidden = true;
-        document.body.classList.remove('launch-cinematic', 'stage-intro');
-        stageIntroTime = 0;
-        flightCamera.reset(player.position);
-      }
+      else completeStageOneLaunch();
       return;
     }
     elapsed += dt;
@@ -7582,7 +7671,7 @@ export function createGame({
       music?.destroy();
       audioCues?.destroy();
       mechaEngine?.destroy();
-      cinematicStage?.destroy();
+      releaseCinematicStage();
       localization.destroy();
       cleanups.forEach((fn) => fn());
       clearWorld();

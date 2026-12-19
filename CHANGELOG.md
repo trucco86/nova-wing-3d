@@ -1,5 +1,11 @@
 # Histórico
 
+## 1.27.177 — Handoff seguro da abertura
+
+- Bloqueia alternância de intenção durante abertura e toques repetidos que acionariam Voltar/Pausa; demonstração informa seu retorno ao menu.
+- Devolução de câmera e entradas ao jogo em um único fluxo; mantém abertura quando app está inativo.
+- Evita realocar buffer WebGL cinematográfico a cada quadro e libera contexto isolado após a abertura. Candidata não homologada.
+
 ## 1.27.176 — Enquadramento urbano e patrulhas
 
 - Caças e subchefe interceptam a faixa do piloto em vez de permanecer no centro; marcador projetado do subchefe.

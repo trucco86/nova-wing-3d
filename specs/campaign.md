@@ -87,3 +87,26 @@ Critérios adicionais para a campanha web, sem alterar a progressão nativa:
   acelerado do harness com FPS em dispositivo físico.
 - CI FULL e homologação do SHA candidato; os testes puros isolados não
   certificam a integração, o build ou a experiência final.
+
+## Handoff da abertura e da decolagem
+
+- Iniciar missão e assistir à abertura são intenções distintas. Enquanto a
+  abertura estiver ativa, cliques atrasados do menu não podem substituir a
+  intenção original. A ação da demonstração diz "Voltar ao menu"; a abertura
+  de campanha mantém o pulo para o mapa, seguido da decolagem.
+- Pular a abertura (toque, mouse, teclado ou término natural) consome a
+  transição uma única vez. Um toque repetido no mesmo ponto em até 450 ms
+  não pode acionar Voltar ao menu ou pausa recém-expostos. Controles em
+  outros pontos, teclado e ações posteriores continuam disponíveis.
+- Se o app perder foco antes do pulo, preservar a abertura e a intenção de
+  campanha até o próximo gesto ativo, sem tela vazia ou retorno implícito.
+  A decolagem termina pela mesma rotina, liberando entradas e restaurando
+  a câmera e HUD da fase, sem reinicializar a missão.
+- A camada WebGL opcional da abertura deve redimensionar o buffer apenas
+  quando a dimensão mudar, liberar seu contexto ao terminar, e preservar
+  legendas e navegação em caso de falha. O renderer principal nunca é
+  descartado por pular a abertura.
+- Evidência: regressões de clique atrasado/repetido, foco, falha de renderer
+  e término natural; navegador desktop/mobile pela jornada pública e
+  verificação de ausência de reload. A estabilidade de memória em iPhone
+  físico ainda exige homologação.

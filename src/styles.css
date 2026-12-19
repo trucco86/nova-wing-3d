@@ -4046,7 +4046,7 @@ body.left-handed #touch {
 #cinematic .cinematic-story {
   z-index: 3;
 }
-#cinematic:has(.cinematic-canvas) .cinematic-ship {
+#cinematic:has(.cinematic-canvas:not([hidden])) .cinematic-ship {
   opacity: 0.12;
 }
 @media (prefers-reduced-motion: reduce) {
