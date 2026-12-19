@@ -39,12 +39,19 @@ Critérios adicionais para a campanha web, sem alterar a progressão nativa:
   descanso cinematográfico, aproximação ainda fora da câmera, combate em curso
   e um intervalo vazio não intencional. Não preencher túneis sólidos com caças.
 - Nos setores 4, 5, 6, 7, 9 e 10, uma patrulha leve pode começar a aproximação
-  a partir de 9 segundos de voo. A primeira formação deve atingir a faixa de
-  profundidade local de combate (Z entre -200 e 0) até 14 segundos no harness
+  a partir de 6 segundos de voo. A primeira formação deve atingir a faixa de
+  profundidade local de combate (Z entre -200 e 0) até 9,5 segundos no harness
   normal determinístico. Antes da arena aos 25 segundos, limitar os caças ativos
   a quatro; depois, manter o limite de oito. Não antecipar subchefes, obstáculos
   de superfície nem a abertura da arena. Marte, cidade, asteroides e o percurso
   orbital específico de Saturno mantêm suas janelas próprias.
+- Em simulação Normal determinística (amostragem a cada 0,5 segundo, ou 0,2
+  segundo no cinturão), medir do início até o subchefe: primeiro alvo em
+  profundidade de combate e maior intervalo sem alvo após o primeiro contato.
+  Os setores de voo livre não podem exceder 6 segundos sem alvo após contato;
+  Cidade e Marte preservam limites de 15 e 11 segundos, respectivamente, por
+  conta dos trechos protegidos. Profundidade é proxy de aproximação, não prova
+  de visibilidade real. O ciclo de oito ondas e os limites ativos não mudam.
 - Caças e subchefes dinâmicos alternam três aberturas de rajada: a primeira
   preserva a assinatura original, as seguintes variam a cobertura lateral,
   sem aumentar quantidade de projéteis, cadência ou dano. O índice avança

@@ -14,6 +14,9 @@ for (let sector = 0; sector < SECTORS.length; sector++) {
     else assert.equal(h.game.startDeveloperScenario(sector, 'stage'), true);
 
     let firstFighterInRange = null;
+    let firstTargetInRange = null;
+    let gapStartedAt = null;
+    let longestGapAfterContact = 0;
     let maxFighters = 0;
     let maxArrivalFighters = 0;
     let reachedSubboss = false;
@@ -49,6 +52,16 @@ for (let sector = 0; sector < SECTORS.length; sector++) {
       )
         firstFighterInRange = state.seconds;
 
+      const targetInRange = state.targets.some((target) => target.z >= -200 && target.z < 0);
+      if (targetInRange) {
+        firstTargetInRange ??= state.seconds;
+        if (gapStartedAt !== null) {
+          longestGapAfterContact = Math.max(longestGapAfterContact, state.seconds - gapStartedAt);
+          gapStartedAt = null;
+        }
+      } else if (firstTargetInRange !== null) {
+        gapStartedAt ??= state.seconds;
+      }
       const subbosses = state.targets.filter((target) => target.kind === 'subboss');
       assert.ok(subbosses.length <= 1, 'no duplicate subboss');
       if (subbosses.some((target) => target.z >= -120 && target.z < 0)) {
@@ -64,9 +77,18 @@ for (let sector = 0; sector < SECTORS.length; sector++) {
     assert.ok(firstFighterInRange !== null, 'a fighter reaches combat depth');
     assert.ok(maxFighters <= (sector === 0 ? 6 : 8), 'normal difficulty active fighter budget');
     assert.ok(counts.size >= 2, 'at least two distinct formation sizes before subboss');
+    // Deliberate train/BOOST and Mars atmospheric transits have their own
+    // allowances. Free-flight sectors must stay populated after first contact.
+    const maxOpening = [4, 6, 4, 9.5, 9.5, 9.5, 9.5, 12, 9.5, 9.5][sector];
+    const maxGap = sector === 0 ? 15 : sector === 1 ? 11 : 6;
+    assert.ok(firstTargetInRange <= maxOpening, 'first combat contact exceeds opening budget');
+    assert.ok(longestGapAfterContact <= maxGap, 'blank interval exceeds sector pacing budget');
+    t.diagnostic(
+      `first target: ${firstTargetInRange.toFixed(1)}s; longest later gap: ${longestGapAfterContact.toFixed(1)}s; peak fighters: ${maxFighters}`,
+    );
     if (sector >= 3 && sector !== 7) {
-      assert.ok(firstFighterInRange >= 9, 'orbital opening remains readable');
-      assert.ok(firstFighterInRange <= 14, 'an approach patrol reaches combat depth before 14s');
+      assert.ok(firstFighterInRange >= 6, 'orbital opening remains readable');
+      assert.ok(firstFighterInRange <= 9.5, 'an approach patrol reaches combat depth by 9.5s');
       assert.ok(maxArrivalFighters <= 4, 'approach patrols use a smaller active budget');
     }
   });

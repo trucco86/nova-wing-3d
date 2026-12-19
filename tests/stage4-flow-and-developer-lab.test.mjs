@@ -36,12 +36,12 @@ test('QA laboratory represents every visual evolution, hull, weapon and RPG powe
 });
 
 test('stage 4 stays in chase view with early but distant and staggered late-sector waves', () => {
-  assert.equal(fighterAllowedDuringArrival(3, 8.99, true), false);
-  assert.equal(fighterAllowedDuringArrival(3, 9, true), true);
+  assert.equal(fighterAllowedDuringArrival(3, 5.99, true), false);
+  assert.equal(fighterAllowedDuringArrival(3, 6, true), true);
   assert.equal(fighterAllowedDuringArrival(3, 15, true), true);
   assert.equal(fighterAllowedDuringArrival(3, 18, true), true);
-  assert.equal(shouldKeepArrivalCooldown(3, 8.99, true), true);
-  assert.equal(shouldKeepArrivalCooldown(3, 9, true), false);
+  assert.equal(shouldKeepArrivalCooldown(3, 5.99, true), true);
+  assert.equal(shouldKeepArrivalCooldown(3, 6, true), false);
   assert.equal(fighterAllowedDuringArrival(0, 18, true), false);
   assert.equal(fighterAllowedDuringArrival(1, 18, true), false);
   assert.equal(fighterAllowedDuringArrival(1, 2.99, true), false);
@@ -49,6 +49,12 @@ test('stage 4 stays in chase view with early but distant and staggered late-sect
   assert.equal(fighterAllowedDuringArrival(1, 12.99, true), true);
   assert.equal(fighterAllowedDuringArrival(1, 13, true), false);
   assert.equal(fighterAllowedDuringArrival(2, 18, true), false);
+  for (const sector of [3, 4, 5, 6, 8, 9]) {
+    assert.equal(fighterAllowedDuringArrival(sector, 5.99, true), false);
+    assert.equal(fighterAllowedDuringArrival(sector, 6, true), true);
+  }
+  assert.equal(fighterAllowedDuringArrival(7, 8.99, true), false);
+  assert.equal(fighterAllowedDuringArrival(7, 9, true), true);
   assert.ok(arrivalFighterDepth(3, 0) < -300);
   assert.ok(arrivalFighterDepth(3, 3) < arrivalFighterDepth(3, 0) - 100);
   assert.equal(arrivalFighterDepth(0, 0), -200);

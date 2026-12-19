@@ -2,7 +2,8 @@
 // The first three established missions retain their authored entry rules.
 // Late-sector scouts begin after the orbital establishing shot, before the
 // generic 25s transit ends. They approach from deep space, not via a pop-in.
-export const LATE_ARRIVAL_WAVE_SECONDS = 9;
+export const LATE_ARRIVAL_WAVE_SECONDS = 6;
+const SATURN_ARRIVAL_WAVE_SECONDS = 9;
 export const LATE_ARRIVAL_FIGHTER_CAP = 4;
 
 export function fighterAllowedDuringArrival(sectorIndex, elapsed, arrivalTransit) {
@@ -11,7 +12,9 @@ export function fighterAllowedDuringArrival(sectorIndex, elapsed, arrivalTransit
   // distant. Stop spawning once atmospheric entry begins at 13 seconds;
   // the scripted descent and its sand curtains remain legible.
   if (sectorIndex === 1) return elapsed >= 3 && elapsed < 13;
-  return sectorIndex >= 3 && elapsed >= LATE_ARRIVAL_WAVE_SECONDS;
+  // Saturn uses its own eight-second orbital reveal; keep its existing gate.
+  const opening = sectorIndex === 7 ? SATURN_ARRIVAL_WAVE_SECONDS : LATE_ARRIVAL_WAVE_SECONDS;
+  return sectorIndex >= 3 && elapsed >= opening;
 }
 
 export function arrivalFighterDepth(sectorIndex, slotIndex = 0) {

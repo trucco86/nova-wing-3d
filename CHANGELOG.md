@@ -1,5 +1,11 @@
 # Histórico
 
+## 1.27.174 — Patrulhas antecipadas e orçamento de intervalos
+
+- Setores 4, 5, 6, 7, 9 e 10 abrem a janela de patrulhas aos seis segundos, preservando aproximação distante, teto de quatro caças durante a chegada e oito na arena.
+- Cidade, Marte, asteroides e Saturno conservam seus percursos. Teste de rota normal mede primeiro contato e maior intervalo sem alvos até o subchefe em todos os setores.
+- Candidata não homologada.
+
 ## 1.27.173 — Variedade de rajadas por papel e subchefe
 
 - Caças e subchefes alternam três padrões laterais previsíveis por unidade, mantendo a assinatura inicial, a quantidade de projéteis, a cadência, o dano e os avisos de ataque. Candidata não homologada.
