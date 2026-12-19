@@ -60,12 +60,60 @@ test('stage 1 does not insert new combat during hanging train, mandatory Super B
   });
   expect(reenter.cityDestruction.pacing.exclusiveTransit).toBe(false);
   expect(reenter.cityDestruction.pacing.canSpawnSubboss).toBe(false);
-  const subboss = await page.evaluate(() => {
+  const rivalWindow = await page.evaluate(() => {
     window.fixture.advance(9.0);
     return window.fixture.game.snapshot();
   });
-  expect(subboss.cityDestruction.pacing.canSpawnSubboss).toBe(true);
-  expect(subboss.cityDestruction.pacing.subbossIntroQuiet).toBe(true);
-  expect(subboss.cityDestruction.pacing.canSpawnBase).toBe(false);
+  expect(rivalWindow.cityDestruction.pacing.canSpawnSubboss).toBe(false);
+  expect(rivalWindow.cityDestruction.pacing.canSpawnRival).toBe(true);
+  expect(rivalWindow.cityDestruction.pacing.subbossIntroQuiet).toBe(false);
+  expect(rivalWindow.cityDestruction.pacing.canSpawnBase).toBe(false);
   expect(errors).toEqual([]);
+});
+
+test('regular stage one introduces the subboss in the city before mandatory boost', async ({
+  page,
+}, info) => {
+  test.setTimeout(180000);
+  await page.goto('/__dynamic.html?sector=0&encounters=1&citySetpieces=1');
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  const engaged = await page.evaluate(() => {
+    const { game, advance } = window.fixture;
+    for (let i = 0; i < 80; i++) {
+      game.collect('shield');
+      advance(0.5, { renderAfter: false });
+      const snap = game.snapshot();
+      if (snap.targets.some((t) => t.kind === 'subboss' && t.z >= -110 && t.z < 0)) {
+        advance(0);
+        return game.snapshot();
+      }
+    }
+    throw new Error('City subboss did not enter combat within forty seconds');
+  });
+  expect(engaged.orbitalLaunch.phase).toBe('city');
+  expect(engaged.orbitalLaunch.amount).toBe(0);
+  expect(engaged.targets.filter((t) => t.kind === 'subboss')).toHaveLength(1);
+  await expect(page.locator('#subHUD')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('urban-subboss-before-launch.png') });
+  await page.keyboard.down('ShiftLeft');
+  await page.evaluate(() => window.fixture.advance(2));
+  await page.keyboard.up('ShiftLeft');
+  expect((await page.evaluate(() => window.fixture.game.snapshot())).orbitalLaunch.phase).toBe(
+    'city',
+  );
+  const released = await page.evaluate(() => {
+    const { game, advance } = window.fixture;
+    for (let i = 0; i < 70; i++) {
+      game.collect('shield');
+      advance(0.5, { renderAfter: false });
+      const snap = game.snapshot();
+      if (snap.orbitalLaunch.phase === 'boost') {
+        advance(0);
+        return game.snapshot();
+      }
+    }
+    throw new Error('Super Boost did not unlock after city encounter');
+  });
+  expect(released.encounterKinds).not.toContain('subboss');
+  await expect(page.locator('#boostTouch')).toHaveText('SUPER BOOST');
 });

@@ -41,7 +41,11 @@ test('the train, mandatory Super Boost and atmospheric climb form an exclusive p
   assert.throws(() => stageOneEncounterWindows(30, 'invalid'), RangeError);
 });
 
-test('post-orbit rhythm stages recovery, fighter re-entry, subboss and base individually', () => {
+test('city subboss precedes launch; post-orbit rhythm stages fighters, rival and base', () => {
+  assert.equal(stageOneEncounterWindows(23.99).canSpawnSubboss, false);
+  assert.equal(stageOneEncounterWindows(24).canSpawnSubboss, true);
+  assert.equal(stageOneEncounterWindows(24).subbossIntroQuiet, true);
+  assert.equal(stageOneEncounterWindows(32).subbossIntroQuiet, false);
   const reachedAt = 61.4;
   const at = (age) => stageOneEncounterWindows(reachedAt + age, 'orbit', reachedAt);
   assert.equal(at(0).exclusiveTransit, true);
@@ -49,9 +53,10 @@ test('post-orbit rhythm stages recovery, fighter re-entry, subboss and base indi
   assert.equal(at(5).exclusiveTransit, false);
   assert.equal(at(5).canSpawnSubboss, false);
   assert.equal(at(13.99).canSpawnSubboss, false);
-  assert.equal(at(14).canSpawnSubboss, true);
-  assert.equal(at(14).subbossIntroQuiet, true);
-  assert.equal(at(21.99).subbossIntroQuiet, true);
+  assert.equal(at(14).canSpawnSubboss, false);
+  assert.equal(at(14).canSpawnRival, true);
+  assert.equal(at(14).subbossIntroQuiet, false);
+  assert.equal(at(21.99).subbossIntroQuiet, false);
   assert.equal(at(22).subbossIntroQuiet, false);
   assert.equal(at(22.99).canSpawnBase, false);
   assert.equal(at(23).canSpawnBase, true);
@@ -99,8 +104,9 @@ test('real stage-1 gameplay waits for actual BOOST exhaustion then grants orbit 
   assert.equal(state.cityDestruction.pacing.canSpawnSubboss, false);
   h.advance(9.05);
   state = h.game.snapshot();
-  assert.equal(state.cityDestruction.pacing.canSpawnSubboss, true);
-  assert.equal(state.cityDestruction.pacing.subbossIntroQuiet, true);
+  assert.equal(state.cityDestruction.pacing.canSpawnSubboss, false);
+  assert.equal(state.cityDestruction.pacing.canSpawnRival, true);
+  assert.equal(state.cityDestruction.pacing.subbossIntroQuiet, false);
   assert.equal(state.cityDestruction.pacing.canSpawnBase, false);
   h.advance(9.05);
   state = h.game.snapshot();
@@ -152,7 +158,7 @@ test('city, ascent and orbit keep distinct difficulty budgets without overfillin
   assert.ok(stageOneCombatDensity('hard', true).count > stageOneCombatDensity('easy', true).count);
 });
 
-test('the normal orbital subboss enters near the player even at a high flight altitude', (t) => {
+test('the normal urban subboss enters near the player and gates orbital launch', (t) => {
   const h = harness({ spawnEncounters: true, enableCitySetpieces: true, enableSquadIntro: false });
   t.after(() => h.close());
   h.game.start(true);
@@ -162,18 +168,19 @@ test('the normal orbital subboss enters near the player even at a high flight al
       h.advance(1, 0.1);
     }
   }
-  advance(25);
-  h.key('ShiftLeft');
-  advance(4);
-  h.key('ShiftLeft', false);
-  advance(39);
-  assert.equal(h.game.snapshot().orbitalLaunch.phase, 'orbit');
+  advance(20);
   h.key('ArrowUp');
   advance(4);
   h.key('ArrowUp', false);
-  advance(11);
+  for (
+    let i = 0;
+    i < 10 && !h.game.snapshot().targets.some((t) => t.kind === 'subboss' && t.z >= -110);
+    i++
+  )
+    advance(1);
   const state = h.game.snapshot();
   assert.equal(state.state, 'playing');
+  assert.equal(state.orbitalLaunch.phase, 'city');
   assert.ok(state.player.y > 70, 'pilot flies well above the legacy target height');
   const subboss = state.targets.filter((target) => target.kind === 'subboss');
   assert.equal(subboss.length, 1, 'normal flight must introduce exactly one subboss');
@@ -184,6 +191,25 @@ test('the normal orbital subboss enters near the player even at a high flight al
   assert.ok(subboss[0].z > -110 && subboss[0].z < -65);
   assert.equal(state.boss, false);
   assert.equal(h.elements.get('subHUD').hidden, false);
+  h.key('ShiftLeft');
+  advance(2);
+  h.key('ShiftLeft', false);
+  assert.equal(h.game.snapshot().orbitalLaunch.phase, 'city');
+  advance(29);
+  assert.equal(h.game.snapshot().orbitalLaunch.phase, 'boost');
+  assert.equal(
+    h.game.snapshot().targets.some((t) => t.kind === 'subboss'),
+    false,
+  );
+  h.key('ShiftLeft');
+  advance(4);
+  h.key('ShiftLeft', false);
+  advance(55);
+  assert.equal(h.game.snapshot().orbitalLaunch.phase, 'orbit');
+  assert.equal(
+    h.game.snapshot().targets.some((t) => t.kind === 'subboss'),
+    false,
+  );
 });
 
 test('one light scout reaches the ascent before normal waves without interrupting train or boost', (t) => {
@@ -193,7 +219,7 @@ test('one light scout reaches the ascent before normal waves without interruptin
   let cityCycle = null;
   let firstScout = null;
   let launchAt = null;
-  for (let step = 0; step < 90; step++) {
+  for (let step = 0; step < 170; step++) {
     const before = h.game.snapshot();
     h.key('ShiftLeft', before.orbitalLaunch.phase === 'boost');
     h.game.collect('shield');

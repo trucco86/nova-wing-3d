@@ -1,5 +1,11 @@
 # Histórico
 
+## 1.27.175 — Subchefe urbano e estabilidade de renderização
+
+- Subchefe da Fase 1 após o trem, antes da decolagem; Super Boost aguarda resolução do confronto.
+- Ajuste adaptativo considera travadas sustentadas abaixo de oito FPS; evita animar mecha oculto.
+- Candidata não homologada.
+
 ## 1.27.174 — Patrulhas antecipadas e orçamento de intervalos
 
 - Setores 4, 5, 6, 7, 9 e 10 abrem a janela de patrulhas aos seis segundos, preservando aproximação distante, teto de quatro caças durante a chegada e oito na arena.

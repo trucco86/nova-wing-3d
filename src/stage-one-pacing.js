@@ -6,7 +6,8 @@ export const STAGE_ONE_PACING = Object.freeze({
   ascentScoutAfterSeconds: 4,
   ascentCombatAfterSeconds: 8,
   orbitRecoverySeconds: 5,
-  subbossAfterOrbitSeconds: 14,
+  citySubbossAt: 24,
+  rivalAfterOrbitSeconds: 14,
   subbossIntroductionSeconds: 8,
   baseAfterOrbitSeconds: 23,
 });
@@ -50,10 +51,9 @@ export function stageOneEncounterWindows(
     atmosphereSeconds < 35;
   const subbossIntro =
     active &&
-    orbitAge !== null &&
-    orbitAge >= STAGE_ONE_PACING.subbossAfterOrbitSeconds &&
-    orbitAge <
-      STAGE_ONE_PACING.subbossAfterOrbitSeconds + STAGE_ONE_PACING.subbossIntroductionSeconds;
+    launchPhase === 'city' &&
+    seconds >= STAGE_ONE_PACING.citySubbossAt &&
+    seconds < STAGE_ONE_PACING.citySubbossAt + STAGE_ONE_PACING.subbossIntroductionSeconds;
   return {
     orbitAge,
     ascentScout,
@@ -65,7 +65,9 @@ export function stageOneEncounterWindows(
     canSpawnGround:
       !active || (seconds < STAGE_ONE_PACING.trainWarningAt && launchPhase === 'city'),
     canSpawnSubboss:
-      !active || (orbitAge !== null && orbitAge >= STAGE_ONE_PACING.subbossAfterOrbitSeconds),
+      !active || (launchPhase === 'city' && seconds >= STAGE_ONE_PACING.citySubbossAt),
+    canSpawnRival:
+      !active || (orbitAge !== null && orbitAge >= STAGE_ONE_PACING.rivalAfterOrbitSeconds),
     canSpawnBase:
       !active || (orbitAge !== null && orbitAge >= STAGE_ONE_PACING.baseAfterOrbitSeconds),
   };
