@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STAGE_ONE_PACING, stageOneEncounterWindows } from '../src/stage-one-pacing.js';
+import {
+  STAGE_ONE_PACING,
+  stageOneCombatDensity,
+  stageOneEncounterWindows,
+} from '../src/stage-one-pacing.js';
 import { harness } from './harness.mjs';
 
 test('the train, mandatory Super Boost and atmospheric climb form an exclusive playable sequence', () => {
@@ -102,4 +106,128 @@ test('real stage-1 gameplay waits for actual BOOST exhaustion then grants orbit 
   state = h.game.snapshot();
   assert.equal(state.cityDestruction.pacing.canSpawnBase, true);
   assert.equal(state.cityDestruction.pacing.canSpawnGround, false);
+});
+
+test('ascent opens combat between the protected launch and orbital approach', () => {
+  const at = (age) => stageOneEncounterWindows(40 + age, 'atmosphere', null, true, age);
+  assert.equal(at(3.99).ascentScout, false);
+  assert.equal(at(4).ascentScout, true);
+  assert.equal(at(7.99).ascentScout, true);
+  assert.equal(at(8).ascentScout, false);
+  assert.equal(stageOneEncounterWindows(60, 'boost', null, true, 5).ascentScout, false);
+  assert.equal(stageOneEncounterWindows(60, 'atmosphere', null, false, 5).ascentScout, false);
+  assert.equal(at(7.99).ascentCombat, false);
+  assert.equal(at(8).ascentCombat, true);
+  assert.equal(at(20).ascentCombat, true);
+  assert.equal(at(34.99).ascentCombat, true);
+  assert.equal(at(35).ascentCombat, false);
+  assert.equal(stageOneEncounterWindows(60, 'boost', null, true, 20).ascentCombat, false);
+  assert.equal(at(20).canSpawnSubboss, false);
+  assert.equal(at(20).canSpawnGround, false);
+});
+
+test('city, ascent and orbit keep distinct difficulty budgets without overfilling', () => {
+  for (const mode of ['easy', 'normal', 'hard']) {
+    for (const [orbit, ascent] of [
+      [false, false],
+      [false, true],
+      [true, false],
+    ]) {
+      const open = stageOneCombatDensity(mode, orbit, 0, ascent);
+      assert.ok(open.count > 0);
+      assert.ok(open.interval > 0 && open.interval <= 6);
+      for (let active = 0; active <= open.maxActive + 2; active++) {
+        const remaining = stageOneCombatDensity(mode, orbit, active, ascent);
+        assert.ok(remaining.count >= 0);
+        assert.ok(remaining.count <= Math.max(0, open.maxActive - active));
+      }
+      assert.equal(stageOneCombatDensity(mode, orbit, open.maxActive, ascent).count, 0);
+    }
+  }
+  assert.ok(stageOneCombatDensity('normal', true).count > stageOneCombatDensity('normal').count);
+  assert.ok(
+    stageOneCombatDensity('normal', false, 0, true).maxActive <
+      stageOneCombatDensity('normal', true).maxActive,
+  );
+  assert.ok(stageOneCombatDensity('hard', true).count > stageOneCombatDensity('easy', true).count);
+});
+
+test('the normal orbital subboss enters near the player even at a high flight altitude', (t) => {
+  const h = harness({ spawnEncounters: true, enableCitySetpieces: true, enableSquadIntro: false });
+  t.after(() => h.close());
+  h.game.start(true);
+  function advance(seconds) {
+    for (let i = 0; i < seconds; i++) {
+      h.game.collect('shield');
+      h.advance(1, 0.1);
+    }
+  }
+  advance(25);
+  h.key('ShiftLeft');
+  advance(4);
+  h.key('ShiftLeft', false);
+  advance(39);
+  assert.equal(h.game.snapshot().orbitalLaunch.phase, 'orbit');
+  h.key('ArrowUp');
+  advance(4);
+  h.key('ArrowUp', false);
+  advance(11);
+  const state = h.game.snapshot();
+  assert.equal(state.state, 'playing');
+  assert.ok(state.player.y > 70, 'pilot flies well above the legacy target height');
+  const subboss = state.targets.filter((target) => target.kind === 'subboss');
+  assert.equal(subboss.length, 1, 'normal flight must introduce exactly one subboss');
+  assert.ok(
+    Math.abs(subboss[0].y - state.player.y) <= 15,
+    'subboss must enter the pilot attack lane',
+  );
+  assert.ok(subboss[0].z > -110 && subboss[0].z < -65);
+  assert.equal(state.boss, false);
+  assert.equal(h.elements.get('subHUD').hidden, false);
+});
+
+test('one light scout reaches the ascent before normal waves without interrupting train or boost', (t) => {
+  const h = harness({ spawnEncounters: true, enableCitySetpieces: true, enableSquadIntro: false });
+  t.after(() => h.close());
+  h.game.start(true);
+  let cityCycle = null;
+  let firstScout = null;
+  let launchAt = null;
+  for (let step = 0; step < 90; step++) {
+    const before = h.game.snapshot();
+    h.key('ShiftLeft', before.orbitalLaunch.phase === 'boost');
+    h.game.collect('shield');
+    h.advance(0.5, 0.1);
+    const state = h.game.snapshot();
+    const { phase, atmosphereSeconds } = state.orbitalLaunch;
+    if (phase === 'city' && state.seconds < 13) cityCycle = state.fighterWave?.cycle;
+    if (phase === 'atmosphere') launchAt ??= state.seconds;
+    if (state.seconds >= 13 && phase !== 'orbit' && atmosphereSeconds < 4) {
+      assert.equal(
+        state.fighterWave?.cycle,
+        cityCycle,
+        'train, boost and initial climb stay protected',
+      );
+    }
+    if (phase === 'atmosphere' && state.fighterWave?.cycle !== cityCycle) {
+      firstScout = state;
+      break;
+    }
+  }
+  assert.ok(firstScout, 'the ascent must contain a new fighter wave');
+  assert.ok(firstScout.orbitalLaunch.atmosphereSeconds >= 4);
+  assert.ok(firstScout.orbitalLaunch.atmosphereSeconds <= 5, 'first scout approaches before 5s');
+  assert.ok(firstScout.seconds - launchAt <= 5);
+  assert.equal(firstScout.fighterWave.count, 1);
+  assert.equal(firstScout.targets.filter((target) => target.kind === 'fighter').length, 1);
+  assert.equal(
+    firstScout.targets.some((target) => target.kind === 'hover-walker'),
+    false,
+  );
+  assert.equal(firstScout.cityDestruction.pacing.ascentScout, true);
+  assert.equal(firstScout.cityDestruction.pacing.ascentCombat, false);
+  assert.equal(firstScout.cityDestruction.pacing.canSpawnGround, false);
+  assert.equal(firstScout.cityDestruction.pacing.canSpawnSubboss, false);
+  assert.equal(firstScout.cityDestruction.pacing.canSpawnBase, false);
+  assert.equal(firstScout.boss, false);
 });

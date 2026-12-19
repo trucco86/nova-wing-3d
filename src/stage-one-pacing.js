@@ -3,6 +3,8 @@
 // and when orbital combat can start AFTER the player completed Super Boost.
 export const STAGE_ONE_PACING = Object.freeze({
   trainWarningAt: 13,
+  ascentScoutAfterSeconds: 4,
+  ascentCombatAfterSeconds: 8,
   orbitRecoverySeconds: 5,
   subbossAfterOrbitSeconds: 14,
   subbossIntroductionSeconds: 8,
@@ -35,11 +37,16 @@ export function stageOneEncounterWindows(
   // The atmospheric climb used to have almost forty seconds without combat.
   // Keep train, mandatory BOOST and the first ascent seconds free of hazards;
   // then allow a bounded aerial escort/ambush with no new obstacle colliders.
+  const inAtmosphere = active && launchPhase === 'atmosphere' && Number.isFinite(atmosphereSeconds);
+  // One reconnaissance fighter can approach after the initial climb. It
+  // does not unlock the regular ascent waves, hovering mechs or surface hazards.
+  const ascentScout =
+    inAtmosphere &&
+    atmosphereSeconds >= STAGE_ONE_PACING.ascentScoutAfterSeconds &&
+    atmosphereSeconds < STAGE_ONE_PACING.ascentCombatAfterSeconds;
   const ascentCombat =
-    active &&
-    launchPhase === 'atmosphere' &&
-    Number.isFinite(atmosphereSeconds) &&
-    atmosphereSeconds >= 8 &&
+    inAtmosphere &&
+    atmosphereSeconds >= STAGE_ONE_PACING.ascentCombatAfterSeconds &&
     atmosphereSeconds < 35;
   const subbossIntro =
     active &&
@@ -49,6 +56,7 @@ export function stageOneEncounterWindows(
       STAGE_ONE_PACING.subbossAfterOrbitSeconds + STAGE_ONE_PACING.subbossIntroductionSeconds;
   return {
     orbitAge,
+    ascentScout,
     ascentCombat,
     // The hanging maglev is the ONLY authored obstacle during the ground
     // climax. Keep any later atmospheric climb free of random collisions.

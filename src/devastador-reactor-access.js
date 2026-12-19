@@ -37,6 +37,7 @@ export function shouldEnterDevastadorReactorAccess({
   active = false,
   boss = false,
   subbossActive = false,
+  subbossResolved = false,
   encounter = 'stage',
   dynamicFlight = true,
 } = {}) {
@@ -51,6 +52,7 @@ export function shouldEnterDevastadorReactorAccess({
     !completed &&
     !active &&
     !boss &&
-    !subbossActive
+    !subbossActive &&
+    subbossResolved === true
   );
 }

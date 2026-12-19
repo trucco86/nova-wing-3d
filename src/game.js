@@ -205,9 +205,10 @@ import { combatFeedback } from './combat-feedback.js';
 import { shouldWarnBoss } from './boss-telegraph.js';
 import { bossEncounterGate, SUBBOSS_BOSS_RECOVERY_SECONDS } from './encounter-separation.js';
 import { FIGHTER_ROLES, fighterMotion, fighterAdvance, fighterAimOffsets } from './enemy-roles.js';
-import { fighterWaveAt } from './sector-waves.js';
+import { fighterWaveAt, fighterWaveSize } from './sector-waves.js';
 import {
   fighterAllowedDuringArrival,
+  LATE_ARRIVAL_FIGHTER_CAP,
   arrivalFighterDepth,
   fighterArrivalAge,
   fighterMayFireAtDepth,
@@ -2433,7 +2434,9 @@ export function createGame({
           : ground
             ? -7
             : kind === 'subboss'
-              ? 10
+              ? dynamicFlight
+                ? clamp(player.position.y, 10, verticalFlightLimit() - 14)
+                : 10
               : dynamicFlight && sectorIndex === 0
                 ? rnd(12, 24)
                 : rnd(1, 19));
@@ -4995,7 +4998,8 @@ export function createGame({
       sectorIndex === 0 ? orbitalLaunchSequence.snapshot().atmosphereSeconds : 0,
     );
     const quietFirstSubboss =
-      (!cityPacing.ascentCombat &&
+      (!enableCitySetpieces &&
+        !cityPacing.ascentCombat &&
         dynamicFlight &&
         firstSubbossQuiet(sectorIndex, elapsed, current().duration)) ||
       cityPacing.subbossIntroQuiet;
@@ -5008,7 +5012,7 @@ export function createGame({
       elapsed < current().duration &&
       spawnCd <= 0 &&
       !quietFirstSubboss &&
-      (!quietCityWreck || cityPacing.ascentCombat)
+      (!quietCityWreck || cityPacing.ascentScout || cityPacing.ascentCombat)
     ) {
       const cityDensity =
         dynamicFlight && sectorIndex === 0
@@ -5016,16 +5020,29 @@ export function createGame({
               settings.difficulty,
               cityPacing.orbitAge !== null,
               enemies.filter((target) => !target.dead && target.kind === 'fighter').length,
-              cityPacing.ascentCombat,
+              cityPacing.ascentScout || cityPacing.ascentCombat,
             )
           : null;
-      const count = cityDensity?.count ?? 2 + Math.floor(sectorIndex / 4);
+      const activeFighters = enemies.filter(
+        (target) => !target.dead && target.kind === 'fighter',
+      ).length;
+      const requested = fighterWaveSize(fighterWaveSerial);
+      // Keep early patrols lighter than arena waves during the planetary reveal.
+      const activeLimit = arrivalTransit && sectorIndex >= 3 ? LATE_ARRIVAL_FIGHTER_CAP : 8;
+      // The introductory scout is a single aircraft, even on hard mode.
+      const scoutLimit = cityPacing.ascentScout ? 1 - activeFighters : Infinity;
+      const count = dynamicFlight
+        ? Math.max(
+            0,
+            Math.min(requested, cityDensity?.count ?? activeLimit - activeFighters, scoutLimit),
+          )
+        : 2 + Math.floor(sectorIndex / 4);
       // When the GPU-safe active cap is reached, retry later instead of
       // allocating another overlapping formation or skipping a wave cycle.
       if (count > 0) {
         if (dynamicFlight) {
           const wave = fighterWaveAt(sectorIndex, fighterWaveSerial++, count);
-          lastFighterWave = { name: wave.name, rhythm: wave.rhythm, cycle: wave.cycle };
+          lastFighterWave = { name: wave.name, rhythm: wave.rhythm, cycle: wave.cycle, count };
           const recentPattern = pilotPatternReader.snapshot();
           wave.slots.forEach((slot, arrivalIndex) =>
             enemy('fighter', {
@@ -5209,6 +5226,7 @@ export function createGame({
         active: reactorAccessStarted,
         boss: !!boss,
         subbossActive: activeSubboss,
+        subbossResolved: !spawnEncounters || (subDone && Number.isFinite(subbossClearedAt)),
         encounter: developerSession ? developerScenario?.encounter : 'stage',
         dynamicFlight: dynamicFlight && typeof onReactorAccessRequested === 'function',
       })
@@ -7398,6 +7416,7 @@ export function createGame({
                 orbitalLaunchSequence.snapshot().phase,
                 cityOrbitReadyAt,
                 true,
+                orbitalLaunchSequence.snapshot().atmosphereSeconds,
               ),
               triggered: [...cityDestructionTriggered],
               ground: world.cityDestructionGroundState?.() ?? null,

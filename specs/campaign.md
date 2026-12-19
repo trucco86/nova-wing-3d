@@ -14,3 +14,50 @@ Objetivo: expandir o protótipo em uma campanha pública de dez setores, preserv
 A adaptação mantém identidade e principais sistemas do original; não promete reprodução quadro a quadro. Bases, eventos e pods seguem regras documentadas próprias desta edição.
 
 A versão 1.2 detalha os contratos de batalha, equipamentos e áudio em [boss-spectacle](boss-spectacle.md). A derrota inclui oito segundos de colapso antes da loja/vitória; o subchefe deve ser eliminado para liberar a sequência.
+
+## Regressão P0: ritmo e subchefes
+
+Critérios adicionais para a campanha web, sem alterar a progressão nativa:
+
+- Cada setor deve apresentar o subchefe durante a partida normal, antes do chefe
+  final. A seleção direta do subchefe no laboratório não prova esse comportamento.
+- O setor da cidade deve preservar o trem suspenso, o Super Boost obrigatório e a
+  chegada real à órbita. Durante a subida, as ondas aéreas podem preencher a
+  janela de combate sem introduzir obstáculos aleatórios; a primeira apresentação
+  do subchefe e a base orbital permanecem separadas. Entre 4 e 8 segundos após
+  o esgotamento real do Super Boost, permitir apenas um caça de reconhecimento
+  ativo. A janela regular de subida (8 a 35 segundos), os mechas aéreos,
+  o trem, o desbloqueio da órbita e os gatilhos do subchefe/base permanecem
+  independentes. A telemetria do harness deve refletir a idade real da subida.
+- No setor do Devastador, o acesso ao reator não pode substituir um subchefe
+  que ainda não entrou em combate; a entrada normal deve aguardar a resolução
+  do confronto. O acesso direto de QA continua sendo um atalho explícito.
+- As ondas devem variar em quantidade, formação e papéis de ataque e respeitar
+  o limite de unidades simultâneas. A capacidade de gerar uma formação não é
+  autorização para aumentar sua frequência ou remover os limites de desempenho.
+- Intervalos sem novos inimigos em trechos livres devem ser medidos; diferenciar
+  descanso cinematográfico, aproximação ainda fora da câmera, combate em curso
+  e um intervalo vazio não intencional. Não preencher túneis sólidos com caças.
+- Nos setores 4, 5, 6, 7, 9 e 10, uma patrulha leve pode começar a aproximação
+  a partir de 9 segundos de voo. A primeira formação deve atingir a faixa de
+  profundidade local de combate (Z entre -200 e 0) até 14 segundos no harness
+  normal determinístico. Antes da arena aos 25 segundos, limitar os caças ativos
+  a quatro; depois, manter o limite de oito. Não antecipar subchefes, obstáculos
+  de superfície nem a abertura da arena. Marte, cidade, asteroides e o percurso
+  orbital específico de Saturno mantêm suas janelas próprias.
+- Pausa e reinício devem congelar/restaurar os relógios de encontro, sem
+  duplicação de subchefes ou ondas.
+
+### Evidência exigida para homologação
+
+- Testes puros de `stage-one-pacing`, `sector-waves` e `subboss-tactics`:
+  janelas, limites de unidades, ordem e diversidade determinística.
+- Harness de partida normal, sem salto direto ao subchefe: registrar tempo de
+  cada chegada, presença do alvo, combate, retirada/derrota e início do chefe,
+  nos dez setores. No setor 4, verificar a ordem subchefe, reator e chefe.
+- Playwright desktop e mobile: revisar cadência, subchefe dentro do campo de
+  visão, pausas previstas, saturação, transições e custo de renderização. Medir
+  maior intervalo vazio por setor e comparar ao baseline, sem confundir tempo
+  acelerado do harness com FPS em dispositivo físico.
+- CI FULL e homologação do SHA candidato; os testes puros isolados não
+  certificam a integração, o build ou a experiência final.

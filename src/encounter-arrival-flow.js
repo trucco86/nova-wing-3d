@@ -1,8 +1,9 @@
 // A single arrival gate for actual fighter combat.
 // The first three established missions retain their authored entry rules.
-// Late-sector enemies can be seen approaching BEFORE the generic 25s transit
-// is complete, avoiding the artificial pause and synchronized pop-in.
-export const LATE_ARRIVAL_WAVE_SECONDS = 18;
+// Late-sector scouts begin after the orbital establishing shot, before the
+// generic 25s transit ends. They approach from deep space, not via a pop-in.
+export const LATE_ARRIVAL_WAVE_SECONDS = 9;
+export const LATE_ARRIVAL_FIGHTER_CAP = 4;
 
 export function fighterAllowedDuringArrival(sectorIndex, elapsed, arrivalTransit) {
   if (!arrivalTransit) return true;
