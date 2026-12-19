@@ -1748,6 +1748,7 @@ export function createGame({
     pickupFeedbackTime = 0;
     $('pickupFlash').hidden = true;
     $('aimReticle').hidden = true;
+    $('urbanSubbossMarker').hidden = true;
     $('sectorLabel').textContent =
       (sectorIndex < 5 ? 'BLOCO I · ASCENSÃO' : 'BLOCO II · DEVASTADOR') +
       ' / ' +
@@ -1883,6 +1884,40 @@ export function createGame({
     if (visible) {
       $('aimReticle').style.left = (((target.x + 1) / 2) * window.innerWidth).toFixed(1) + 'px';
       $('aimReticle').style.top = (((1 - target.y) / 2) * window.innerHeight).toFixed(1) + 'px';
+    }
+  }
+  const urbanMarkerPoint = new T.Vector3();
+  function updateUrbanSubbossMarker() {
+    const marker = $('urbanSubbossMarker');
+    const target =
+      dynamicFlight &&
+      state === 'playing' &&
+      !rpgTacticalPaused &&
+      sectorIndex === 0 &&
+      orbitalLaunchSequence.snapshot().phase === 'city' &&
+      enemies.find((e) => !e.dead && e.kind === 'subboss' && e.o.position.z > -160);
+    if (!target) {
+      if (!marker.hidden) marker.hidden = true;
+      return;
+    }
+    camera.updateMatrixWorld();
+    urbanMarkerPoint.copy(target.o.position);
+    const depth = clamp(-urbanMarkerPoint.z, 0, 950);
+    const curve = (depth * depth) / (1 + depth * 0.002);
+    urbanMarkerPoint.x += route.turn * 0.0012 * curve;
+    urbanMarkerPoint.y += route.ascent * 0.001 * curve;
+    urbanMarkerPoint.project(camera);
+    const visible =
+      urbanMarkerPoint.z >= -1 &&
+      urbanMarkerPoint.z <= 1 &&
+      Number.isFinite(urbanMarkerPoint.x) &&
+      Number.isFinite(urbanMarkerPoint.y) &&
+      Math.abs(urbanMarkerPoint.x) <= 1 &&
+      Math.abs(urbanMarkerPoint.y) <= 1;
+    marker.hidden = !visible;
+    if (visible) {
+      hud.style('urbanSubbossMarker', 'left', ((urbanMarkerPoint.x + 1) * 50).toFixed(1) + '%');
+      hud.style('urbanSubbossMarker', 'top', ((1 - urbanMarkerPoint.y) * 50).toFixed(1) + '%');
     }
   }
   function pickupFeedback(kind) {
@@ -2441,9 +2476,28 @@ export function createGame({
               : dynamicFlight && sectorIndex === 0
                 ? rnd(12, 24)
                 : rnd(1, 19));
+    const urbanContact =
+      dynamicFlight &&
+      sectorIndex === 0 &&
+      enableCitySetpieces &&
+      orbitalLaunchSequence.snapshot().phase === 'city' &&
+      (tacticalFighter || kind === 'subboss');
+    const cityAnchor = urbanContact ? new T.Vector2(player.position.x, player.position.y) : null;
     o.position.set(
-      x,
-      y,
+      urbanContact
+        ? clamp(
+            cityAnchor.x + (kind === 'subboss' ? 0 : clamp(x, -15, 15)),
+            -flightLimit(),
+            flightLimit(),
+          )
+        : x,
+      urbanContact
+        ? clamp(
+            cityAnchor.y + (kind === 'subboss' ? 4 : clamp(y - 22, -8, 10)),
+            2,
+            verticalFlightLimit(),
+          )
+        : y,
       tacticalFighter ? arrivalFighterDepth(sectorIndex, assignedSlot?.arrivalIndex) : -200,
     );
     if (assignedSlot?.europaBreach)
@@ -2499,6 +2553,7 @@ export function createGame({
       arrivalIndex: assignedSlot?.arrivalIndex ?? 0,
       europaBreach: assignedSlot?.europaBreach ?? null,
       subbossTactic,
+      cityAnchor,
       attackGlow,
       x,
       y,
@@ -5023,7 +5078,10 @@ export function createGame({
       elapsed < current().duration &&
       spawnCd <= 0 &&
       !quietFirstSubboss &&
-      (!quietCityWreck || cityPacing.ascentScout || cityPacing.ascentCombat)
+      (!quietCityWreck ||
+        cityPacing.trainEscort ||
+        cityPacing.ascentScout ||
+        cityPacing.ascentCombat)
     ) {
       const cityDensity =
         dynamicFlight && sectorIndex === 0
@@ -5049,7 +5107,8 @@ export function createGame({
       // Keep early patrols lighter than arena waves during the planetary reveal.
       const activeLimit = arrivalTransit && sectorIndex >= 3 ? LATE_ARRIVAL_FIGHTER_CAP : 8;
       // The introductory scout is a single aircraft, even on hard mode.
-      const scoutLimit = cityPacing.ascentScout ? 1 - activeFighters : Infinity;
+      const scoutLimit =
+        cityPacing.ascentScout || cityPacing.trainEscort ? 1 - activeFighters : Infinity;
       const count = dynamicFlight
         ? Math.max(
             0,
@@ -5388,13 +5447,37 @@ export function createGame({
         if (e.kind === 'subboss')
           e.combatPhase = e.life > e.maxLife * 0.65 ? 1 : e.life > e.maxLife * 0.3 ? 2 : 3;
       }
+      const urbanContact = e.cityAnchor;
+      if (urbanContact) {
+        // The mobile chase camera follows the pilot's lateral and vertical movement.
+        // Smoothly intercept that lane rather than fighting at the world origin.
+        e.cityAnchor.x = T.MathUtils.damp(e.cityAnchor.x, player.position.x, 6, hostileDt);
+        e.cityAnchor.y = T.MathUtils.damp(e.cityAnchor.y, player.position.y, 6, hostileDt);
+      }
       if (e.role) {
         const approachAge = fighterArrivalAge(sectorIndex, e.age, e.arrivalIndex);
         const flightStep = approachAge > 0 ? hostileDt : 0;
         e.o.position.z = fighterAdvance(e.o.position.z, approachAge, flightStep, speed);
       } else if (e.subbossTactic) {
-        const motion = subbossMotion(sectorIndex, e.age, e.combatPhase, e.x, e.y);
-        e.o.position.set(motion.x, motion.y, motion.z);
+        const motion = subbossMotion(
+          sectorIndex,
+          e.age,
+          e.combatPhase,
+          urbanContact ? 0 : e.x,
+          urbanContact ? 0 : e.y,
+        );
+        if (urbanContact) {
+          const lateral = clamp(camera.aspect * 32, 10, 22);
+          e.o.position.set(
+            clamp(
+              e.cityAnchor.x + clamp(motion.x, -lateral, lateral),
+              -flightLimit(),
+              flightLimit(),
+            ),
+            clamp(e.cityAnchor.y + 4 + motion.y, 2, verticalFlightLimit()),
+            motion.z,
+          );
+        } else e.o.position.set(motion.x, motion.y, motion.z);
         e.o.rotation.z = motion.bank;
       } else
         e.o.position.z +=
@@ -5440,14 +5523,24 @@ export function createGame({
         const motion = fighterMotion(
           e.role,
           e.age,
-          e.x,
-          e.y,
-          player.position.x,
+          urbanContact ? clamp(e.x, -15, 15) : e.x,
+          urbanContact ? clamp(e.y - 22, -8, 10) : e.y,
+          urbanContact ? 0 : player.position.x,
           e.phase,
-          player.position.y,
+          urbanContact ? 0 : player.position.y,
         );
-        e.o.position.x = motion.x;
-        e.o.position.y = motion.y;
+        if (urbanContact) {
+          const lateral = clamp(camera.aspect * 32, 10, 22);
+          e.o.position.x = clamp(
+            e.cityAnchor.x + clamp(motion.x, -lateral, lateral),
+            -flightLimit(),
+            flightLimit(),
+          );
+          e.o.position.y = clamp(e.cityAnchor.y + 4 + motion.y, 2, verticalFlightLimit());
+        } else {
+          e.o.position.x = motion.x;
+          e.o.position.y = motion.y;
+        }
         e.o.rotation.z = motion.bank;
         e.attackGlow.visible = e.cd <= 0.55 && e.cd > 0 && e.o.position.z < -15;
         e.attackGlow.scale.setScalar(6 + Math.sin(e.age * 20) * 2);
@@ -6587,6 +6680,7 @@ export function createGame({
     // Only the exploration renderer should draw during the stage-04 walk segment.
     if (state === 'reactor-access') return;
     if (rpgTacticalPaused && state === 'playing') {
+      hud.hidden('urbanSubbossMarker', true);
       // Freeze all combat clock, physics, weapons and enemies. Keep an
       // occasional identical WebGL frame alive under the translucent menu.
       if (rpgFrozenFrames++ % 4 === 0) {
@@ -6927,6 +7021,7 @@ export function createGame({
       }
       for (; count < 4; count++) $('cockpitBlip' + count).hidden = true;
     }
+    updateUrbanSubbossMarker();
     // The opaque web cover/hangar owns the menu frame; keep the live GPU idle.
     if (!(dynamicFlight && state === 'menu' && document.body.classList.contains('showroom-web'))) {
       routeRenderer?.prepare();

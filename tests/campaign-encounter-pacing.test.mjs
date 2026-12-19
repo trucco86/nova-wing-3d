@@ -80,7 +80,7 @@ for (let sector = 0; sector < SECTORS.length; sector++) {
     // Deliberate train/BOOST and Mars atmospheric transits have their own
     // allowances. Free-flight sectors must stay populated after first contact.
     const maxOpening = [4, 6, 4, 9.5, 9.5, 9.5, 9.5, 12, 9.5, 9.5][sector];
-    const maxGap = sector === 0 ? 15 : sector === 1 ? 11 : 6;
+    const maxGap = sector === 0 ? 5 : sector === 1 ? 11 : 6;
     assert.ok(firstTargetInRange <= maxOpening, 'first combat contact exceeds opening budget');
     assert.ok(longestGapAfterContact <= maxGap, 'blank interval exceeds sector pacing budget');
     t.diagnostic(

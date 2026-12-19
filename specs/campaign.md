@@ -25,7 +25,13 @@ Critérios adicionais para a campanha web, sem alterar a progressão nativa:
   chegada real à órbita. Na Fase 1, o subchefe entra exclusivamente na cidade,
   a partir de 24 segundos e somente após a passagem do trem suspenso. O Super
   Boost obrigatório só é liberado após derrota ou retirada efetiva do subchefe;
-  não há nova aparição na subida ou no espaço. Durante a subida, as ondas aéreas podem preencher a
+  não há nova aparição na subida ou no espaço. Os caças e o subchefe urbanos
+  interceptam a faixa horizontal e vertical do piloto com movimento suavizado,
+  respeitando os limites de voo, inclusive na câmera estreita de celular.
+  Uma indicação discreta acompanha a posição projetada real do subchefe.
+  De 13 a 18 segundos preservar a janela de desvio do trem; depois, até 24
+  segundos, permitir no máximo um caça vivo de patrulha, sem novos perigos de
+  superfície. Durante a subida, as ondas aéreas podem preencher a
   janela de combate sem introduzir obstáculos aleatórios; a primeira apresentação
   do subchefe e a base orbital permanecem separadas. Entre 4 e 8 segundos após
   o esgotamento real do Super Boost, permitir apenas um caça de reconhecimento
@@ -52,9 +58,13 @@ Critérios adicionais para a campanha web, sem alterar a progressão nativa:
   segundo no cinturão), medir do início até o subchefe: primeiro alvo em
   profundidade de combate e maior intervalo sem alvo após o primeiro contato.
   Os setores de voo livre não podem exceder 6 segundos sem alvo após contato;
-  Cidade e Marte preservam limites de 15 e 11 segundos, respectivamente, por
-  conta dos trechos protegidos. Profundidade é proxy de aproximação, não prova
-  de visibilidade real. O ciclo de oito ondas e os limites ativos não mudam.
+  Cidade e Marte preservam limites de 5 e 11 segundos, respectivamente,
+  até o subchefe. Na cidade, medir também o centro projetado pela câmera e
+  deformação da rota (Z entre -160 e -15), nos extremos laterais/verticais
+  em retrato e paisagem: primeiro contato até 4 segundos, intervalo máximo
+  de 5 segundos e pelo menos 95% das amostras de combate do subchefe dentro
+  do enquadramento. Projeção não comprova pixels renderizados nem oclusões;
+  exigir screenshot em WebGL. O ciclo de oito ondas e os limites ativos não mudam.
 - Caças e subchefes dinâmicos alternam três aberturas de rajada: a primeira
   preserva a assinatura original, as seguintes variam a cobertura lateral,
   sem aumentar quantidade de projéteis, cadência ou dano. O índice avança
