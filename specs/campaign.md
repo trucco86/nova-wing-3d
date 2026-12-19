@@ -22,7 +22,10 @@ Critérios adicionais para a campanha web, sem alterar a progressão nativa:
 - Cada setor deve apresentar o subchefe durante a partida normal, antes do chefe
   final. A seleção direta do subchefe no laboratório não prova esse comportamento.
 - O setor da cidade deve preservar o trem suspenso, o Super Boost obrigatório e a
-  chegada real à órbita. Durante a subida, as ondas aéreas podem preencher a
+  chegada real à órbita. Na Fase 1, o subchefe entra exclusivamente na cidade,
+  a partir de 24 segundos e somente após a passagem do trem suspenso. O Super
+  Boost obrigatório só é liberado após derrota ou retirada efetiva do subchefe;
+  não há nova aparição na subida ou no espaço. Durante a subida, as ondas aéreas podem preencher a
   janela de combate sem introduzir obstáculos aleatórios; a primeira apresentação
   do subchefe e a base orbital permanecem separadas. Entre 4 e 8 segundos após
   o esgotamento real do Super Boost, permitir apenas um caça de reconhecimento

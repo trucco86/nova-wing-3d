@@ -50,8 +50,8 @@ test('QA117: additional fighters never reopen the train, BOOST or subboss-intro 
     assert.equal(window.canSpawnGround, false);
   }
   assert.equal(stageOneEncounterWindows(68, 'orbit', 62).exclusiveTransit, false);
-  assert.equal(stageOneEncounterWindows(76, 'orbit', 62).subbossIntroQuiet, true);
-  assert.equal(stageOneEncounterWindows(83, 'orbit', 62).subbossIntroQuiet, true);
+  assert.equal(stageOneEncounterWindows(24, 'city', null).subbossIntroQuiet, true);
+  assert.equal(stageOneEncounterWindows(31, 'city', null).subbossIntroQuiet, true);
 });
 
 test('QA117: the real normal first-city encounter spawns a pair, and early ground patrol returns', (t) => {

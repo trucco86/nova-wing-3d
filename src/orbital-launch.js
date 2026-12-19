@@ -39,9 +39,10 @@ export function createOrbitalLaunch() {
       return snapshot();
     },
     snapshot,
-    advance({ seconds, dt, boosting, chargeBefore, chargeAfter }) {
+    advance({ seconds, dt, boosting, chargeBefore, chargeAfter, cityEncounterReady = true }) {
       if (!Number.isFinite(dt) || dt <= 0) return snapshot();
-      if (phase === 'city' && seconds >= ORBITAL_LAUNCH.armAfterSeconds) phase = 'boost';
+      if (phase === 'city' && cityEncounterReady && seconds >= ORBITAL_LAUNCH.armAfterSeconds)
+        phase = 'boost';
       if (phase === 'boost') {
         if (boosting) boostSeconds += dt;
         amount =

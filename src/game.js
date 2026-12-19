@@ -3286,7 +3286,7 @@ export function createGame({
     ])
       $(id).value = value;
     if (scenario.encounter !== 'stage') {
-      if (scenario.sector === 0) {
+      if (scenario.sector === 0 && scenario.encounter !== 'subboss') {
         // Advance the genuine orbital state machine, never bypass the main campaign gate.
         orbitalLaunchSequence.advance({
           seconds: 23,
@@ -4298,17 +4298,19 @@ export function createGame({
     if (dynamicFlight && boosting && !wasBoosting) cue('boostIgnition');
     if (robotMode) animateMechPower(robot, elapsed, boosting, stage(), { x: dx, y: dy }, dt);
     const unfoldProgress = robotTransition / transformDuration;
-    animatePremiumMecha(robot, {
-      progress: robotMode ? 1 - unfoldProgress : 0,
-      level: stage(),
-      time: elapsed,
-      boosting,
-      dash: {
-        active: robotMode && dashRemaining > 0,
-        direction: dashSide,
-        progress: 1 - dashRemaining / MECHA_DASH.duration,
-      },
-    });
+    // Do not animate the hidden premium rig on every spacecraft frame.
+    if (robot.visible || robotTransition > 0)
+      animatePremiumMecha(robot, {
+        progress: robotMode ? 1 - unfoldProgress : 0,
+        level: stage(),
+        time: elapsed,
+        boosting,
+        dash: {
+          active: robotMode && dashRemaining > 0,
+          direction: dashSide,
+          progress: 1 - dashRemaining / MECHA_DASH.duration,
+        },
+      });
     if (robot.visible) {
       // The independently aimed wrists and dual dorsal gimbals belong to
       // updateMechaPose(). Do not overwrite their animation with a legacy rig.
@@ -4330,6 +4332,12 @@ export function createGame({
         boosting,
         chargeBefore: energyBeforeBoost,
         chargeAfter: energy,
+        cityEncounterReady:
+          !enableCitySetpieces ||
+          !spawnEncounters ||
+          (subDone &&
+            Number.isFinite(subbossClearedAt) &&
+            !enemies.some((e) => !e.dead && e.kind === 'subboss')),
       });
       const boostGuide = $('launchBoostNotice');
       const needsBoost = launchState.phase === 'boost' && state === 'playing';
@@ -4992,6 +5000,7 @@ export function createGame({
       spawnCd = Math.max(spawnCd, 1.35);
     // Keep the authored train and Super Boost readable; allow a short recovery
     // after reaching real orbit, then stage combat in separate beats.
+    const scriptedUrbanSubboss = dynamicFlight && sectorIndex === 0 && enableCitySetpieces;
     const cityPacing = stageOneEncounterWindows(
       elapsed,
       sectorIndex === 0 ? orbitalLaunchSequence.snapshot().phase : 'city',
@@ -5028,7 +5037,15 @@ export function createGame({
       const activeFighters = enemies.filter(
         (target) => !target.dead && target.kind === 'fighter',
       ).length;
-      const requested = fighterWaveSize(fighterWaveSerial);
+      // The short city opening must include a lighter patrol: the urban cap
+      // would otherwise flatten the first three global wave sizes into pairs.
+      const requested =
+        scriptedUrbanSubboss &&
+        !cityPacing.exclusiveTransit &&
+        orbitalLaunchSequence.snapshot().phase === 'city' &&
+        fighterWaveSerial === 1
+          ? 1
+          : fighterWaveSize(fighterWaveSerial);
       // Keep early patrols lighter than arena waves during the planetary reveal.
       const activeLimit = arrivalTransit && sectorIndex >= 3 ? LATE_ARRIVAL_FIGHTER_CAP : 8;
       // The introductory scout is a single aircraft, even on hard mode.
@@ -5070,16 +5087,18 @@ export function createGame({
       spawnEncounters &&
       !arrivalTransit &&
       !europaTunnelCrossing &&
-      !quietCityWreck &&
+      (!quietCityWreck || scriptedUrbanSubboss) &&
       cityPacing.canSpawnSubboss &&
       // In the asteroid sector, the subboss must follow the completed
       // obstacle course, never appear inside its narrow passages.
       (sectorIndex !== 2 || !dynamicFlight || asteroidInterior.course.snapshot().complete) &&
       !subDone &&
-      elapsed >
-        (sectorIndex === 1 && dynamicFlight
-          ? MARS_TOUCHDOWN_SECONDS + (current().duration - MARS_TOUCHDOWN_SECONDS) * 0.22
-          : current().duration * 0.22)
+      (scriptedUrbanSubboss
+        ? !obstacles.some(({ o, life }) => life > 0 && o.userData.kind === 'city-hanging-train')
+        : elapsed >
+          (sectorIndex === 1 && dynamicFlight
+            ? MARS_TOUCHDOWN_SECONDS + (current().duration - MARS_TOUCHDOWN_SECONDS) * 0.22
+            : current().duration * 0.22))
     ) {
       subDone = true;
       enemy('subboss');
@@ -5091,7 +5110,7 @@ export function createGame({
       spawnEncounters &&
       !arrivalTransit &&
       !europaTunnelCrossing &&
-      cityPacing.canSpawnSubboss &&
+      cityPacing.canSpawnRival &&
       !rivalDone &&
       elapsed >
         (sectorIndex === 1 && dynamicFlight

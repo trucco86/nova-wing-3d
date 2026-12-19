@@ -66,7 +66,7 @@ for (let sector = 0; sector < SECTORS.length; sector++) {
       assert.ok(subbosses.length <= 1, 'no duplicate subboss');
       if (subbosses.some((target) => target.z >= -120 && target.z < 0)) {
         assert.equal(h.elements.get('subHUD').hidden, false);
-        if (sector === 0) assert.equal(state.orbitalLaunch.phase, 'orbit');
+        if (sector === 0) assert.equal(state.orbitalLaunch.phase, 'city');
         if (sector === 2) assert.equal(state.asteroidInterior.course.complete, true);
         reachedSubboss = true;
         break;
