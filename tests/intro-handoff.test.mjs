@@ -70,6 +70,24 @@ test('stale watch-intro click cannot turn a new campaign into a preview that ret
   assert.equal(h.game.snapshot().state, 'paused');
 });
 
+test('a fresh mouse click pauses immediately after launch skip without accepting duplicate taps', (t) => {
+  const { h, click } = setup(t);
+  const mouse = (detail = 1) => ({ ...tap(360, 22), pointerType: 'mouse', detail });
+  click('start');
+  click('cinematicSkip');
+  click('mapLaunch');
+  click('launchSkip', mouse());
+  click('pause', mouse(2));
+  assert.equal(h.game.snapshot().state, 'playing');
+  click('pause', { ...mouse(), sourceCapabilities: { firesTouchEvents: true } });
+  assert.equal(h.game.snapshot().state, 'playing');
+  click('pause', mouse());
+  assert.equal(h.game.snapshot().state, 'paused');
+  assert.match(h.elements.get('pauseCare').textContent, /ATUM 0/);
+  click('pause', mouse());
+  assert.equal(h.game.snapshot().state, 'playing');
+});
+
 test('watch-only intro labels its actual return action, while the campaign launches normally', (t) => {
   const { h, click, counters } = setup(t);
   click('watchIntro');

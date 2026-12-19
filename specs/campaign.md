@@ -97,7 +97,9 @@ Critérios adicionais para a campanha web, sem alterar a progressão nativa:
 - Pular a abertura (toque, mouse, teclado ou término natural) consome a
   transição uma única vez. Um toque repetido no mesmo ponto em até 450 ms
   não pode acionar Voltar ao menu ou pausa recém-expostos. Controles em
-  outros pontos, teclado e ações posteriores continuam disponíveis.
+  outros pontos, teclado e ações posteriores continuam disponíveis. Um clique
+  novo de mouse (não um duplo clique ou evento compatível de toque) na pausa
+  deve funcionar imediatamente, mesmo quando sobrepõe o botão de pulo.
 - Se o app perder foco antes do pulo, preservar a abertura e a intenção de
   campanha até o próximo gesto ativo, sem tela vazia ou retorno implícito.
   A decolagem termina pela mesma rotina, liberando entradas e restaurando

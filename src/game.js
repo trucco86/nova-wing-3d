@@ -4184,7 +4184,15 @@ export function createGame({
   };
   $('restart').onclick = start;
   $('pause').onclick = (event) => {
-    if (!repeatedSkipGesture(event)) pause();
+    // A fresh desktop click is intentional even if Pause occupies the former
+    // Skip button's position. Keep the guard for double clicks, touch/pen and
+    // compatibility clicks whose origin is ambiguous.
+    const freshMouseClick =
+      event?.detail === 1 &&
+      !event.sourceCapabilities?.firesTouchEvents &&
+      (event.pointerType === 'mouse' ||
+        (!event.pointerType && event.sourceCapabilities?.firesTouchEvents === false));
+    if (freshMouseClick || !repeatedSkipGesture(event)) pause();
   };
   $('sound').onclick = () => {
     muted = !muted;
