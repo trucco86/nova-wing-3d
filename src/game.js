@@ -217,6 +217,7 @@ import {
 import {
   subbossProfile,
   subbossMotion,
+  subbossAimOffsets,
   subbossCooldown,
   subbossWindup,
   firstSubbossDeparture,
@@ -2503,6 +2504,7 @@ export function createGame({
       y,
       phase,
       cd: tacticalFighter ? 1.2 : subbossTactic ? 1.6 : initialCooldown,
+      volley: 0,
       life:
         kind === 'subboss'
           ? dynamicFlight
@@ -5530,9 +5532,9 @@ export function createGame({
           for (const offset of introductorySubboss
             ? [0]
             : e.role
-              ? fighterAimOffsets(e.role)
+              ? fighterAimOffsets(e.role, e.volley)
               : e.subbossTactic
-                ? e.subbossTactic.aim
+                ? subbossAimOffsets(sectorIndex, e.volley)
                 : [0])
             bullet(
               hostileMuzzles(e)[Math.abs(Math.round(offset)) % 2] ??
@@ -5541,6 +5543,8 @@ export function createGame({
               player.position.clone().add(new T.Vector3(offset, 0, 0)),
               e.subbossTactic?.spell ?? '',
             );
+        // Advance only on a real firing event, never on a paused frame or warmup.
+        if (!introductorySubboss && (e.role || e.subbossTactic)) e.volley++;
         if (e.attackGlow) e.attackGlow.visible = false;
         if (e.kind === 'subboss' && !introductorySubboss)
           for (const target of encounterPattern(
