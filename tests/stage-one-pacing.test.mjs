@@ -110,6 +110,12 @@ test('real stage-1 gameplay waits for actual BOOST exhaustion then grants orbit 
 
 test('ascent opens combat between the protected launch and orbital approach', () => {
   const at = (age) => stageOneEncounterWindows(40 + age, 'atmosphere', null, true, age);
+  assert.equal(at(3.99).ascentScout, false);
+  assert.equal(at(4).ascentScout, true);
+  assert.equal(at(7.99).ascentScout, true);
+  assert.equal(at(8).ascentScout, false);
+  assert.equal(stageOneEncounterWindows(60, 'boost', null, true, 5).ascentScout, false);
+  assert.equal(stageOneEncounterWindows(60, 'atmosphere', null, false, 5).ascentScout, false);
   assert.equal(at(7.99).ascentCombat, false);
   assert.equal(at(8).ascentCombat, true);
   assert.equal(at(20).ascentCombat, true);
@@ -178,4 +184,50 @@ test('the normal orbital subboss enters near the player even at a high flight al
   assert.ok(subboss[0].z > -110 && subboss[0].z < -65);
   assert.equal(state.boss, false);
   assert.equal(h.elements.get('subHUD').hidden, false);
+});
+
+test('one light scout reaches the ascent before normal waves without interrupting train or boost', (t) => {
+  const h = harness({ spawnEncounters: true, enableCitySetpieces: true, enableSquadIntro: false });
+  t.after(() => h.close());
+  h.game.start(true);
+  let cityCycle = null;
+  let firstScout = null;
+  let launchAt = null;
+  for (let step = 0; step < 90; step++) {
+    const before = h.game.snapshot();
+    h.key('ShiftLeft', before.orbitalLaunch.phase === 'boost');
+    h.game.collect('shield');
+    h.advance(0.5, 0.1);
+    const state = h.game.snapshot();
+    const { phase, atmosphereSeconds } = state.orbitalLaunch;
+    if (phase === 'city' && state.seconds < 13) cityCycle = state.fighterWave?.cycle;
+    if (phase === 'atmosphere') launchAt ??= state.seconds;
+    if (state.seconds >= 13 && phase !== 'orbit' && atmosphereSeconds < 4) {
+      assert.equal(
+        state.fighterWave?.cycle,
+        cityCycle,
+        'train, boost and initial climb stay protected',
+      );
+    }
+    if (phase === 'atmosphere' && state.fighterWave?.cycle !== cityCycle) {
+      firstScout = state;
+      break;
+    }
+  }
+  assert.ok(firstScout, 'the ascent must contain a new fighter wave');
+  assert.ok(firstScout.orbitalLaunch.atmosphereSeconds >= 4);
+  assert.ok(firstScout.orbitalLaunch.atmosphereSeconds <= 5, 'first scout approaches before 5s');
+  assert.ok(firstScout.seconds - launchAt <= 5);
+  assert.equal(firstScout.fighterWave.count, 1);
+  assert.equal(firstScout.targets.filter((target) => target.kind === 'fighter').length, 1);
+  assert.equal(
+    firstScout.targets.some((target) => target.kind === 'hover-walker'),
+    false,
+  );
+  assert.equal(firstScout.cityDestruction.pacing.ascentScout, true);
+  assert.equal(firstScout.cityDestruction.pacing.ascentCombat, false);
+  assert.equal(firstScout.cityDestruction.pacing.canSpawnGround, false);
+  assert.equal(firstScout.cityDestruction.pacing.canSpawnSubboss, false);
+  assert.equal(firstScout.cityDestruction.pacing.canSpawnBase, false);
+  assert.equal(firstScout.boss, false);
 });

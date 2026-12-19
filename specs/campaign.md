@@ -24,7 +24,11 @@ Critérios adicionais para a campanha web, sem alterar a progressão nativa:
 - O setor da cidade deve preservar o trem suspenso, o Super Boost obrigatório e a
   chegada real à órbita. Durante a subida, as ondas aéreas podem preencher a
   janela de combate sem introduzir obstáculos aleatórios; a primeira apresentação
-  do subchefe e a base orbital permanecem separadas.
+  do subchefe e a base orbital permanecem separadas. Entre 4 e 8 segundos após
+  o esgotamento real do Super Boost, permitir apenas um caça de reconhecimento
+  ativo. A janela regular de subida (8 a 35 segundos), os mechas aéreos,
+  o trem, o desbloqueio da órbita e os gatilhos do subchefe/base permanecem
+  independentes. A telemetria do harness deve refletir a idade real da subida.
 - No setor do Devastador, o acesso ao reator não pode substituir um subchefe
   que ainda não entrou em combate; a entrada normal deve aguardar a resolução
   do confronto. O acesso direto de QA continua sendo um atalho explícito.

@@ -5012,7 +5012,7 @@ export function createGame({
       elapsed < current().duration &&
       spawnCd <= 0 &&
       !quietFirstSubboss &&
-      (!quietCityWreck || cityPacing.ascentCombat)
+      (!quietCityWreck || cityPacing.ascentScout || cityPacing.ascentCombat)
     ) {
       const cityDensity =
         dynamicFlight && sectorIndex === 0
@@ -5020,7 +5020,7 @@ export function createGame({
               settings.difficulty,
               cityPacing.orbitAge !== null,
               enemies.filter((target) => !target.dead && target.kind === 'fighter').length,
-              cityPacing.ascentCombat,
+              cityPacing.ascentScout || cityPacing.ascentCombat,
             )
           : null;
       const activeFighters = enemies.filter(
@@ -5029,8 +5029,13 @@ export function createGame({
       const requested = fighterWaveSize(fighterWaveSerial);
       // Keep early patrols lighter than arena waves during the planetary reveal.
       const activeLimit = arrivalTransit && sectorIndex >= 3 ? LATE_ARRIVAL_FIGHTER_CAP : 8;
+      // The introductory scout is a single aircraft, even on hard mode.
+      const scoutLimit = cityPacing.ascentScout ? 1 - activeFighters : Infinity;
       const count = dynamicFlight
-        ? Math.max(0, Math.min(requested, cityDensity?.count ?? activeLimit - activeFighters))
+        ? Math.max(
+            0,
+            Math.min(requested, cityDensity?.count ?? activeLimit - activeFighters, scoutLimit),
+          )
         : 2 + Math.floor(sectorIndex / 4);
       // When the GPU-safe active cap is reached, retry later instead of
       // allocating another overlapping formation or skipping a wave cycle.
@@ -7411,6 +7416,7 @@ export function createGame({
                 orbitalLaunchSequence.snapshot().phase,
                 cityOrbitReadyAt,
                 true,
+                orbitalLaunchSequence.snapshot().atmosphereSeconds,
               ),
               triggered: [...cityDestructionTriggered],
               ground: world.cityDestructionGroundState?.() ?? null,

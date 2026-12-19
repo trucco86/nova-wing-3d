@@ -1,5 +1,11 @@
 # Histórico
 
+## 1.27.172 — Reconhecimento na subida e sincronização de contrato
+
+- Um caça de reconhecimento antecipa o combate aéreo para quatro segundos após o esgotamento do Super Boost, sem abrir a janela dos mechas ou os perigos de superfície.
+- A telemetria da Fase 1 passa a informar a janela de combate usando o relógio real da atmosfera.
+- Teste de contrato dos setores posteriores atualizado para o limite intencional de nove segundos, preservando distância inicial, escalonamento e limites de disparo. CI e homologação visual pendentes.
+
 ## 1.27.171 — Patrulhas de aproximação e regressão dos dez setores
 
 - Setores 4, 5, 6, 7, 9 e 10: patrulhas leves começam a aproximação aos 9 segundos, com teto de quatro caças ativos até a arena.
