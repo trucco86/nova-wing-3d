@@ -3,6 +3,7 @@
 // and when orbital combat can start AFTER the player completed Super Boost.
 export const STAGE_ONE_PACING = Object.freeze({
   trainWarningAt: 13,
+  trainEscortAt: 18,
   ascentScoutAfterSeconds: 4,
   ascentCombatAfterSeconds: 8,
   orbitRecoverySeconds: 5,
@@ -58,6 +59,12 @@ export function stageOneEncounterWindows(
     orbitAge,
     ascentScout,
     ascentCombat,
+    // A single aerial contact after the train impact; leave the dodge window untouched.
+    trainEscort:
+      active &&
+      launchPhase === 'city' &&
+      seconds >= STAGE_ONE_PACING.trainEscortAt &&
+      seconds < STAGE_ONE_PACING.citySubbossAt,
     // The hanging maglev is the ONLY authored obstacle during the ground
     // climax. Keep any later atmospheric climb free of random collisions.
     exclusiveTransit: cooldown,
@@ -89,7 +96,7 @@ export function stageOneCombatDensity(
       city: 1,
       orbit: 2,
       ascent: 1,
-      interval: 5.2,
+      interval: 4.4,
       ascentInterval: 5.8,
       groundInterval: 5.2,
       maxActive: 4,
@@ -99,7 +106,7 @@ export function stageOneCombatDensity(
       city: 2,
       orbit: 3,
       ascent: 2,
-      interval: 4.15,
+      interval: 3.5,
       ascentInterval: 4.35,
       groundInterval: 4.3,
       maxActive: 6,
@@ -109,7 +116,7 @@ export function stageOneCombatDensity(
       city: 3,
       orbit: 4,
       ascent: 3,
-      interval: 3.7,
+      interval: 3.2,
       ascentInterval: 4.0,
       groundInterval: 4.0,
       maxActive: 8,

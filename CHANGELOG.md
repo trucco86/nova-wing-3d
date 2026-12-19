@@ -1,5 +1,11 @@
 # Histórico
 
+## 1.27.176 — Enquadramento urbano e patrulhas
+
+- Caças e subchefe interceptam a faixa do piloto em vez de permanecer no centro; marcador projetado do subchefe.
+- Patrulha leve após o impacto do trem e cadência inicial mais variada, sem remover os limites ativos.
+- Nova regressão mede projeção da câmera em retrato/paisagem e extremos de voo; homologação visual e CI pendentes.
+
 ## 1.27.175 — Subchefe urbano e estabilidade de renderização
 
 - Subchefe da Fase 1 após o trem, antes da decolagem; Super Boost aguarda resolução do confronto.

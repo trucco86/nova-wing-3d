@@ -19,6 +19,9 @@ test('the train, mandatory Super Boost and atmospheric climb form an exclusive p
   assert.equal(warning.canSpawnBase, false);
   const train = stageOneEncounterWindows(18, 'city', null);
   assert.equal(train.exclusiveTransit, true);
+  assert.equal(warning.trainEscort, false);
+  assert.equal(train.trainEscort, true);
+  assert.equal(stageOneEncounterWindows(24).trainEscort, false);
   for (const phase of ['boost', 'atmosphere']) {
     const state = stageOneEncounterWindows(38, phase, null);
     assert.equal(
@@ -226,9 +229,18 @@ test('one light scout reaches the ascent before normal waves without interruptin
     h.advance(0.5, 0.1);
     const state = h.game.snapshot();
     const { phase, atmosphereSeconds } = state.orbitalLaunch;
-    if (phase === 'city' && state.seconds < 13) cityCycle = state.fighterWave?.cycle;
+    if (phase === 'city' && (state.seconds < 13 || state.cityDestruction.pacing.trainEscort)) {
+      if (state.cityDestruction.pacing.trainEscort && cityCycle !== state.fighterWave?.cycle)
+        assert.equal(state.fighterWave.count, 1, 'only a single scout after train impact');
+      cityCycle = state.fighterWave?.cycle;
+    }
     if (phase === 'atmosphere') launchAt ??= state.seconds;
-    if (state.seconds >= 13 && phase !== 'orbit' && atmosphereSeconds < 4) {
+    if (
+      state.seconds >= 13 &&
+      !state.cityDestruction.pacing.trainEscort &&
+      phase !== 'orbit' &&
+      atmosphereSeconds < 4
+    ) {
       assert.equal(
         state.fighterWave?.cycle,
         cityCycle,
