@@ -34,6 +34,13 @@ Critérios adicionais para a campanha web, sem alterar a progressão nativa:
 - Intervalos sem novos inimigos em trechos livres devem ser medidos; diferenciar
   descanso cinematográfico, aproximação ainda fora da câmera, combate em curso
   e um intervalo vazio não intencional. Não preencher túneis sólidos com caças.
+- Nos setores 4, 5, 6, 7, 9 e 10, uma patrulha leve pode começar a aproximação
+  a partir de 9 segundos de voo. A primeira formação deve atingir a faixa de
+  profundidade local de combate (Z entre -200 e 0) até 14 segundos no harness
+  normal determinístico. Antes da arena aos 25 segundos, limitar os caças ativos
+  a quatro; depois, manter o limite de oito. Não antecipar subchefes, obstáculos
+  de superfície nem a abertura da arena. Marte, cidade, asteroides e o percurso
+  orbital específico de Saturno mantêm suas janelas próprias.
 - Pausa e reinício devem congelar/restaurar os relógios de encontro, sem
   duplicação de subchefes ou ondas.
 

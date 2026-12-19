@@ -208,6 +208,7 @@ import { FIGHTER_ROLES, fighterMotion, fighterAdvance, fighterAimOffsets } from 
 import { fighterWaveAt, fighterWaveSize } from './sector-waves.js';
 import {
   fighterAllowedDuringArrival,
+  LATE_ARRIVAL_FIGHTER_CAP,
   arrivalFighterDepth,
   fighterArrivalAge,
   fighterMayFireAtDepth,
@@ -5026,8 +5027,10 @@ export function createGame({
         (target) => !target.dead && target.kind === 'fighter',
       ).length;
       const requested = fighterWaveSize(fighterWaveSerial);
+      // Keep early patrols lighter than arena waves during the planetary reveal.
+      const activeLimit = arrivalTransit && sectorIndex >= 3 ? LATE_ARRIVAL_FIGHTER_CAP : 8;
       const count = dynamicFlight
-        ? Math.max(0, Math.min(requested, cityDensity?.count ?? 8 - activeFighters))
+        ? Math.max(0, Math.min(requested, cityDensity?.count ?? activeLimit - activeFighters))
         : 2 + Math.floor(sectorIndex / 4);
       // When the GPU-safe active cap is reached, retry later instead of
       // allocating another overlapping formation or skipping a wave cycle.

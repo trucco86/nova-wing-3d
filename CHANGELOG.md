@@ -1,5 +1,11 @@
 # Histórico
 
+## 1.27.171 — Patrulhas de aproximação e regressão dos dez setores
+
+- Setores 4, 5, 6, 7, 9 e 10: patrulhas leves começam a aproximação aos 9 segundos, com teto de quatro caças ativos até a arena.
+- Os subchefes, obstáculos e abertura da arena mantêm seus gatilhos; o percurso da cidade, de Marte, dos asteroides e de Saturno permanece independente.
+- Harness de rota completa desde a entrada de cada setor até alcançar o subchefe, incluindo travessia física dos asteroides. CI e homologação visual pendentes.
+
 ## 1.27.170 — Candidata de ritmo e subchefes
 
 - Ondas de 1 a 6 caças solicitados, com formações determinísticas e limites simultâneos preservados.
