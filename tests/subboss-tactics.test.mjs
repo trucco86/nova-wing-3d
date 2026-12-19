@@ -4,6 +4,7 @@ import {
   SUBBOSS_TACTICS,
   subbossProfile,
   subbossMotion,
+  subbossAimOffsets,
   subbossCooldown,
   subbossWindup,
   FIRST_SUBBOSS_RETREAT,
@@ -68,4 +69,18 @@ test('first urban subboss has finite combat and a visible departure, others keep
   );
   assert.equal(firstSubbossDeparture(1, 400).retreating, false);
   assert.ok(subbossMotion(1, 400).z > -100, 'later missions keep their full subboss fight');
+});
+
+test('every subboss varies its actual salvo while keeping the original projectile budget', () => {
+  for (let sector = 0; sector < SUBBOSS_TACTICS.length; sector++) {
+    const original = subbossProfile(sector).aim;
+    const salvos = Array.from({ length: 3 }, (_, i) => subbossAimOffsets(sector, i));
+    assert.deepEqual(salvos[0], original);
+    assert.equal(new Set(salvos.map((p) => JSON.stringify(p))).size, 3);
+    for (const salvo of salvos) {
+      assert.equal(salvo.length, original.length);
+      assert.ok(salvo.every((offset) => Number.isFinite(offset) && Math.abs(offset) <= 16));
+    }
+    assert.deepEqual(subbossAimOffsets(sector, 3), original);
+  }
 });

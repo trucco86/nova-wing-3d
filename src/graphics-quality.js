@@ -126,11 +126,15 @@ export function createAdaptiveGraphics({
     lastFrame = time;
     // Realized frame interval includes CPU/GPU/OS throttling, not clamped
     // simulation delta. Ignore gaps from browser stalls/tab switches.
-    if (delta <= 0 || delta > 240) return null;
+    if (delta <= 0 || delta > 1000) return null;
     activeElapsed += delta;
     windowElapsed += delta;
     samples.push(delta);
-    if (windowElapsed < 2200 || samples.length < 28) return null;
+    if (
+      windowElapsed < 2200 ||
+      (samples.length < 28 && !(samples.length >= 5 && windowElapsed / samples.length >= 125))
+    )
+      return null;
     const ordered = samples.slice().sort((a, b) => a - b);
     const p75 = ordered[Math.floor(ordered.length * 0.75)];
     const currentFps = 1000 / Math.max(1, p75);
@@ -140,7 +144,9 @@ export function createAdaptiveGraphics({
     const coverage = samples.length / (windowElapsed / 1000);
     samples = [];
     windowElapsed = 0;
-    if (activeElapsed < 4500 || coverage < 8) return null;
+    // Repeated foreground stalls below 8 FPS must not be excluded from adaptation.
+    const severeSlowdown = coverage < 8 && currentFps < 8 && stutterRatio >= 0.8;
+    if (!severeSlowdown && (activeElapsed < 4500 || coverage < 8)) return null;
     cooldown = Math.max(0, cooldown - 2.2);
     if (cooldown > 0) return null;
     // A smooth p75 can hide repeated 50-100ms frames during city/space

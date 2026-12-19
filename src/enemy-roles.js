@@ -25,6 +25,23 @@ export function fighterAdvance(z, age, dt, routeSpeed) {
   return age < 3.2 ? Math.min(-90, z + 150 * dt) : z + routeSpeed * dt;
 }
 
-export function fighterAimOffsets(role) {
-  return role === 'bomber' ? [-12, 0, 12] : role === 'interceptor' ? [-5, 5] : [0];
+// Reusable three-volley cycles: the first volley retains the familiar role
+// signature, the next two change coverage without increasing projectile count.
+const FIGHTER_VOLLEYS = {
+  pursuer: [[0], [-4], [4]],
+  interceptor: [
+    [-5, 5],
+    [-8, 8],
+    [-2, 2],
+  ],
+  bomber: [
+    [-12, 0, 12],
+    [-7, 0, 7],
+    [-16, 0, 16],
+  ],
+};
+
+export function fighterAimOffsets(role, volley = 0) {
+  const patterns = FIGHTER_VOLLEYS[role] ?? FIGHTER_VOLLEYS.pursuer;
+  return patterns[Math.max(0, Math.floor(volley)) % patterns.length] ?? patterns[0];
 }

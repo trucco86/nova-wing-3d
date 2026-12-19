@@ -3,8 +3,12 @@
 // and when orbital combat can start AFTER the player completed Super Boost.
 export const STAGE_ONE_PACING = Object.freeze({
   trainWarningAt: 13,
+  trainEscortAt: 18,
+  ascentScoutAfterSeconds: 4,
+  ascentCombatAfterSeconds: 8,
   orbitRecoverySeconds: 5,
-  subbossAfterOrbitSeconds: 14,
+  citySubbossAt: 24,
+  rivalAfterOrbitSeconds: 14,
   subbossIntroductionSeconds: 8,
   baseAfterOrbitSeconds: 23,
 });
@@ -35,21 +39,32 @@ export function stageOneEncounterWindows(
   // The atmospheric climb used to have almost forty seconds without combat.
   // Keep train, mandatory BOOST and the first ascent seconds free of hazards;
   // then allow a bounded aerial escort/ambush with no new obstacle colliders.
+  const inAtmosphere = active && launchPhase === 'atmosphere' && Number.isFinite(atmosphereSeconds);
+  // One reconnaissance fighter can approach after the initial climb. It
+  // does not unlock the regular ascent waves, hovering mechs or surface hazards.
+  const ascentScout =
+    inAtmosphere &&
+    atmosphereSeconds >= STAGE_ONE_PACING.ascentScoutAfterSeconds &&
+    atmosphereSeconds < STAGE_ONE_PACING.ascentCombatAfterSeconds;
   const ascentCombat =
-    active &&
-    launchPhase === 'atmosphere' &&
-    Number.isFinite(atmosphereSeconds) &&
-    atmosphereSeconds >= 8 &&
+    inAtmosphere &&
+    atmosphereSeconds >= STAGE_ONE_PACING.ascentCombatAfterSeconds &&
     atmosphereSeconds < 35;
   const subbossIntro =
     active &&
-    orbitAge !== null &&
-    orbitAge >= STAGE_ONE_PACING.subbossAfterOrbitSeconds &&
-    orbitAge <
-      STAGE_ONE_PACING.subbossAfterOrbitSeconds + STAGE_ONE_PACING.subbossIntroductionSeconds;
+    launchPhase === 'city' &&
+    seconds >= STAGE_ONE_PACING.citySubbossAt &&
+    seconds < STAGE_ONE_PACING.citySubbossAt + STAGE_ONE_PACING.subbossIntroductionSeconds;
   return {
     orbitAge,
+    ascentScout,
     ascentCombat,
+    // A single aerial contact after the train impact; leave the dodge window untouched.
+    trainEscort:
+      active &&
+      launchPhase === 'city' &&
+      seconds >= STAGE_ONE_PACING.trainEscortAt &&
+      seconds < STAGE_ONE_PACING.citySubbossAt,
     // The hanging maglev is the ONLY authored obstacle during the ground
     // climax. Keep any later atmospheric climb free of random collisions.
     exclusiveTransit: cooldown,
@@ -57,7 +72,9 @@ export function stageOneEncounterWindows(
     canSpawnGround:
       !active || (seconds < STAGE_ONE_PACING.trainWarningAt && launchPhase === 'city'),
     canSpawnSubboss:
-      !active || (orbitAge !== null && orbitAge >= STAGE_ONE_PACING.subbossAfterOrbitSeconds),
+      !active || (launchPhase === 'city' && seconds >= STAGE_ONE_PACING.citySubbossAt),
+    canSpawnRival:
+      !active || (orbitAge !== null && orbitAge >= STAGE_ONE_PACING.rivalAfterOrbitSeconds),
     canSpawnBase:
       !active || (orbitAge !== null && orbitAge >= STAGE_ONE_PACING.baseAfterOrbitSeconds),
   };
@@ -79,7 +96,7 @@ export function stageOneCombatDensity(
       city: 1,
       orbit: 2,
       ascent: 1,
-      interval: 5.2,
+      interval: 4.4,
       ascentInterval: 5.8,
       groundInterval: 5.2,
       maxActive: 4,
@@ -89,7 +106,7 @@ export function stageOneCombatDensity(
       city: 2,
       orbit: 3,
       ascent: 2,
-      interval: 4.15,
+      interval: 3.5,
       ascentInterval: 4.35,
       groundInterval: 4.3,
       maxActive: 6,
@@ -99,7 +116,7 @@ export function stageOneCombatDensity(
       city: 3,
       orbit: 4,
       ascent: 3,
-      interval: 3.7,
+      interval: 3.2,
       ascentInterval: 4.0,
       groundInterval: 4.0,
       maxActive: 8,

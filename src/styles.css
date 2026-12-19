@@ -4046,7 +4046,7 @@ body.left-handed #touch {
 #cinematic .cinematic-story {
   z-index: 3;
 }
-#cinematic:has(.cinematic-canvas) .cinematic-ship {
+#cinematic:has(.cinematic-canvas:not([hidden])) .cinematic-ship {
   opacity: 0.12;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -12015,4 +12015,29 @@ body.launch-cinematic #launchSkip:not([hidden]) {
     margin-top: 2px;
     font: 700 8px/1.1 monospace;
   }
+}
+
+/* Urban elite: a small projected target marker, no new controls or full-screen overlays. */
+#urbanSubbossMarker {
+  position: fixed;
+  z-index: 18;
+  width: clamp(44px, 10vw, 86px);
+  height: clamp(24px, 6vw, 42px);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  color: #ffb071;
+  background:
+    linear-gradient(currentColor, currentColor) left top / 10px 2px,
+    linear-gradient(currentColor, currentColor) left top / 2px 10px,
+    linear-gradient(currentColor, currentColor) right top / 10px 2px,
+    linear-gradient(currentColor, currentColor) right top / 2px 10px,
+    linear-gradient(currentColor, currentColor) left bottom / 10px 2px,
+    linear-gradient(currentColor, currentColor) left bottom / 2px 10px,
+    linear-gradient(currentColor, currentColor) right bottom / 10px 2px,
+    linear-gradient(currentColor, currentColor) right bottom / 2px 10px;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 1px 2px #170800);
+}
+#urbanSubbossMarker[hidden] {
+  display: none !important;
 }

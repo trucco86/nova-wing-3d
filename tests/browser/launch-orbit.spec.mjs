@@ -64,6 +64,22 @@ test('space obstacles arrive only after the BOOST-powered urban exit', async ({ 
     if (state.obstacleKinds.some((kind) => ['gantry', 'reactor'].includes(kind))) citySeen = true;
   }
   expect(citySeen).toBe(true);
+  // The regular urban encounter now gates launch. Advance the actual combat
+  // timer (retreat or defeat), never force the orbital state.
+  const prepared = await page.evaluate(() => {
+    const { game, advance } = window.fixture;
+    for (let i = 0; i < 80; i++) {
+      const state = game.snapshot();
+      if (state.orbitalLaunch.phase === 'boost') {
+        advance(0);
+        return game.snapshot();
+      }
+      game.collect('shield');
+      advance(0.5, { renderAfter: false });
+    }
+    throw new Error('Urban subboss did not resolve before orbital hazard test');
+  });
+  expect(prepared.encounterKinds).not.toContain('subboss');
   await page.keyboard.down('Shift');
   await page.evaluate(() => window.fixture.advance(3.6));
   await page.keyboard.up('Shift');

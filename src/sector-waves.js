@@ -1,7 +1,7 @@
 import { FIGHTER_ROLES } from './enemy-roles.js';
 
 // Each sector owns its aerial combat rhythm. Existing roles control movement
-// and bullets; this director changes encounters without raising enemy counts.
+// and bullets; this director changes encounters with bounded formation sizes.
 export const SECTOR_WAVE_PROGRAMS = Object.freeze(
   [
     ['INTERCEPÇÃO ORBITAL', 'stagger', 'vee', 'pincer'],
@@ -16,6 +16,13 @@ export const SECTOR_WAVE_PROGRAMS = Object.freeze(
     ['DEFESA DE MARVIN', 'escort', 'vee', 'wall'],
   ].map(([name, ...rhythms]) => Object.freeze({ name, rhythms: Object.freeze(rhythms) })),
 );
+// Smaller patrols alternate with stronger intercept formations. The caller
+// still applies the current difficulty/transit budget and active-unit cap.
+const WAVE_SIZES = Object.freeze([2, 4, 3, 1, 6, 2, 5, 3]);
+export function fighterWaveSize(cycle) {
+  if (!Number.isInteger(cycle) || cycle < 0) throw new RangeError('Invalid wave cycle');
+  return WAVE_SIZES[cycle % WAVE_SIZES.length];
+}
 const SLOTS = Object.freeze({
   stagger: [
     [-16, 24, 0],
@@ -58,17 +65,21 @@ export function fighterWaveAt(sector, cycle, count) {
   if (!Number.isInteger(sector) || sector < 0 || sector >= SECTOR_WAVE_PROGRAMS.length)
     throw new RangeError('Invalid fighter sector');
   if (!Number.isInteger(cycle) || cycle < 0) throw new RangeError('Invalid wave cycle');
-  if (!Number.isInteger(count) || count < 1 || count > 4)
-    throw new RangeError('Wave count must remain between one and four');
+  if (!Number.isInteger(count) || count < 1 || count > 12)
+    throw new RangeError('Wave count must remain between one and twelve');
   const program = SECTOR_WAVE_PROGRAMS[sector];
   const rhythm = program.rhythms[cycle % program.rhythms.length];
   const mirror = Math.floor(cycle / program.rhythms.length) % 2 ? -1 : 1;
-  const slots = SLOTS[rhythm].slice(0, count).map(([x, y, role], i) => ({
-    x: x * mirror,
-    y,
-    // The lead role keeps the established pursuer → interceptor → bomber cadence.
-    role: i === 0 ? FIGHTER_ROLES[cycle % FIGHTER_ROLES.length] : FIGHTER_ROLES[role],
-    phase: (cycle % 4) * 0.6 + i * 0.36,
-  }));
+  const slots = Array.from({ length: count }, (_, i) => {
+    const [x, y, role] = SLOTS[rhythm][i % 4];
+    const rank = Math.floor(i / 4);
+    return {
+      x: (x + (rank % 2 ? 5 : 0)) * mirror,
+      y: y + rank * 3,
+      // Preserve the established lead-role cadence.
+      role: i === 0 ? FIGHTER_ROLES[cycle % FIGHTER_ROLES.length] : FIGHTER_ROLES[role],
+      phase: (cycle % 4) * 0.6 + i * 0.36,
+    };
+  });
   return { name: program.name, rhythm, cycle, slots };
 }

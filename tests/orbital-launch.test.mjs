@@ -112,6 +112,11 @@ test('urban hazards stop after BOOST-powered orbit; space hazards replace them',
       cityObjectSeen = true;
   }
   assert.equal(h.game.snapshot().orbitalLaunch.amount, 0);
+  for (let i = 0; i < 40 && h.game.snapshot().orbitalLaunch.phase === 'city'; i++) {
+    h.game.collect('shield');
+    h.advance(1);
+  }
+  assert.equal(h.game.snapshot().orbitalLaunch.phase, 'boost');
   h.key('ShiftLeft', true);
   h.advance(3.5);
   h.key('ShiftLeft', false);

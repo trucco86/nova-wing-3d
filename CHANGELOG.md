@@ -1,5 +1,51 @@
 # Histórico
 
+## 1.27.177 — Handoff seguro da abertura
+
+- Bloqueia alternância de intenção durante abertura e toques repetidos que acionariam Voltar/Pausa; demonstração informa seu retorno ao menu.
+- Devolução de câmera e entradas ao jogo em um único fluxo; mantém abertura quando app está inativo.
+- Evita realocar buffer WebGL cinematográfico a cada quadro e libera contexto isolado após a abertura. Candidata não homologada.
+
+## 1.27.176 — Enquadramento urbano e patrulhas
+
+- Caças e subchefe interceptam a faixa do piloto em vez de permanecer no centro; marcador projetado do subchefe.
+- Patrulha leve após o impacto do trem e cadência inicial mais variada, sem remover os limites ativos.
+- Nova regressão mede projeção da câmera em retrato/paisagem e extremos de voo; homologação visual e CI pendentes.
+
+## 1.27.175 — Subchefe urbano e estabilidade de renderização
+
+- Subchefe da Fase 1 após o trem, antes da decolagem; Super Boost aguarda resolução do confronto.
+- Ajuste adaptativo considera travadas sustentadas abaixo de oito FPS; evita animar mecha oculto.
+- Candidata não homologada.
+
+## 1.27.174 — Patrulhas antecipadas e orçamento de intervalos
+
+- Setores 4, 5, 6, 7, 9 e 10 abrem a janela de patrulhas aos seis segundos, preservando aproximação distante, teto de quatro caças durante a chegada e oito na arena.
+- Cidade, Marte, asteroides e Saturno conservam seus percursos. Teste de rota normal mede primeiro contato e maior intervalo sem alvos até o subchefe em todos os setores.
+- Candidata não homologada.
+
+## 1.27.173 — Variedade de rajadas por papel e subchefe
+
+- Caças e subchefes alternam três padrões laterais previsíveis por unidade, mantendo a assinatura inicial, a quantidade de projéteis, a cadência, o dano e os avisos de ataque. Candidata não homologada.
+
+## 1.27.172 — Reconhecimento na subida e sincronização de contrato
+
+- Um caça de reconhecimento antecipa o combate aéreo para quatro segundos após o esgotamento do Super Boost, sem abrir a janela dos mechas ou os perigos de superfície.
+- A telemetria da Fase 1 passa a informar a janela de combate usando o relógio real da atmosfera.
+- Teste de contrato dos setores posteriores atualizado para o limite intencional de nove segundos, preservando distância inicial, escalonamento e limites de disparo. CI e homologação visual pendentes.
+
+## 1.27.171 — Patrulhas de aproximação e regressão dos dez setores
+
+- Setores 4, 5, 6, 7, 9 e 10: patrulhas leves começam a aproximação aos 9 segundos, com teto de quatro caças ativos até a arena.
+- Os subchefes, obstáculos e abertura da arena mantêm seus gatilhos; o percurso da cidade, de Marte, dos asteroides e de Saturno permanece independente.
+- Harness de rota completa desde a entrada de cada setor até alcançar o subchefe, incluindo travessia física dos asteroides. CI e homologação visual pendentes.
+
+## 1.27.170 — Candidata de ritmo e subchefes
+
+- Ondas de 1 a 6 caças solicitados, com formações determinísticas e limites simultâneos preservados.
+- Subchefes web entram na faixa de altitude do piloto; o setor 4 exige a resolução do subchefe antes do acesso ao reator.
+- Testes direcionados e regressões do harness cobrem altitude, ondas, subida orbital e travas de progressão. Homologação completa pendente.
+
 ## 1.27.169 — Superfícies das janelas frontais (candidata)
 
 - Fase 1: janelas frontais base, frias e âmbar compartilham uma superfície de dois triângulos, mantendo transformações, densidade, materiais, cores e chamadas de desenho.
