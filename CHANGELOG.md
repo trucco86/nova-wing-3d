@@ -1,5 +1,11 @@
 # Histórico
 
+## 1.27.179 — Especialistas aéreos
+
+- Drone de reconhecimento ágil e nave de ataque pesada com modelos, porte, resistência, aproximação e salvas distintos.
+- A partir da terceira formação, substitui no máximo um acompanhante, sem aumentar o limite de caças simultâneos.
+- Preserva patrulhas terrestres, trem, subchefe, Super Boost e rotas nativas; calcula hardpoints uma vez por salva. Candidata não homologada.
+
 ## 1.27.178 — Patrulhas urbanas e caças de portes distintos
 
 - Moto e carro blindados hostis na abertura da cidade, com malhas e disparos próprios.
