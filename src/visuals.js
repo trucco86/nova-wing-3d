@@ -16,6 +16,7 @@ import {
 import { cityAscentGroundFlow, placeCityBaseBuilding } from './city-spatial-layout.js';
 import { applyCityTileIdentity, setCityTileIdentityQuality } from './city-tile-identity.js';
 import { cityTilePositions } from './city-tile-scroll.js';
+import { CITY_MAGLEV_ROUTE } from './city-maglev-route.js';
 import { createCityAdInventory } from './city-ad-inventory.js';
 import {
   createCity40HeroSection,
@@ -1490,6 +1491,8 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   const civicHull = metal('#86b8bc', 0.7, 0.36);
   const civicEngine = glowMaterial('#ffd59b', 1.7);
   urbanLife.add(...createCityMaglevTrains());
+  urbanLife.userData.maglevPhase = CITY_MAGLEV_ROUTE.civicPhase;
+  animateCityMaglevTrains(urbanLife, 0);
   for (let i = 0; i < 7; i++) {
     const side = i % 2 ? 1 : -1;
     const craft = new T.Group();
@@ -1566,7 +1569,8 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   animateCityUrbanDrones(cityFar.getObjectByName('city-urban-drones'), 0);
   cityFar.getObjectByName('city-matrix-rooftop-taxis').userData.phase = 1.8;
   cityFar.getObjectByName('city32-living-metropolis').userData.phase = 2.8;
-  cityFar.getObjectByName('city-urban-life').userData.maglevPhase = 518;
+  cityFar.getObjectByName('city-urban-life').userData.maglevPhase =
+    CITY_MAGLEV_ROUTE.industrialPhase;
   animateCityMaglevTrains(cityFar.getObjectByName('city-urban-life'), 0);
   cityFar.getObjectByName('city33-premium-urban-life').userData.phase = 2.1;
   if (dynamicFlight) cityFar.getObjectByName('city35-lived-in-metropolis').userData.phase = 2.8;
@@ -2658,7 +2662,7 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
           // and resets, so quality and collision semantics do not change.
           if (sceneryTheme !== 'city' || !tile.visible) continue;
           animateCityBillboards(tile, travel);
-          animateCityMaglevTrains(life, travel);
+          animateCityMaglevTrains(life, scenicTravel);
           animateCityTraffic(traffic, travel);
           animateCityUrbanDrones(drones, travel);
           animateCity30(matrix, travel);

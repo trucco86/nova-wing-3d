@@ -35,6 +35,7 @@ let rendering = true,
   capture = true;
 let lastRenderStats = null;
 let lastScene = null;
+let lastCamera = null;
 let drawProfile = null;
 const game = createGame({
   autoLoop: false,
@@ -64,7 +65,10 @@ const game = createGame({
       const realWorld = Boolean(
         args[0]?.fog?.isFogExp2 || args[0]?.getObjectByName?.('launch-city'),
       );
-      if (realWorld) lastScene = args[0];
+      if (realWorld) {
+        lastScene = args[0];
+        lastCamera = args[1];
+      }
       // Profile only an explicitly requested checkpoint, never every frame.
       // Actual renderBufferDirect counter deltas include instancing, material
       // groups and double-sided passes instead of estimating from scene nodes.
@@ -282,6 +286,14 @@ window.fixture = {
       },
       citySky: lastScene.getObjectByName('launch-sky-dome')?.material?.uniforms?.cityGlow?.value,
     };
+  },
+  cityMaglevProjection() {
+    if (!lastScene || !lastCamera) throw new Error('City camera unavailable');
+    lastScene.updateMatrixWorld(true);
+    lastCamera.updateMatrixWorld(true);
+    const train = lastScene.getObjectByName('launch-city').getObjectByName('city-maglev-east');
+    const projected = train.getWorldPosition(new T.Vector3()).project(lastCamera);
+    return { x: projected.x, y: projected.y, z: projected.z };
   },
   cityMaglevState() {
     if (!lastScene) throw new Error('City maglev scene was not rendered');

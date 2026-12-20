@@ -116,7 +116,7 @@ test('live city retains both technical depots through quality changes and reset'
   world.update(2, 3, 48, false);
   assert.equal(east.position.x, x);
   world.reset();
-  assert.equal(east.position.x, route.startX);
-  assert.ok(east.visible && east.userData.terminalHidden);
-  assert.ok(east.children.every((part) => !part.visible));
+  assert.equal(east.position.x, route.startX + route.civicPhase);
+  assert.ok(east.visible && !east.userData.terminalHidden);
+  assert.ok(east.children.every((part) => part.visible));
 });

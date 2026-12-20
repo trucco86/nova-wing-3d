@@ -1,5 +1,11 @@
 # Histórico
 
+## 1.27.181 — Trens visíveis na aproximação
+
+- Os trens do distrito inicial atravessam a avenida no enquadramento da nave, em vez de iniciar fora da tela.
+- Ciclo e scrolling do distrito sincronizados para preservar a travessia nos próximos distritos; terminais cobertos e ocultação somente no interior mantidos.
+- Regressão da câmera em retrato/paisagem, três linhas de visão sem geometria opaca à frente dos vagões e teste WebGL com inventário de draws. Candidata não homologada.
+
 ## 1.27.180 — Continuidade do maglev
 
 - As duas vias elevadas passam por terminais técnicos cobertos, com tabuleiro contínuo, paredes e pilares ligados ao solo.

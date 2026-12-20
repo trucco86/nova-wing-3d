@@ -1,3 +1,5 @@
+import { CITY_TILE_LENGTH } from './city-tile-scroll.js';
+
 export const CITY_MAGLEV_ROUTE = Object.freeze({
   // Portals sit at ±520; route endpoints leave the complete 108-unit train
   // beyond the portal before wrapping, with a visible clearance margin.
@@ -8,7 +10,11 @@ export const CITY_MAGLEV_ROUTE = Object.freeze({
   startX: -590,
   endX: 590,
   length: 1180,
-  speed: 0.46,
+  // One complete train route per district length keeps each crossing in the
+  // approaching district, rather than drifting out of view on the next lap.
+  speed: 1180 / CITY_TILE_LENGTH,
+  civicPhase: 500,
+  industrialPhase: 520,
   height: 67,
   eastTrackZ: -345,
   westTrackZ: -385,

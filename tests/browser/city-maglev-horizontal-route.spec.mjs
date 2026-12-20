@@ -29,13 +29,13 @@ for (const project of ['desktop', 'mobile']) {
         }
       };
       assertOcclusion(initial);
-      expect(initial.east.terminalHidden).toBe(true);
-      expect(initial.west.terminalHidden).toBe(true);
+      expect(initial.east.terminalHidden).toBe(false);
+      expect(initial.west.terminalHidden).toBe(false);
       const farInitial = await page.evaluate(() => window.fixture.cityMaglevState()[1]);
       assertOcclusion(farInitial);
       expect(farInitial.east.terminalHidden).toBe(false);
-      expect(initial.east.x).toBe(CITY_MAGLEV_ROUTE.startX);
-      expect(initial.west.x).toBe(CITY_MAGLEV_ROUTE.endX);
+      expect(initial.east.x).toBe(CITY_MAGLEV_ROUTE.startX + CITY_MAGLEV_ROUTE.civicPhase);
+      expect(initial.west.x).toBe(CITY_MAGLEV_ROUTE.endX - CITY_MAGLEV_ROUTE.civicPhase);
       expect(initial.east.rotationY).toBe(-Math.PI / 2);
       expect(initial.west.rotationY).toBe(Math.PI / 2);
       expect(initial.guideway.orientation).toBe('horizontal');
@@ -53,7 +53,22 @@ for (const project of ['desktop', 'mobile']) {
       expect(initial.station.platforms.every((platform) => platform.length > 90)).toBe(true);
       await page.screenshot({ path: info.outputPath('maglev-horizontal-portals.png') });
 
-      await page.evaluate(() => window.fixture.advance(8));
+      await page.evaluate(() => window.fixture.advance(2));
+      const crossing = await page.evaluate(() => window.fixture.cityMaglevProjection());
+      expect(Math.abs(crossing.x)).toBeLessThan(0.9);
+      expect(Math.abs(crossing.y)).toBeLessThan(0.85);
+      expect(Math.abs(crossing.z)).toBeLessThan(1);
+      const trainDraws = await page.evaluate(() =>
+        window.fixture
+          .profileWorldDraws()
+          .groups.filter(
+            (group) =>
+              group.root === 'launch-city' && group.owner === 'city-maglev-instanced-livery',
+          ),
+      );
+      expect(trainDraws.reduce((sum, entry) => sum + entry.calls, 0)).toBeGreaterThan(0);
+      await page.screenshot({ path: info.outputPath('maglev-visible-near-crossing.png') });
+      await page.evaluate(() => window.fixture.advance(6));
       const entering = await state();
       assertOcclusion(entering);
       expect(entering.east.terminalHidden).toBe(false);
@@ -98,8 +113,11 @@ for (const project of ['desktop', 'mobile']) {
         }
       }
       const middle = await state();
-      expect(middle.east.x).toBeGreaterThan(entering.east.x);
-      expect(middle.west.x).toBeLessThan(entering.west.x);
+      // Mid-route can occur after a covered wrap: compare signed periodic
+      // progress, not the raw coordinate across an intentionally hidden reset.
+      const progress = (delta) => (delta + CITY_MAGLEV_ROUTE.length) % CITY_MAGLEV_ROUTE.length;
+      expect(progress(middle.east.x - entering.east.x)).toBeGreaterThan(300);
+      expect(progress(entering.west.x - middle.west.x)).toBeGreaterThan(300);
       await page.screenshot({ path: info.outputPath('maglev-horizontal-mid-crossing.png') });
       // The distant tile begins phase-shifted. Catch its next hidden reset
       // even if the current craft's speed postpones it past the 28-second sample.
@@ -144,6 +162,8 @@ for (const project of ['desktop', 'mobile']) {
               initial,
               entering,
               middle,
+              crossing,
+              trainDraws,
               farInitial,
               wrapEvidence,
               stats,
