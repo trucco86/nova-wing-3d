@@ -1,5 +1,11 @@
 # Histórico
 
+## 1.27.178 — Patrulhas urbanas e caças de portes distintos
+
+- Moto e carro blindados hostis na abertura da cidade, com malhas e disparos próprios.
+- Patrulhas limitadas a dois alvos terrestres; tampa de caças e gates cinematográficos preservados.
+- Porte dos três caças da Fase 1 diferencia movimento e silhueta, com colisão ajustada à escala. Candidata não homologada.
+
 ## 1.27.177 — Handoff seguro da abertura
 
 - Bloqueia alternância de intenção durante abertura e toques repetidos que acionariam Voltar/Pausa; demonstração informa seu retorno ao menu.
