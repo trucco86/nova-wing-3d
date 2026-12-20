@@ -293,6 +293,7 @@ window.fixture = {
       const guideway = tile?.getObjectByName('city-maglev-guideway-shell');
       const sleepers = tile?.getObjectByName('city-suspended-transit');
       const station = tile?.getObjectByName('city-maglev-market-station');
+      const terminals = tile?.getObjectByName('city-maglev-covered-terminals');
       if (!tile || !life || !east || !west || !guideway || !sleepers || !station)
         throw new Error('Horizontal maglev route is incomplete in the live WebGL scene');
       return {
@@ -305,6 +306,8 @@ window.fixture = {
           z: east.position.z,
           rotationY: east.rotation.y,
           visible: east.visible,
+          terminalHidden: east.userData.terminalHidden,
+          visibleParts: east.children.filter((part) => part.visible).length,
         },
         west: {
           x: west.position.x,
@@ -312,7 +315,14 @@ window.fixture = {
           z: west.position.z,
           rotationY: west.rotation.y,
           visible: west.visible,
+          terminalHidden: west.userData.terminalHidden,
+          visibleParts: west.children.filter((part) => part.visible).length,
         },
+        terminals: terminals?.children.map((mesh) => ({
+          visible: mesh.visible,
+          instances: mesh.count,
+          parts: mesh.userData.parts,
+        })),
         guideway: {
           count: guideway.count,
           orientation: guideway.userData.orientation,

@@ -1,5 +1,11 @@
 # Histórico
 
+## 1.27.180 — Continuidade do maglev
+
+- As duas vias elevadas passam por terminais técnicos cobertos, com tabuleiro contínuo, paredes e pilares ligados ao solo.
+- As peças dos trens são ocultadas apenas quando a composição inteira está no terminal; o reinício não expõe o salto. Mantém velocidade, fase e qualidade gráfica.
+- Três lotes instanciados por distrito; testes de geometria, reset, pausa e regressão WebGL em desktop e mobile. Candidata não homologada.
+
 ## 1.27.179 — Especialistas aéreos
 
 - Drone de reconhecimento ágil e nave de ataque pesada com modelos, porte, resistência, aproximação e salvas distintos.

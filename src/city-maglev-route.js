@@ -3,6 +3,8 @@ export const CITY_MAGLEV_ROUTE = Object.freeze({
   // beyond the portal before wrapping, with a visible clearance margin.
   trackHalfLength: 520,
   trainHalfLength: 54,
+  terminalOuterX: 656,
+  terminalOcclusionInset: 6,
   startX: -590,
   endX: 590,
   length: 1180,
@@ -27,5 +29,19 @@ export function cityMaglevOnGuideway(x) {
   return (
     Number.isFinite(x) &&
     Math.abs(x) < CITY_MAGLEV_ROUTE.trackHalfLength + CITY_MAGLEV_ROUTE.trainHalfLength - 0.01
+  );
+}
+
+// Reserve half a unit for the protruding lamps, not only the nominal nose.
+// Reset remains invisible even on the distant tile, where x=590 can be in
+// the camera frustum. Never hide a train while it reaches the open track.
+export function cityMaglevFullyInsideTerminal(x) {
+  if (!Number.isFinite(x)) return false;
+  const edge = CITY_MAGLEV_ROUTE.trainHalfLength + 0.5;
+  const distance = Math.abs(x);
+  return (
+    distance - edge >=
+      CITY_MAGLEV_ROUTE.trackHalfLength + CITY_MAGLEV_ROUTE.terminalOcclusionInset &&
+    distance + edge <= CITY_MAGLEV_ROUTE.terminalOuterX - 1
   );
 }
