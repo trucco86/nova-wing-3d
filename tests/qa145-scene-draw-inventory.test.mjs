@@ -41,6 +41,14 @@ test('QA145 diagnostic: catalogue stage 1 scene cost by category on High', () =>
   const world = createWorld(scene, () => 0.5, true);
   world.setSector(SECTORS[0], 0);
   world.setGraphicsQuality('high');
+  const urbanLife = scene.getObjectByName('launch-city').getObjectByName('city-urban-life');
+  const sheltered = audit(urbanLife);
+  assert.equal(sheltered.individualMeshes, 0, 'fully sheltered train meshes are not drawable');
+  assert.equal(sheltered.meshCount, 3, 'only the evacuation fleet batches are drawable');
+  // Inventory the original open-track scene, after both trains actually emerge.
+  // Preserve the former exact per-train budgets rather than lowering them for
+  // the intentionally cheaper opening frame.
+  for (let i = 0; i < 160; i++) world.update(0.05, (i + 1) * 0.05, 48, true);
   const categoryRoots = [
     'launch-city',
     'launch-city-far',
@@ -66,6 +74,7 @@ test('QA145 diagnostic: catalogue stage 1 scene cost by category on High', () =>
   console.log(
     'QA145-BASELINE-SCENE:',
     JSON.stringify({
+      shelteredUrbanLife: sheltered,
       categories,
       cityHotspots: sorted,
       scene: audit(scene),
