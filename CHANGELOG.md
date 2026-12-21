@@ -1,5 +1,11 @@
 # Histórico
 
+## 1.27.182 — Graphics 5.0: fachadas mais leves
+
+- Janelas frontais densas e quentes da arquitetura Matrix mantêm todos os materiais e instâncias, substituindo seis faces por uma superfície equivalente.
+- Corrige a atribuição de draws WebGL dos trens por distrito e composição, sem alterar sua visibilidade nem o teste de cruzamento.
+- Comparação de triângulos no inventário e gate WebGL pareado com pixels, desktop e mobile. Candidata não homologada.
+
 ## 1.27.181 — Trens visíveis na aproximação
 
 - Os trens do distrito inicial atravessam a avenida no enquadramento da nave, em vez de iniciar fora da tela.

@@ -4,6 +4,10 @@ import * as T from 'three';
 // All decorative geometry is instanced by material, so extra windows, elevated
 // pedestrian routes, reconstruction platforms and taxis stay inexpensive.
 const unit = new T.BoxGeometry(1, 1, 1);
+// Dense window inserts are shallow, front-facing emissive panels. Retain the
+// exact visible face of the original box; side-facing and structural volumes
+// still use full boxes. No extra materials, instances, or draw calls.
+const frontWindow = new T.PlaneGeometry(1, 1).translate(0, 0, 0.5);
 const frame = new T.Object3D();
 // Cache animation nodes per root, not in userData: the near-city is cloned for
 // the far tile and live Object3D references must never leak across clones.
@@ -21,8 +25,8 @@ function matrix(x, y, z, w, h, d, ry = 0) {
   frame.updateMatrix();
   return frame.matrix.clone();
 }
-function pack(parent, name, material, entries, count) {
-  const mesh = new T.InstancedMesh(unit, material, entries.length);
+function pack(parent, name, material, entries, count, geometry = unit) {
+  const mesh = new T.InstancedMesh(geometry, material, entries.length);
   mesh.name = name;
   mesh.count = count ?? entries.length;
   mesh.userData.visualOnly = true;
@@ -151,8 +155,8 @@ export function createCity30DistrictLife(buildings = []) {
   const hues = ['#c2cfc5', '#d7b38d', '#b0babc', '#e0ce9d'].map((h) => new T.Color(h));
   signage.forEach((_, i) => neon.setColorAt(i, hues[(i + Math.floor(i / 7)) % hues.length]));
   if (neon.instanceColor) neon.instanceColor.needsUpdate = true;
-  pack(high, 'city-matrix-dense-windows', jade, moreWindows);
-  pack(high, 'city-matrix-warm-window-variation', amber, warmWindows);
+  pack(high, 'city-matrix-dense-windows', jade, moreWindows, undefined, frontWindow);
+  pack(high, 'city-matrix-warm-window-variation', amber, warmWindows, undefined, frontWindow);
   pack(high, 'city-matrix-broken-facades', wreckage, damage);
   root.add(high);
   // A modest fleet of tiny near-building taxis. Animation stays attached to

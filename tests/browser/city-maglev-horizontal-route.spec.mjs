@@ -63,7 +63,9 @@ for (const project of ['desktop', 'mobile']) {
           .profileWorldDraws()
           .groups.filter(
             (group) =>
-              group.root === 'launch-city' && group.owner === 'city-maglev-instanced-livery',
+              group.root === 'launch-city' &&
+              group.train === 'city-maglev-east' &&
+              group.owner === 'city-maglev-instanced-livery',
           ),
       );
       expect(trainDraws.reduce((sum, entry) => sum + entry.calls, 0)).toBeGreaterThan(0);

@@ -90,12 +90,31 @@ const game = createGame({
             let owner = object;
             while (owner.parent && owner.parent !== drawScene && !owner.name) owner = owner.parent;
             while (root.parent && root.parent !== drawScene) root = root.parent;
-            const identity = [root.name || root.type, owner.name || owner.type, material.type];
+            // City tiles are nested inside the unnamed orbital frame. Resolve
+            // their actual ancestors instead of grouping every draw as Group.
+            let district, train;
+            for (
+              let ancestor = object.parent;
+              ancestor && ancestor !== drawScene;
+              ancestor = ancestor.parent
+            ) {
+              if (['launch-city', 'launch-city-far'].includes(ancestor.name))
+                district = ancestor.name;
+              if (['city-maglev-east', 'city-maglev-west'].includes(ancestor.name))
+                train = ancestor.name;
+            }
+            const identity = [
+              district || root.name || root.type,
+              owner.name || owner.type,
+              material.type,
+              train,
+            ];
             const key = JSON.stringify(identity);
             const entry = profile.groups.get(key) ?? {
               root: identity[0],
               owner: identity[1],
               material: identity[2],
+              train: identity[3],
               calls: 0,
               triangles: 0,
             };
@@ -176,6 +195,23 @@ window.fixture = {
           'city-facade-windows-amber',
         ].includes(node.name)
       )
+        return;
+      if (!originalFacadeGeometry.has(node)) originalFacadeGeometry.set(node, node.geometry);
+      if (enabled) {
+        legacyFacadeBox ??= new T.BoxGeometry(1, 1, 1);
+        node.geometry = legacyFacadeBox;
+      } else node.geometry = originalFacadeGeometry.get(node);
+      batches++;
+    });
+    rendering = true;
+    game.step(0);
+    return { batches, stats: { ...lastRenderStats } };
+  },
+  cityMatrixWindowLegacyGeometry(enabled) {
+    if (!lastScene) throw new Error('QA scene not rendered');
+    let batches = 0;
+    lastScene.traverse((node) => {
+      if (!['city-matrix-dense-windows', 'city-matrix-warm-window-variation'].includes(node.name))
         return;
       if (!originalFacadeGeometry.has(node)) originalFacadeGeometry.set(node, node.geometry);
       if (enabled) {
