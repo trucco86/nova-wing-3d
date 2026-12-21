@@ -1,10 +1,17 @@
 /**
- * Bounded recycling for immutable standard space obstacles. The factory may
+ * Bounded recycling for immutable standard obstacles. The factory may
  * return shallow scene clones that SHARE geometry/material with archetypes.
  * This pool never disposes those shared GPU resources and never handles
  * encounter state machines (Europa breach, moving trains, reactors or bosses).
  */
-const SAFE_KINDS = new Set(['satellite', 'carrier', 'debris', 'gantry']);
+const SAFE_KINDS = new Set([
+  'satellite',
+  'carrier',
+  'debris',
+  'gantry',
+  'city-transit-wreck',
+  'city-road-checkpoint',
+]);
 
 export function createReusableObstaclePool({ create, maxRetainedPerKind = 3, maxTotal = 12 } = {}) {
   if (typeof create !== 'function') throw new TypeError('Expected obstacle factory');

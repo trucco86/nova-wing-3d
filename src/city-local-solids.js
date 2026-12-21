@@ -63,9 +63,9 @@ export function createCityLocalSolids(tiles) {
     // Bind viaduct volumes only when their actual instanced mesh exists.
     // Absent / stripped detail must not leave phantom collision in empty air.
     const crossingMesh = tile.getObjectByName('city-elevated-crossings');
-    // These deck and truss volumes correspond to the exact authored High-only
-    // instances in visuals.js. Previously ONLY the pillars were physical.
-    for (let i = 0; i < 9; i++) {
+    // Legacy authored fixtures can still contain this geometry. The current
+    // production city no longer includes it, so no deck or pillar is registered.
+    for (let i = 0; crossingMesh && i < 9; i++) {
       const z = -160 - i * 204;
       const y = 59 + (i % 3) * 7;
       const depth = i % 3 === 0 ? 13 : i % 3 === 1 ? 8 : 5;

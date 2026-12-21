@@ -50,20 +50,24 @@ test('a visible elevated overpass deck stops a climbing ship instead of allowing
   page.on('pageerror', (e) => errors.push(e.message));
   await ready(page);
   await page.keyboard.down('KeyW');
-  await page.evaluate(() => window.fixture.advance(2.35));
+  await page.evaluate(() => window.fixture.advance(4.0));
   await page.keyboard.up('KeyW');
   const before = await page.evaluate(() => window.fixture.game.snapshot());
-  expect(before.player.y).toBeGreaterThan(45);
-  expect(before.player.y).toBeLessThan(64);
+  expect(before.player.y).toBeGreaterThan(77);
+  expect(before.player.y).toBeLessThan(96);
+  expect(before.cityPhysicalSolids.some((solid) => solid.kind.startsWith('overpass-'))).toBe(false);
+  expect(
+    before.cityPhysicalSolids.some((solid) => solid.kind === 'upper-bridge-deck' && solid.active),
+  ).toBe(true);
   const collisionsBefore = before.cityImpactCount;
-  await page.evaluate(() => window.fixture.advance(1.55));
+  await page.evaluate(() => window.fixture.advance(4.0));
   const near = await page.evaluate(() => window.fixture.game.snapshot());
   expect(near.cityImpactCount).toBeGreaterThan(collisionsBefore);
   expect(
-    near.cityPhysicalSolids.some((solid) => solid.kind === 'overpass-deck' && solid.active),
-    'the real overpass is visible and physically active',
+    near.cityPhysicalSolids.some((solid) => solid.kind === 'upper-bridge-deck'),
+    'the preserved upper skybridge has physical decks',
   ).toBe(true);
-  expect(near.player.y).toBeLessThan(59, 'ship cannot cross the overhead deck');
+  expect(near.player.y).toBeLessThan(90, 'ship cannot cross the overhead deck');
   await page.screenshot({
     path: info.outputPath('overpass-physical-contact-' + info.project.name + '.png'),
   });

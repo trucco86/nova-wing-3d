@@ -1233,12 +1233,7 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   guardrailSteel.name = 'city-avenue-guardrail';
   const guardrailLamps = new T.InstancedMesh(unit, cityNeon('#c1e5d4'), 240);
   guardrailLamps.name = 'city-avenue-guardrail-lights';
-  // Three silhouettes: elevated overpasses, illuminated bridge gantries,
-  // and side-running suspended transit beams. Only the High profile shows them.
-  const crossingSteel = new T.InstancedMesh(unit, metal('#3b5867', 0.69, 0.62), 190);
-  crossingSteel.name = 'city-elevated-crossings';
-  const crossingLights = new T.InstancedMesh(unit, cityNeon('#ffe09a'), 100);
-  crossingLights.name = 'city-elevated-crossings-lights';
+  // Preserve transverse transit tracks; redundant former avenue slabs are removed.
   const transitTracks = new T.InstancedMesh(unit, metal('#547682', 0.64, 0.54), 180);
   transitTracks.name = 'city-suspended-transit';
   transitTracks.userData.visualOnly = true;
@@ -1420,37 +1415,6 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   guardrailSteel.count = railParts;
   guardrailLamps.count = railLamps;
 
-  // Aerial crossings stand at least 47 units above street level so that they
-  // enrich the city silhouette without intruding into the player flight lane.
-  let crossingParts = 0;
-  let crossingGlow = 0;
-  for (let i = 0; i < 9; i++) {
-    const z = -160 - i * 204;
-    const y = 59 + (i % 3) * 7;
-    const beamDepth = i % 3 === 0 ? 13 : i % 3 === 1 ? 8 : 5;
-    // Distinct variants: heavy pedestrian skybridge, thin gantry, transit arch.
-    inst(crossingSteel, crossingParts++, 0, y, z, 142, i % 3 === 0 ? 6 : 3.5, beamDepth);
-    for (const side of [-1, 1]) {
-      // Support legs are outside the road and the protective rails.
-      inst(crossingSteel, crossingParts++, side * 70, (y - 7) / 2, z, 5, y + 7, 5);
-      inst(crossingSteel, crossingParts++, side * 60, y + 5, z, 1.4, 10, beamDepth * 0.65);
-      inst(crossingLights, crossingGlow++, side * 55, y - 2.3, z + beamDepth / 2, 26, 0.4, 0.6);
-    }
-    inst(crossingLights, crossingGlow++, 0, y + 2.5, z + beamDepth / 2, 32, 0.3, 0.4);
-    // Every suspended rectangle is now a pedestrian connection with a real
-    // deck, pair of safety rails, service conduits and an upper support rib.
-    for (const side of [-1, 1]) {
-      inst(crossingSteel, crossingParts++, side * 68, y + 3.6, z, 1.2, 5, beamDepth);
-      inst(crossingSteel, crossingParts++, side * 52, y + 1.4, z, 0.5, 2, beamDepth);
-      inst(crossingLights, crossingGlow++, side * 68, y + 6.4, z + beamDepth / 2, 14, 0.24, 0.3);
-    }
-    inst(crossingSteel, crossingParts++, 0, y - 3.2, z, 110, 1.2, beamDepth * 0.72);
-    if (i % 3 === 0) {
-      inst(crossingSteel, crossingParts++, 0, y + 7, z, 75, 3, beamDepth * 0.5);
-    }
-  }
-  crossingSteel.count = crossingParts;
-  crossingLights.count = crossingGlow;
   let transitParts = 0;
   for (const z of [-345, -385]) {
     for (let segment = 0; segment < 45; segment++) {
@@ -1474,8 +1438,6 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
     facadeWindowsAmber,
     facadeSideWindows,
     facadePanelModules,
-    crossingSteel,
-    crossingLights,
   ]) {
     detail.instanceMatrix.needsUpdate = true;
     cityHighDetails.add(detail);

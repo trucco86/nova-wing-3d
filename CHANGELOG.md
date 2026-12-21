@@ -1,5 +1,11 @@
 # Histórico
 
+## 1.27.183 — Cidade funcional e legibilidade
+
+- Retira nove passarelas antigas sem destino urbano por tile e seus volumes de colisão, mantendo viadutos superiores sustentados, conexões entre prédios e maglevs.
+- Substitui obstáculos industriais genéricos da cidade por ônibus municipal avariado ou bloqueio de manutenção, com materiais, sinalização e colisões identificáveis.
+- Instancia peças repetidas, preserva o intervalo dos encontros e os gates de subida/órbita. Candidata não homologada.
+
 ## 1.27.182 — Graphics 5.0: fachadas mais leves
 
 - Janelas frontais densas e quentes da arquitetura Matrix mantêm todos os materiais e instâncias, substituindo seis faces por uma superfície equivalente.

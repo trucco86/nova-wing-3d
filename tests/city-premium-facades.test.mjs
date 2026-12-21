@@ -36,8 +36,10 @@ test('City 2.2 high facade detail has dense window layers within fixed GPU budge
   const bridge = near.getObjectByName('city-elevated-crossings');
   const bridgeLights = near.getObjectByName('city-elevated-crossings-lights');
   const transit = near.getObjectByName('city-suspended-transit');
-  assert.ok(bridge?.isInstancedMesh && bridge.count >= 45);
-  assert.ok(bridgeLights?.isInstancedMesh && bridgeLights.count >= 25);
+  assert.equal(bridge, undefined, 'obsolete avenue slabs are removed');
+  assert.equal(bridgeLights, undefined, 'obsolete lights are removed');
+  assert.equal(far.getObjectByName('city-elevated-crossings'), undefined);
+  assert.ok(near.getObjectByName('city-upper-skybridge-solids')?.isInstancedMesh);
   assert.equal(transit?.count, 180, 'suspended transit runs down both sides of the city');
   const transform = new T.Matrix4();
   const pos = new T.Vector3();
@@ -46,9 +48,9 @@ test('City 2.2 high facade detail has dense window layers within fixed GPU budge
   rail.getMatrixAt(0, transform);
   transform.decompose(pos, rot, scale);
   assert.ok(Math.abs(pos.x) >= 38, 'guardrails never obstruct the center flight lane');
-  bridge.getMatrixAt(0, transform);
+  near.getObjectByName('city-upper-skybridge-solids').getMatrixAt(0, transform);
   transform.decompose(pos, rot, scale);
-  assert.ok(pos.y - scale.y / 2 > 45, 'aerial crossing safely clears the flight lane');
+  assert.ok(pos.y - scale.y / 2 > 80, 'supported upper crossing clears normal flight');
   const commonWindows = near.children.find(
     (obj) => obj.isInstancedMesh && obj.count > 2800 && obj.count <= 4800,
   );

@@ -66,6 +66,9 @@ test('street-level collision follows the narrow visible guardrail only, not an i
 
 test('overpass pillars are local objects active only when their real geometry is visible in High', () => {
   const { root, high } = tile();
+  const legacy = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial(), 1);
+  legacy.name = 'city-elevated-crossings';
+  high.add(legacy);
   root.position.z = 169; // first pillar directly crosses the player depth z=9
   const city = createCityLocalSolids([root]);
   city.update(true);

@@ -41,6 +41,7 @@ import {
 import { createArcade, drawArcade } from './arcade.js';
 import { isGameKey, protectFlightSurface } from './input.js';
 import * as T from 'three';
+import { cityRoadObstacleAt } from './city-road-obstacles.js';
 import {
   SECTORS,
   PILOTS,
@@ -6726,17 +6727,23 @@ export function createGame({
       const space = dynamicFlight && (orbitalLaunch || !isGroundSector(current()));
       // No stray carrier colliders in the quiet Saturn approach/arena.
       const kinds = ['satellite', 'carrier', 'debris'];
+      const road =
+        dynamicFlight && sectorIndex === 0 && !space
+          ? cityRoadObstacleAt(elapsed, rnd(0, 1))
+          : null;
       const kind =
         sectorIndex === 7
           ? saturnHazard
           : space
             ? kinds[Math.floor(elapsed / 8) % kinds.length]
-            : Math.floor(elapsed / 8) % 2
-              ? 'gantry'
-              : 'reactor';
+            : road
+              ? road.kind
+              : Math.floor(elapsed / 8) % 2
+                ? 'gantry'
+                : 'reactor';
       const o = obstaclePool.acquire(kind);
       o.position.set(
-        kind === 'gantry' ? 0 : kind === 'reactor' ? rnd(-20, 20) : rnd(-10, 10),
+        road ? road.x : kind === 'gantry' ? 0 : kind === 'reactor' ? rnd(-20, 20) : rnd(-10, 10),
         kind === 'satellite' || kind === 'debris' ? rnd(-3, 3) : 0,
         -230,
       );
@@ -7261,6 +7268,8 @@ export function createGame({
             'satellite',
             'carrier',
             'debris',
+            'city-transit-wreck',
+            'city-road-checkpoint',
             'gantry',
             'reactor',
             'tunnel',
