@@ -167,7 +167,10 @@ jobs:
     needs: browser
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      PAGES_ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
     permissions:
+      actions: read
       contents: read
       pages: write
       id-token: write
@@ -187,9 +190,36 @@ jobs:
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           path: public-site
+          name: ${{ env.PAGES_ARTIFACT_NAME }}
+      - name: Wait for Pages artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Artifact upload may succeed before the Actions listing is consistent.
+          # A unique name per attempt also prevents duplicate artifacts on reruns.
+          for attempt in {1..12}; do
+            if names=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false) | .name'); then
+              count=$(printf '%s\n' "$names" | grep -Fxc -- "$PAGES_ARTIFACT_NAME" || true)
+              if [ "$count" = 1 ]; then
+                exit 0
+              fi
+              if [ "$count" -gt 1 ]; then
+                echo "::error::Multiple active artifacts named $PAGES_ARTIFACT_NAME"
+                exit 1
+              fi
+            fi
+            if [ "$attempt" -lt 12 ]; then
+              sleep 5
+            fi
+          done
+          echo "::error::Pages artifact $PAGES_ARTIFACT_NAME not visible after bounded wait"
+          exit 1
       - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
 
   production-smoke:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
