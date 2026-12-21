@@ -19,7 +19,7 @@ export const ASTEROID_COURSE = Object.freeze(
 );
 
 // Conservative chassis envelope measured once, excluding translucent engine
-// plumes, lights and shields. Keep attachments inside the physical hull.
+// plumes, lights, shields and explicitly cosmetic upgrades.
 export function measurePilotHull(root, excluded = null) {
   root.updateMatrixWorld(true);
   const inverse = root.matrixWorld.clone().invert();
@@ -28,7 +28,7 @@ export function measurePilotHull(root, excluded = null) {
   root.traverse((mesh) => {
     if (!mesh.isMesh) return;
     for (let parent = mesh; parent && parent !== root; parent = parent.parent)
-      if (parent === excluded) return;
+      if (parent === excluded || parent.userData.visualOnlyHull) return;
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     if (materials.some((material) => material.transparent)) return;
     mesh.geometry.computeBoundingBox();

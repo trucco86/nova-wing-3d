@@ -1,5 +1,12 @@
 # Histórico
 
+## 1.27.185 — Five Cats: progressão visível e equipamento antecipado
+
+- Primeiro pod no terceiro anel azul web; novos marcos no nono e décimo quinto.
+- Upgrades visíveis da nave e tiros; capacetes 3D únicos e evolutivos para os cinco pilotos.
+- Agrupa os 72 componentes de evolução máxima em três lotes de materiais no voo, sem reduzir geometria; oculta os acessórios da nave no robô e libera buffers substituídos.
+- Candidata sujeita a CI completa e homologação visual.
+
 ## 1.27.184 — Rede viária e acabamento urbano
 
 - Rodas em contato com o asfalto, tráfego à direita com faixas e velocidade próprias, ônibus na faixa exclusiva e faixa de serviço livre.

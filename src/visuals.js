@@ -648,7 +648,7 @@ export function createFlyingRobot() {
       strip.name = `mech-evolution-neon-${tier}-${side}`;
       strip.visible = tier === 0;
       robot.add(strip);
-      progressionNeons.push({ mesh: strip, threshold: tier * 3 });
+      progressionNeons.push({ mesh: strip, threshold: [0, 1, 3][tier] });
     }
   }
   robot.userData.mechRig = {
@@ -893,9 +893,9 @@ export function createShipModule(model = 'nova7') {
   for (let tier = 0; tier < 3; tier++) {
     for (const side of [-1, 1]) {
       const strip = box(
-        0.15 + tier * 0.05,
-        0.12,
-        0.8 + tier * 0.42,
+        0.18 + tier * 0.07,
+        0.15,
+        0.9 + tier * 0.52,
         cyan,
         side * (1.95 + tier * 0.65),
         0.42,

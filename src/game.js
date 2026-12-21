@@ -19,7 +19,11 @@ import {
   radarGradient,
   wrapAngle,
 } from './tactics.js';
-import { createEvolution } from './evolution.js';
+import {
+  createFlightEvolution,
+  disposeFlightEvolution,
+  evolutionVisualStage,
+} from './evolution.js';
 import { createCockpit } from './cockpit.js';
 import { createPilotRelay } from './pilot-relay.js';
 import { routeAt, createRouteRenderer } from './route.js';
@@ -188,6 +192,9 @@ import {
 } from './city-destruction.js';
 import {
   evolvedShotColor,
+  blueRingPodReward,
+  blueRingsUntilPod,
+  weaponVisualScale,
   dockedPodPower,
   podLaserMultiplier,
   lockLaserCount,
@@ -703,6 +710,7 @@ export function createGame({
     for (const part of shipParts) part.visible = !robotMode;
     // shipParts captured the original module; every replacement must also follow the transformation.
     shipModule.visible = !robotMode;
+    if (evolution) evolution.visible = !robotMode;
     $('robotTouch').ariaPressed = String(robotMode);
     $('robotTouch').textContent = robotMode ? 'NAVE' : 'ROBÔ';
     syncDodgeControl();
@@ -904,12 +912,19 @@ export function createGame({
       : 1;
   const selectedWeapon = () => ARSENAL[dynamicFlight ? strategy.arsenal : 0];
   function evolve() {
-    if (!dynamicFlight || evolutionStage === stage()) return;
-    evolutionStage = stage();
-    if (evolution) player.remove(evolution);
-    evolution = createEvolution(evolutionStage);
-    player.add(evolution);
-    evolution.visible = !robotMode;
+    const nextStage = stage();
+    if (!dynamicFlight || evolutionStage === nextStage) return;
+    evolutionStage = nextStage;
+    // Progression beyond the cosmetic cap must not reallocate GPU geometry.
+    if (!evolution || evolution.userData.visualStage !== evolutionVisualStage(nextStage)) {
+      if (evolution) {
+        player.remove(evolution);
+        disposeFlightEvolution(evolution);
+      }
+      evolution = createFlightEvolution(nextStage);
+      player.add(evolution);
+      evolution.visible = !robotMode;
+    }
     setFighterEvolution(shipModule, evolutionStage);
     player.scale.setScalar(heroVisualScale(evolutionStage));
   }
@@ -1136,6 +1151,10 @@ export function createGame({
     $('squadSelection').setAttribute?.('data-pilot', pilot.id);
     $('squadSelection').setAttribute?.('data-ship', pilotLoadout.ship);
     $('squadSelection').setAttribute?.('data-ship-color', pilotLoadout.color);
+    $('squadSelection').setAttribute?.(
+      'data-ship-evolution',
+      String(state === 'menu' ? stageAt(readSave(storage)?.strategy?.xp ?? 0) : stage()),
+    );
     $('profileAvatar').style.setProperty?.('--pilot', pilot.color);
     $('profileAvatar').textContent = '';
     $('profileAvatar').setAttribute?.('data-pilot', pilot.id);
@@ -1361,11 +1380,18 @@ export function createGame({
       if (dynamicFlight) gainXP(4);
       else weapon = Math.min(5, weapon + 1);
       blueRings++;
-      if (blueRings % (dynamicFlight ? 6 : 3) === 0) podCount = Math.min(3, podCount + 1);
+      const beforePods = podCount;
+      if (blueRingPodReward(blueRings, dynamicFlight)) podCount = Math.min(3, podCount + 1);
       syncPods();
       message(
         dynamicFlight
-          ? 'XP +4 · EVOLUÇÃO ' + (stage() + 1) + ' · PODS ' + podCount
+          ? podCount > beforePods
+            ? 'POD ' + podCount + (podsDetached ? ' LIBERADO' : ' ACOPLADO') + ' · XP +4'
+            : 'XP +4 · EVOLUÇÃO ' +
+              (stage() + 1) +
+              (podCount < 3
+                ? ' · POD EM ' + blueRingsUntilPod(blueRings) + ' ANÉIS'
+                : ' · PODS MÁX.')
           : 'ARMA ' + WEAPONS[weapon] + ' · PODS ' + podCount,
       );
     } else {
@@ -1936,7 +1962,7 @@ export function createGame({
       hud.style('urbanSubbossMarker', 'top', ((1 - urbanMarkerPoint.y) * 50).toFixed(1) + '%');
     }
   }
-  function pickupFeedback(kind) {
+  function pickupFeedback(kind, podAcquired = false) {
     const element = $('pickupFlash');
     const pet = kind.startsWith('pet:');
     const catLoot = pet ? PET_ITEMS.find((item) => item.id === kind.slice(4)) : null;
@@ -1952,7 +1978,12 @@ export function createGame({
         ' +' +
         (catLoot?.perk?.amount ?? 0)
       : kind === 'blue'
-        ? '✦ XP +4 · PODS'
+        ? podAcquired
+          ? '✦ POD ' + podCount + (podsDetached ? ' LIBERADO' : ' ACOPLADO')
+          : dynamicFlight
+            ? '✦ XP +4' +
+              (podCount < 3 ? ' · POD EM ' + blueRingsUntilPod(blueRings) : ' · PODS MÁX.')
+            : '✦ ARMA ' + WEAPONS[weapon]
         : '✦ ESCUDO +25';
     element.style.color = kind === 'blue' ? '#75c8ff' : kind === 'shield' ? '#92ff97' : '#ffd994';
     element.hidden = false;
@@ -2272,7 +2303,10 @@ export function createGame({
           b.travelled = 0;
           b.life = SCATTER_LIFETIME;
         }
-        b.o.scale.setScalar(mechaShotScale(podsDetached ? 1 : 1 + podCount * 0.22, robotMode));
+        b.o.scale.setScalar(
+          mechaShotScale(podsDetached ? 1 : 1 + podCount * 0.22, robotMode) *
+            (scatter ? 1 : weaponVisualScale(stage())),
+        );
         if (robotMode) b.source = 'mecha-heavy';
       }
     }
@@ -6678,8 +6712,9 @@ export function createGame({
         score += 3;
         r.life = 0;
         explode(r.o.position, 3, r.kind === 'blue' ? 0x61b9ff : 0x9affb5);
+        const previousPods = podCount;
         collect(r.kind);
-        pickupFeedback(r.kind);
+        pickupFeedback(r.kind, podCount > previousPods);
       }
       if (r.o.position.z > 40) r.life = 0;
     }
@@ -7805,6 +7840,7 @@ export function createGame({
       dashTrail.destroy();
       asteroidInterior?.destroy();
       player.userData.paint?.forEach((m) => m.dispose());
+      disposeFlightEvolution(evolution);
       shipModule.traverse((o) => {
         o.geometry?.dispose();
         if (o.material?.userData.paintModule) o.material.dispose();
