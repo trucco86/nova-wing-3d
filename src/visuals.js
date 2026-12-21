@@ -2376,7 +2376,7 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
       hemisphere.groundColor.set(
         sceneryTheme === 'mars' ? '#995f49' : illuminatedCity ? '#60758a' : '#09293a',
       );
-      hemisphere.intensity = sceneryTheme === 'mars' ? 2.35 : illuminatedCity ? 2.45 : 1.6;
+      hemisphere.intensity = sceneryTheme === 'mars' ? 2.35 : illuminatedCity ? 2.6 : 1.6;
       rim.color.set(illuminatedCity ? '#f0ba85' : sector.accent);
       rim.intensity = illuminatedCity ? 1.85 : 3;
       key.color.set(
@@ -2386,7 +2386,7 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
             ? '#ffdcaa'
             : '#e3eeff',
       );
-      key.intensity = sceneryTheme === 'mars' ? 3.7 : illuminatedCity ? 3.15 : 3.2;
+      key.intensity = sceneryTheme === 'mars' ? 3.7 : illuminatedCity ? 3.45 : 3.2;
       purple.color.set(
         illuminatedCity ? '#a5b4f3' : sector.theme === 'nebula' ? '#ff8be5' : '#a5a3ff',
       );
