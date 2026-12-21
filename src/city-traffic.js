@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CITY_TILE_LENGTH } from './city-tile-scroll.js';
 
 // Non-combat traffic for City 2.7. All details are batched on the GPU.
 // Positions are reproducible from travelled distance so Pause never drifts.
@@ -64,7 +65,7 @@ function aerodynamicWedge(frontHeight = 0.15, backHeight = 0.45) {
 const aerodynamicHull = aerodynamicWedge(0.1, 0.46);
 const panoramicGlass = aerodynamicWedge(0.08, 0.45);
 const materials = {
-  hull: new T.MeshStandardMaterial({ color: '#77a9b9', metalness: 0.72, roughness: 0.27 }),
+  hull: new T.MeshStandardMaterial({ color: '#c7c7c1', metalness: 0.68, roughness: 0.32 }),
   prow: new T.MeshPhysicalMaterial({
     color: '#adc6d2',
     metalness: 0.8,
@@ -75,6 +76,8 @@ const materials = {
   escape: new T.MeshStandardMaterial({ color: '#6d86a4', metalness: 0.8, roughness: 0.28 }),
   glazing: new T.MeshStandardMaterial({ color: '#214c65', metalness: 0.43, roughness: 0.1 }),
   cyan: new T.MeshBasicMaterial({ color: '#77efff', toneMapped: false }),
+  underbody: new T.MeshStandardMaterial({ color: '#303738', metalness: 0.42, roughness: 0.7 }),
+  headlamp: new T.MeshBasicMaterial({ color: '#ffe1ad', toneMapped: false }),
   orange: new T.MeshBasicMaterial({ color: '#ffae6f', toneMapped: false }),
   red: new T.MeshBasicMaterial({ color: '#ff6481', toneMapped: false }),
 };
@@ -87,8 +90,8 @@ const PROFILES = Object.freeze([
       ['hull', 0, 0, 0, 5.8, 2.1, 11.6],
       ['prow', 0, 0.15, -5.5, 5.2, 2.0, 3.8],
       ['glazing', 0, 1.25, -0.5, 4.4, 1.1, 5.9],
-      ['cyan', 0, -1.1, 0, 5.5, 0.3, 9.6],
-      ['cyan', 0, 0.05, -5.95, 4.2, 0.65, 0.3],
+      ['underbody', 0, -1.1, 0, 5.5, 0.3, 9.6],
+      ['headlamp', 0, -0.22, -7.35, 3.1, 0.24, 0.16],
       ['red', 0, 0.1, 5.95, 4.2, 0.52, 0.3],
     ],
   },
@@ -179,14 +182,14 @@ function vehicleDetailGeometry(role) {
     for (const side of [-1, 1]) {
       for (const z of [-3.55, 3.5]) {
         add(wheel, '#182e42', side * 2.87, -0.64, z, 1, 1, 1, 0, Math.PI / 2);
-        add(wheel, '#69d9e6', side * 3.24, -0.64, z, 0.49, 0.53, 0.49, 0, Math.PI / 2);
+        add(wheel, '#87908d', side * 3.24, -0.64, z, 0.49, 0.53, 0.49, 0, Math.PI / 2);
       }
       add(bar, '#708a9f', side * 2.67, -0.27, 0, 0.24, 0.34, 7.9);
       add(bar, '#49bbd4', side * 2.88, 0.05, -2.6, 0.09, 0.11, 1.75);
       add(bar, '#b1cbd7', side * 2.53, 0.36, -4.7, 0.32, 0.18, 1.3);
       add(bar, '#1b3449', side * 2.61, 0.82, 0.85, 0.12, 0.72, 0.09);
     }
-    for (const side of [-1, 1]) add(bar, '#aef5fb', side * 1.83, 0.32, -6.08, 0.82, 0.45, 0.2);
+    for (const side of [-1, 1]) add(bar, '#fce1b4', side * 1.3, -0.04, -7.4, 0.65, 0.34, 0.16);
     add(bar, '#4e7184', 0, 1.86, 1.7, 4.0, 0.1, 0.13);
   } else if (role === 'flycar') {
     for (const side of [-1, 1]) {
@@ -225,6 +228,16 @@ const detailMaterial = new T.MeshStandardMaterial({
   side: T.DoubleSide,
 });
 const detailGeometry = new Map();
+const groundHeight = new Map();
+// Neutral paint variations distinguish civic fleets without additional materials
+// or draw calls. Matching paint on the hood and body, warm forward lamps.
+const roadPaint = ['#b4bab9', '#9e8876', '#647c77', '#8a9295', '#b4a58e', '#747b6e'].map(
+  (color) => new T.Color(color),
+);
+const taxiPaint = ['#d5c3a2', '#a6b7bb', '#c5c9bd', '#b2a686'].map((color) => new T.Color(color));
+const roadLanes = [6.5, 29.1];
+const busLane = 38.7;
+const positiveModulo = (value, period) => ((value % period) + period) % period;
 
 const template = new T.Object3D();
 const root = new T.Object3D();
@@ -261,23 +274,22 @@ function groupsFor(traffic) {
 }
 function positionFor(role, i, travel, phase, out) {
   const side = i % 2 ? 1 : -1;
-  if (role === 'road') {
-    const direction = i % 3 === 0 ? -1 : 1;
-    const step = (i * 147 + phase + travel * (0.24 + (i % 4) * 0.09)) % 1800;
-    out.x = side * (18 + (i % 3) * 4);
-    out.y = -4.4 + Math.sin(travel * 0.018 + i) * 0.15;
-    out.z = -55 - (direction === 1 ? step : 1800 - step);
+  if (role === 'road' || role === 'bus') {
+    const bus = role === 'bus';
+    const lane = bus ? 0 : Math.floor((i % 4) / 2);
+    const slot = bus ? Math.floor(i / 2) : Math.floor(i / 4);
+    const perLane = bus ? 2 : 3;
+    const speed = bus ? 0.19 : lane ? 0.29 : 0.39;
+    const headway = CITY_TILE_LENGTH / perLane;
+    // One direction and speed per lane; adjacent copies have the same
+    // terrestrial phase so the next tile receives vehicles at its boundary.
+    const offset = (bus ? 145 : 60 + lane * 180) + (side > 0 ? 0 : 235);
+    const step = positiveModulo(offset + slot * headway + side * travel * speed, CITY_TILE_LENGTH);
+    out.x = side * (bus ? busLane : roadLanes[lane]);
+    out.y = groundHeight.get(role);
+    out.z = -step;
     out.rx = 0;
-    out.rz = 0;
-    out.ry = direction === 1 ? 0 : Math.PI;
-  } else if (role === 'bus') {
-    const direction = i % 2 === 0 ? 1 : -1;
-    const step = (i * 390 + phase + travel * (0.18 + (i % 3) * 0.035)) % 1800;
-    out.x = (i % 2 ? 1 : -1) * (35 + (i % 3) * 1.7);
-    out.y = -1.5;
-    out.z = -65 - (direction === 1 ? step : 1800 - step);
-    out.rx = 0;
-    out.ry = direction === 1 ? 0 : Math.PI;
+    out.ry = side > 0 ? 0 : Math.PI;
     out.rz = 0;
   } else if (role === 'flycar') {
     const phaseValue = (i * 251 + phase + travel * (0.34 + i * 0.027)) % 1820;
@@ -326,10 +338,27 @@ export function createCityTraffic() {
       mesh.frustumCulled = false; // Vehicles move independently within each tile.
       mesh.userData.visualOnly = true;
       mesh.userData.part = parameters;
+      if (
+        (p.role === 'road' && ['hull', 'prow'].includes(materialName)) ||
+        (p.role === 'flycar' && ['taxi', 'prow'].includes(materialName))
+      ) {
+        const colors = p.role === 'road' ? roadPaint : taxiPaint;
+        for (let i = 0; i < p.count; i++) mesh.setColorAt(i, colors[i % colors.length]);
+        mesh.instanceColor.needsUpdate = true;
+      }
       mesh.count = p.medium;
       group.add(mesh);
     }
-    if (!detailGeometry.has(p.role)) detailGeometry.set(p.role, vehicleDetailGeometry(p.role));
+    if (!detailGeometry.has(p.role)) {
+      const geometry = vehicleDetailGeometry(p.role);
+      detailGeometry.set(p.role, geometry);
+      if (p.role === 'road' || p.role === 'bus') {
+        geometry.computeBoundingBox();
+        // Tires are the lowest part of each vehicle; use its actual mesh
+        // extent to align them against the same road surface as the world.
+        groundHeight.set(p.role, -7 - geometry.boundingBox.min.y);
+      }
+    }
     const detailed = new T.InstancedMesh(detailGeometry.get(p.role), detailMaterial, p.count);
     detailed.name = 'city-traffic-' + p.role + '-merged-detail';
     detailed.userData.visualOnly = true;

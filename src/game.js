@@ -41,6 +41,7 @@ import {
 import { createArcade, drawArcade } from './arcade.js';
 import { isGameKey, protectFlightSurface } from './input.js';
 import * as T from 'three';
+import { cityRoadObstacleAt } from './city-road-obstacles.js';
 import {
   SECTORS,
   PILOTS,
@@ -204,7 +205,20 @@ import {
 import { combatFeedback } from './combat-feedback.js';
 import { shouldWarnBoss } from './boss-telegraph.js';
 import { bossEncounterGate, SUBBOSS_BOSS_RECOVERY_SECONDS } from './encounter-separation.js';
-import { FIGHTER_ROLES, fighterMotion, fighterAdvance, fighterAimOffsets } from './enemy-roles.js';
+import {
+  FIGHTER_ROLES,
+  fighterMotion,
+  fighterAdvance,
+  fighterAimOffsets,
+  specialistFighterProfile,
+} from './enemy-roles.js';
+import { createSpecialistFighter } from './airborne-specialists.js';
+import {
+  createUrbanEnemyVehicle,
+  urbanVehicleProfile,
+  urbanVehiclePose,
+  urbanFighterSize,
+} from './urban-enemy-vehicles.js';
 import { fighterWaveAt, fighterWaveSize } from './sector-waves.js';
 import {
   fighterAllowedDuringArrival,
@@ -2428,28 +2442,35 @@ export function createGame({
   }
   function enemy(kind = 'fighter', assignedSlot = null) {
     const airborneRobot = kind === 'hover-walker';
-    const ground = kind === 'tank' || kind === 'walker' || airborneRobot;
-    const roleIndex = assignedSlot?.role
-      ? FIGHTER_ROLES.indexOf(assignedSlot.role)
-      : (fighterSerial + sectorIndex) % 3;
+    const vehicle = urbanVehicleProfile(kind);
+    const ground = kind === 'tank' || kind === 'walker' || airborneRobot || Boolean(vehicle);
+    const role = assignedSlot?.role ?? FIGHTER_ROLES[(fighterSerial + sectorIndex) % 3];
+    const roleIndex = FIGHTER_ROLES.indexOf(role);
     const tacticalFighter = dynamicFlight && kind === 'fighter';
+    const specialist = tacticalFighter ? specialistFighterProfile(role) : null;
     const subbossTactic = dynamicFlight && kind === 'subboss' ? subbossProfile(sectorIndex) : null;
     if (tacticalFighter) fighterSerial++;
-    let o = ground
-      ? createGroundEnemy(
-          airborneRobot ? 'walker' : kind,
-          dynamicFlight ? (groundWave + sectorIndex) % 3 : -1,
-        )
-      : kind === 'subboss'
-        ? createSubboss(sectorIndex)
-        : fighter(
-            true,
-            dynamicFlight
-              ? tacticalFighter
-                ? roleIndex
-                : (Math.floor(elapsed / 3) + sectorIndex) % 3
-              : -1,
-          );
+    const fighterSize =
+      tacticalFighter && sectorIndex === 0 && enableCitySetpieces ? urbanFighterSize(role) : 1;
+    let o = specialist
+      ? createSpecialistFighter(role)
+      : vehicle
+        ? createUrbanEnemyVehicle(kind)
+        : ground
+          ? createGroundEnemy(
+              airborneRobot ? 'walker' : kind,
+              dynamicFlight ? (groundWave + sectorIndex) % 3 : -1,
+            )
+          : kind === 'subboss'
+            ? createSubboss(sectorIndex)
+            : fighter(
+                true,
+                dynamicFlight
+                  ? tacticalFighter
+                    ? roleIndex
+                    : (Math.floor(elapsed / 3) + sectorIndex) % 3
+                  : -1,
+              );
     if (kind === 'base') {
       o = new T.Group();
       o.add(box(8, 12, 9, buildingMat, 0, -4, 0));
@@ -2459,7 +2480,13 @@ export function createGame({
     }
     const elite = !ground && kind !== 'fighter';
     o.scale.setScalar(
-      ground || kind === 'subboss' ? 1 : elite ? 1.6 : tacticalFighter ? 1.3 : 0.65,
+      specialist || ground || kind === 'subboss'
+        ? 1
+        : elite
+          ? 1.6
+          : tacticalFighter
+            ? 1.3 * fighterSize
+            : 0.65,
     );
     o.rotation.y = ground || kind === 'subboss' ? 0 : Math.PI;
     const x =
@@ -2512,10 +2539,13 @@ export function createGame({
         const muzzle = new T.Mesh(muzzleGeometry, muzzleMaterial);
         muzzle.name = side < 0 ? 'enemy-muzzle-left' : 'enemy-muzzle-right';
         muzzle.position.set(
-          side * (ground ? 1.8 : 2.7),
-          ground ? 0.2 : 0,
-          ground ? 11.8 : kind === 'subboss' ? 13 : kind === 'base' ? 6 : -3.7,
+          side * (specialist?.muzzleX ?? vehicle?.muzzleX ?? (ground ? 1.8 : 2.7)),
+          specialist?.muzzleY ?? (ground ? 0.2 : 0),
+          specialist?.muzzleZ ??
+            vehicle?.muzzleZ ??
+            (ground ? 11.8 : kind === 'subboss' ? 13 : kind === 'base' ? 6 : -3.7),
         );
+        if (role === 'scout' && specialist) muzzle.scale.setScalar(0.55);
         mount.add(muzzle);
       }
     }
@@ -2533,12 +2563,16 @@ export function createGame({
     }
     scene.add(o);
     const attackGlow = tacticalFighter
-      ? halo(['#ff7c69', '#65e6ff', '#ffc45e'][roleIndex], 8, 0.85)
+      ? halo(specialist?.color ?? ['#ff7c69', '#65e6ff', '#ffc45e'][roleIndex], 8, 0.85)
       : subbossTactic
         ? halo(subbossTactic.color, 12, 0.9)
         : null;
     if (attackGlow) {
-      attackGlow.position.set(0, tacticalFighter ? 1 : 2, tacticalFighter ? -5 : 16);
+      attackGlow.position.set(
+        0,
+        tacticalFighter ? 1 : 2,
+        specialist?.muzzleZ ?? (tacticalFighter ? -5 : 16),
+      );
       attackGlow.visible = false;
       o.add(attackGlow);
     }
@@ -2551,7 +2585,8 @@ export function createGame({
     const initialCooldown = rnd(1, 3);
     enemies.push({
       o,
-      role: tacticalFighter ? FIGHTER_ROLES[roleIndex] : null,
+      role: tacticalFighter ? role : null,
+      specialist,
       arrivalIndex: assignedSlot?.arrivalIndex ?? 0,
       europaBreach: assignedSlot?.europaBreach ?? null,
       subbossTactic,
@@ -2560,7 +2595,10 @@ export function createGame({
       x,
       y,
       phase,
-      cd: tacticalFighter ? 1.2 : subbossTactic ? 1.6 : initialCooldown,
+      cd:
+        specialist?.firstShot ??
+        vehicle?.firstShot ??
+        (tacticalFighter ? 1.2 : subbossTactic ? 1.6 : initialCooldown),
       volley: 0,
       life:
         kind === 'subboss'
@@ -2568,10 +2606,10 @@ export function createGame({
             ? 360 + sectorIndex * 90
             : 180 + sectorIndex * 40
           : ground
-            ? (kind === 'walker' ? 28 : 14) + sectorIndex * 3
+            ? (vehicle?.life ?? (kind === 'walker' ? 28 : 14)) + sectorIndex * 3
             : elite
               ? 35 + sectorIndex * 8
-              : 2 + Math.floor(sectorIndex / 3),
+              : (specialist?.life ?? 2) + Math.floor(sectorIndex / 3),
       variant: (groundWave + sectorIndex) % 5,
       age: 0,
       combatPhase: 1,
@@ -2581,20 +2619,33 @@ export function createGame({
         kind === 'subboss' ? (dynamicFlight ? 360 + sectorIndex * 90 : 180 + sectorIndex * 40) : 1,
       ground,
       airborneRobot,
-      hitY: airborneRobot ? 0 : kind === 'walker' ? 18 : kind === 'tank' ? 5 : 0,
-      half: new T.Vector3(
-        ground
-          ? kind === 'walker'
-            ? 10
-            : 6
-          : kind === 'subboss'
-            ? 16
-            : tacticalFighter
-              ? 5.5
-              : 3.4,
-        ground ? (kind === 'walker' ? 10 : 3) : kind === 'subboss' ? 5 : tacticalFighter ? 2.6 : 2,
-        ground ? 8 : tacticalFighter ? 4.5 : 3,
-      ),
+      hitY: vehicle?.hitY ?? (airborneRobot ? 0 : kind === 'walker' ? 18 : kind === 'tank' ? 5 : 0),
+      half: specialist
+        ? new T.Vector3(...specialist.half)
+        : vehicle
+          ? new T.Vector3(...vehicle.half)
+          : new T.Vector3(
+              ground
+                ? kind === 'walker'
+                  ? 10
+                  : 6
+                : kind === 'subboss'
+                  ? 16
+                  : tacticalFighter
+                    ? 5.5
+                    : 3.4,
+              ground
+                ? kind === 'walker'
+                  ? 10
+                  : 3
+                : kind === 'subboss'
+                  ? 5
+                  : tacticalFighter
+                    ? 2.6
+                    : 2,
+              ground ? 8 : tacticalFighter ? 4.5 : 3,
+            ).multiplyScalar(fighterSize),
+      vehicle,
       dead: false,
       elite,
       kind,
@@ -5349,18 +5400,39 @@ export function createGame({
       !quietCityWreck &&
       (!dynamicFlight || sectorIndex !== 0 || elapsed < current().duration * 0.56)
     ) {
-      groundWave++;
-      enemy(
-        dynamicFlight && sectorIndex === 0
-          ? ['tank', 'walker', 'hover-walker'][(groundWave - 1) % 3]
-          : groundWave % 2
-            ? 'tank'
-            : 'walker',
-      );
-      groundCd =
-        dynamicFlight && sectorIndex === 0
-          ? stageOneCombatDensity(settings.difficulty).groundInterval
-          : 6;
+      const scriptedCity = dynamicFlight && sectorIndex === 0 && enableCitySetpieces;
+      const active = scriptedCity
+        ? enemies.filter((target) => !target.dead && target.ground).length
+        : 0;
+      // Do not consume a patrol while its preceding pair still occupies the street.
+      // Retry within the existing train gate; never carry the pair into orbit.
+      if (scriptedCity && active > 0) {
+        groundCd = 0.25;
+      } else {
+        groundWave++;
+        if (scriptedCity) {
+          const lane = groundWave % 2 ? -17 : 17;
+          const patrol =
+            groundWave === 1
+              ? ['tank', 'motorcycle']
+              : groundWave === 2
+                ? ['walker', 'armored-car']
+                : ['tank'];
+          patrol.forEach((kind, index) => enemy(kind, { x: index === 0 ? lane : -lane }));
+        } else {
+          enemy(
+            dynamicFlight && sectorIndex === 0
+              ? ['tank', 'walker', 'hover-walker'][(groundWave - 1) % 3]
+              : groundWave % 2
+                ? 'tank'
+                : 'walker',
+          );
+        }
+        groundCd =
+          dynamicFlight && sectorIndex === 0
+            ? stageOneCombatDensity(settings.difficulty).groundInterval
+            : 6;
+      }
     }
     if (
       spawnEncounters &&
@@ -5554,7 +5626,7 @@ export function createGame({
       if (e.role) {
         const approachAge = fighterArrivalAge(sectorIndex, e.age, e.arrivalIndex);
         const flightStep = approachAge > 0 ? hostileDt : 0;
-        e.o.position.z = fighterAdvance(e.o.position.z, approachAge, flightStep, speed);
+        e.o.position.z = fighterAdvance(e.o.position.z, approachAge, flightStep, speed, e.role);
       } else if (e.subbossTactic) {
         const motion = subbossMotion(
           sectorIndex,
@@ -5582,7 +5654,7 @@ export function createGame({
           (e.kind === 'subboss'
             ? Math.max(0, (-85 - e.o.position.z) * 1.4)
             : e.ground
-              ? speed
+              ? speed * (e.vehicle?.speed ?? 1)
               : e.elite
                 ? e.o.position.z < -55
                   ? speed
@@ -5601,6 +5673,11 @@ export function createGame({
             : e.kind === 'base'
               ? -1
               : e.y + Math.sin(elapsed + e.phase) * 2;
+      }
+      if (e.vehicle) {
+        const pose = urbanVehiclePose(e.kind, e.x, e.age);
+        e.o.position.x = pose.x;
+        e.o.rotation.z = pose.bank;
       }
       if (e.airborneRobot) {
         if (sectorIndex === 0 && cityPacing.ascentCombat)
@@ -5639,7 +5716,11 @@ export function createGame({
           e.o.position.y = motion.y;
         }
         e.o.rotation.z = motion.bank;
-        e.attackGlow.visible = e.cd <= 0.55 && e.cd > 0 && e.o.position.z < -15;
+        e.attackGlow.visible =
+          e.cd <= 0.55 &&
+          e.cd > 0 &&
+          e.o.position.z < -15 &&
+          (!e.specialist || fighterMayFireAtDepth(sectorIndex, e.o.position.z));
         e.attackGlow.scale.setScalar(6 + Math.sin(e.age * 20) * 2);
       }
       if (e.europaBreach) {
@@ -5721,7 +5802,10 @@ export function createGame({
             e.cd <= ROBOT_EYE_WARNING_SECONDS &&
             e.cd > 0,
         );
-      e.cd -= hostileDt * (e.chilled > 0 ? 0.5 : 1);
+      // Specialists charge only after reaching attack range; distant late-sector
+      // spawns must not silently consume the player's reaction window.
+      if (!e.specialist || fighterMayFireAtDepth(sectorIndex, e.o.position.z))
+        e.cd -= hostileDt * (e.chilled > 0 ? 0.5 : 1);
       if (
         e.cd <= 0 &&
         e.o.position.z < -15 &&
@@ -5737,21 +5821,30 @@ export function createGame({
           // arbitrary offset under the body. Genuine collision is unchanged.
           for (const eye of eyes) bullet(eye, player.position.clone(), 'eye-ray');
           fireGroundRobotEyes(e.o, e.age);
-        } else
-          for (const offset of introductorySubboss
+        } else {
+          const muzzles = hostileMuzzles(e);
+          const offsets = introductorySubboss
             ? [0]
-            : e.role
-              ? fighterAimOffsets(e.role, e.volley)
-              : e.subbossTactic
-                ? subbossAimOffsets(sectorIndex, e.volley)
-                : [0])
+            : e.vehicle
+              ? e.vehicle.offsets
+              : e.role
+                ? fighterAimOffsets(e.role, e.volley)
+                : e.subbossTactic
+                  ? subbossAimOffsets(sectorIndex, e.volley)
+                  : [0];
+          offsets.forEach((offset, index) => {
+            const side = e.specialist
+              ? (index + e.volley) % 2
+              : e.vehicle
+                ? index % 2
+                : Math.abs(Math.round(offset)) % 2;
             bullet(
-              hostileMuzzles(e)[Math.abs(Math.round(offset)) % 2] ??
-                hostileMuzzles(e)[0] ??
-                e.o.position.clone(),
+              muzzles[side] ?? muzzles[0] ?? e.o.position.clone(),
               player.position.clone().add(new T.Vector3(offset, 0, 0)),
               e.subbossTactic?.spell ?? '',
             );
+          });
+        }
         // Advance only on a real firing event, never on a paused frame or warmup.
         if (!introductorySubboss && (e.role || e.subbossTactic)) e.volley++;
         if (e.attackGlow) e.attackGlow.visible = false;
@@ -5773,10 +5866,11 @@ export function createGame({
               ? subbossCooldown(sectorIndex, e.combatPhase) * (introductorySubboss ? 1.5 : 1)
               : 1.5
             : e.role
-              ? 1.8
+              ? (e.specialist?.cooldown ?? 1.8)
               : e.kind === 'walker' || e.airborneRobot
                 ? 2.9 - (e.variant % 3) * 0.18
-                : 2.3) * (dynamicFlight ? difficultyProfile(settings.difficulty).shotDelay : 1);
+                : (e.vehicle?.cooldown ?? 2.3)) *
+          (dynamicFlight ? difficultyProfile(settings.difficulty).shotDelay : 1);
       }
       if (
         crossesSolid(
@@ -6633,17 +6727,23 @@ export function createGame({
       const space = dynamicFlight && (orbitalLaunch || !isGroundSector(current()));
       // No stray carrier colliders in the quiet Saturn approach/arena.
       const kinds = ['satellite', 'carrier', 'debris'];
+      const road =
+        dynamicFlight && sectorIndex === 0 && !space
+          ? cityRoadObstacleAt(elapsed, rnd(0, 1))
+          : null;
       const kind =
         sectorIndex === 7
           ? saturnHazard
           : space
             ? kinds[Math.floor(elapsed / 8) % kinds.length]
-            : Math.floor(elapsed / 8) % 2
-              ? 'gantry'
-              : 'reactor';
+            : road
+              ? road.kind
+              : Math.floor(elapsed / 8) % 2
+                ? 'gantry'
+                : 'reactor';
       const o = obstaclePool.acquire(kind);
       o.position.set(
-        kind === 'gantry' ? 0 : kind === 'reactor' ? rnd(-20, 20) : rnd(-10, 10),
+        road ? road.x : kind === 'gantry' ? 0 : kind === 'reactor' ? rnd(-20, 20) : rnd(-10, 10),
         kind === 'satellite' || kind === 'debris' ? rnd(-3, 3) : 0,
         -230,
       );
@@ -7168,6 +7268,8 @@ export function createGame({
             'satellite',
             'carrier',
             'debris',
+            'city-transit-wreck',
+            'city-road-checkpoint',
             'gantry',
             'reactor',
             'tunnel',
@@ -7584,6 +7686,7 @@ export function createGame({
         .map((e) => ({
           kind: e.kind,
           role: e.role,
+          volley: e.volley,
           tactic: e.subbossTactic?.motion ?? null,
           attack: e.subbossTactic?.attack ?? null,
           charging: e.attackGlow?.visible ?? false,

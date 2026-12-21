@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import { createWorld } from '../src/visuals.js';
 import { SECTORS } from '../src/campaign.js';
+import { CITY_MAGLEV_ROUTE as route } from '../src/city-maglev-route.js';
 import {
   createCity32Living,
   createCity32Skyline,
@@ -136,7 +137,7 @@ test('City 3.2 fictional advertising spans the full route and commercial distric
   }
 });
 
-test('horizontal maglevs enter through portals, cross the portrait camera and freeze on pause', () => {
+test('horizontal maglevs begin on the approaching track and freeze on pause', () => {
   const scene = new T.Scene();
   const world = createWorld(scene, () => 0.5, true);
   world.setSector(SECTORS[0]);
@@ -160,8 +161,16 @@ test('horizontal maglevs enter through portals, cross the portrait camera and fr
   assert.ok(guideway?.isInstancedMesh);
   assert.equal(guideway.userData.orientation, 'horizontal');
   assert.deepEqual(guideway.userData.terminalXs, [-520, 520]);
-  assert.equal(main.position.x, -590, 'eastbound train starts beyond the left portal');
-  assert.equal(opposing.position.x, 590, 'westbound train starts beyond the right portal');
+  assert.equal(
+    main.position.x,
+    route.startX + route.civicPhase,
+    'eastbound train begins in circulation',
+  );
+  assert.equal(
+    opposing.position.x,
+    route.endX - route.civicPhase,
+    'westbound train begins in circulation',
+  );
   assert.equal(main.position.z, -345);
   assert.equal(opposing.position.z, -385);
   assert.equal(main.rotation.y, -Math.PI / 2, 'eastbound nose faces right');
@@ -179,8 +188,8 @@ test('horizontal maglevs enter through portals, cross the portrait camera and fr
   world.update(1, 2, 48, false);
   assert.deepEqual([main.position.x, opposing.position.x], stopped, 'pause freezes both trains');
   world.reset();
-  assert.equal(main.position.x, -590);
-  assert.equal(opposing.position.x, 590);
+  assert.equal(main.position.x, route.startX + route.civicPhase);
+  assert.equal(opposing.position.x, route.endX - route.civicPhase);
   world.setSector(SECTORS[1]);
   assert.equal(
     near.getObjectByName('city-urban-life').visible,

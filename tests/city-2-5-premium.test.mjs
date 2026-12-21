@@ -92,11 +92,11 @@ test('City 2.5 renders in both modes, animates first visible pass, and leaves no
   const train = city.getObjectByName('city-maglev-east');
   const opposing = city.getObjectByName('city-maglev-west');
   assert.ok(train.visible, 'eastbound opening train is enabled in Medium');
-  assert.equal(train.position.x, CITY_MAGLEV_ROUTE.startX);
+  assert.equal(train.position.x, CITY_MAGLEV_ROUTE.startX + CITY_MAGLEV_ROUTE.civicPhase);
   assert.equal(train.position.y, CITY_MAGLEV_ROUTE.height);
   assert.equal(train.position.z, CITY_MAGLEV_ROUTE.eastTrackZ);
   assert.equal(train.rotation.y, -Math.PI / 2, 'nose faces the eastbound direction');
-  assert.equal(opposing.position.x, CITY_MAGLEV_ROUTE.endX);
+  assert.equal(opposing.position.x, CITY_MAGLEV_ROUTE.endX - CITY_MAGLEV_ROUTE.civicPhase);
   const eastStart = train.position.x;
   const westStart = opposing.position.x;
   world.update(1, 1, 48, true);

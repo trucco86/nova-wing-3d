@@ -16,6 +16,7 @@ import {
 import { cityAscentGroundFlow, placeCityBaseBuilding } from './city-spatial-layout.js';
 import { applyCityTileIdentity, setCityTileIdentityQuality } from './city-tile-identity.js';
 import { cityTilePositions } from './city-tile-scroll.js';
+import { CITY_MAGLEV_ROUTE } from './city-maglev-route.js';
 import { createCityAdInventory } from './city-ad-inventory.js';
 import {
   createCity40HeroSection,
@@ -1181,7 +1182,32 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
     depthWrite: false,
     vertexShader:
       'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
-    fragmentShader: `varying vec3 w;uniform float time;uniform float travel;uniform float water;uniform float urban;uniform float ice;uniform float detail;uniform float launchGroundAlpha;${noise}void main(){vec2 p=w.xz;p.y-=travel;float dist=length(w-cameraPosition);float wet=water*(1.-smoothstep(34.,39.,abs(p.x)));float rip=sin(p.y*.6+sin(p.x*.15+time))*sin(p.x*.27-time*.8);vec3 c=mix(vec3(.009,.019,.027),vec3(.060,.091,.128),urban);float gx=1.-smoothstep(.04,.12,abs(mod(p.x+8.,16.)-8.));float gz=1.-smoothstep(.04,.16,abs(mod(p.y+8.,16.)-8.));c+=vec3(.005,.14,.09)*max(gx,gz)*(1.-wet);float refl=pow(max(0.,sin(p.x*.06+sin(p.y*.08)*.6)),14.)*(.25+noise(vec3(p*.5,time))*.75);c=mix(c,vec3(.004,.023,.031)+vec3(.01,.13,.12)*refl+vec3(.008,.045,.06)*rip,wet);float road=(1.-wet)*(1.-smoothstep(.12,.3,abs(abs(p.x)-18.)))*step(4.,mod(p.y,16.));c+=vec3(.05,.18,.17)*road;float edge=exp(-abs(abs(p.x)-36.)*.8);c+=vec3(.08,1.,.63)*edge;float avenue=urban*(1.-wet)*(1.-smoothstep(40.,51.,abs(p.x)));float seamX=1.-smoothstep(.04,.15,4.-abs(mod(p.x+4.,8.)-4.));float seamZ=1.-smoothstep(.05,.17,5.-abs(mod(p.y+5.,10.)-5.));float plating=noise(vec3(floor((p.x+4.)/8.)*.31,floor((p.y+5.)/10.)*.31,2.));c+=avenue*(vec3(.029,.054,.081)+vec3(.008,.024,.034)*plating+vec3(.025,.13,.16)*max(seamX,seamZ)*(.65+detail*.35));float grooves=exp(-abs(abs(p.x)-27.)*.95)+exp(-abs(abs(p.x)-12.)*1.4);c+=avenue*vec3(.016,.22,.25)*grooves*(.35+detail*.65);float lane=1.-smoothstep(.08,.17,abs(mod(p.x+2.,9.)-2.));float rivetX=1.-smoothstep(.13,.28,abs(mod(p.x+4.,8.)-4.));float rivetZ=1.-smoothstep(.13,.28,abs(mod(p.y+5.,10.)-5.));c+=avenue*detail*(vec3(.035,.21,.23)*lane*.35+vec3(.10,.23,.26)*rivetX*rivetZ*.5);float sideSheen=avenue*(.5+.5*sin(p.y*.23))*exp(-pow((abs(p.x)-28.)/10.,2.));c+=vec3(.048,.11,.19)*sideSheen;float centerSheen=avenue*pow(max(0.,sin(p.x*.35+sin(p.y*.042))),16.)*.3;c+=vec3(.024,.14,.18)*centerSheen;if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8)));float frost=fbm(vec3(p*.015,1.))*0.55+.25;vec3 blue=vec3(.078,.16,.19)+vec3(.20,.28,.29)*frost;blue-=vec3(.055,.065,.075)*fault;float ridges=.55+.45*fbm(vec3(p*.066,6.));c=mix(c,blue*ridges,ice);}float fog=1.-exp(-dist*(urban>.5?.00075:.002));vec3 fogTint=mix(vec3(.013,.046,.054),vec3(.10,.19,.26),urban);gl_FragColor=vec4(mix(c,fogTint,fog),launchGroundAlpha);}`,
+    fragmentShader: `varying vec3 w;uniform float time;uniform float travel;uniform float water;uniform float urban;uniform float ice;uniform float detail;uniform float launchGroundAlpha;${noise}void main(){vec2 p=w.xz;p.y-=travel;float dist=length(w-cameraPosition);float wet=water*(1.-smoothstep(34.,39.,abs(p.x)));float rip=sin(p.y*.6+sin(p.x*.15+time))*sin(p.x*.27-time*.8);vec3 c=mix(vec3(.009,.019,.027),vec3(.060,.091,.128),urban);float gx=1.-smoothstep(.04,.12,abs(mod(p.x+8.,16.)-8.));float gz=1.-smoothstep(.04,.16,abs(mod(p.y+8.,16.)-8.));c+=vec3(.005,.14,.09)*max(gx,gz)*(1.-wet);float refl=pow(max(0.,sin(p.x*.06+sin(p.y*.08)*.6)),14.)*(.25+noise(vec3(p*.5,time))*.75);c=mix(c,vec3(.004,.023,.031)+vec3(.01,.13,.12)*refl+vec3(.008,.045,.06)*rip,wet);float road=(1.-wet)*(1.-smoothstep(.12,.3,abs(abs(p.x)-18.)))*step(4.,mod(p.y,16.));c+=vec3(.05,.18,.17)*road;float edge=exp(-abs(abs(p.x)-36.)*.8);c+=vec3(.08,1.,.63)*edge;// City: a painted asphalt network aligned with the actual traffic lanes.
+float ax=abs(p.x);
+float grain=noise(vec3(floor(p.x*1.7)*.19,floor(p.y*1.7)*.19,2.));
+float closeDetail=1.-smoothstep(100.,420.,dist);
+float asphaltMask=1.-smoothstep(43.2,45.2,ax);
+vec3 asphalt=vec3(.095,.105,.110)+vec3(.036,.033,.028)*(grain-.5)*(0.45+detail*.55)*closeDetail;
+float repairs=1.-smoothstep(.12,.44,abs(sin(p.y*.041+p.x*.22)));
+asphalt-=vec3(.013,.012,.010)*repairs*closeDetail;
+float roadWear=exp(-pow((ax-6.5)/4.,2.))+exp(-pow((ax-29.1)/3.2,2.))+exp(-pow((ax-38.7)/3.8,2.));
+asphalt+=vec3(.008,.009,.011)*roadWear;
+float aa=min(.65,.105+dist*.001);
+float center=1.-smoothstep(.30,.30+aa,abs(ax-.72));
+float dashes=smoothstep(0.,1.,mod(p.y+12.,32.))*(1.-smoothstep(15.,16.,mod(p.y+12.,32.)));
+float serviceDivider=(1.-smoothstep(.13,.13+aa,min(abs(ax-12.),abs(ax-24.))))*dashes;
+float busDivider=1.-smoothstep(.13,.13+aa,abs(ax-34.));
+float shoulder=1.-smoothstep(.16,.16+aa,abs(ax-43.));
+asphalt=mix(asphalt,vec3(.46,.36,.18),center*.72);
+asphalt=mix(asphalt,vec3(.58,.58,.53),max(serviceDivider,max(busDivider,shoulder))*.65);
+float pavingX=1.-smoothstep(.06,.20,abs(mod(p.x+4.,8.)-4.));
+float pavingZ=1.-smoothstep(.06,.20,abs(mod(p.y+5.,10.)-5.));
+vec3 sidewalk=vec3(.13,.145,.145)+vec3(.017,.015,.012)*(grain-.5);
+sidewalk-=vec3(.024,.022,.020)*max(pavingX,pavingZ)*closeDetail;
+float curb=1.-smoothstep(.45,.85,abs(ax-45.5));
+sidewalk+=vec3(.09,.085,.07)*curb;
+c=mix(c,mix(sidewalk,asphalt,asphaltMask),urban*(1.-wet));
+if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8)));float frost=fbm(vec3(p*.015,1.))*0.55+.25;vec3 blue=vec3(.078,.16,.19)+vec3(.20,.28,.29)*frost;blue-=vec3(.055,.065,.075)*fault;float ridges=.55+.45*fbm(vec3(p*.066,6.));c=mix(c,blue*ridges,ice);}float fog=1.-exp(-dist*(urban>.5?.00075:.002));vec3 fogTint=mix(vec3(.013,.046,.054),vec3(.10,.19,.26),urban);gl_FragColor=vec4(mix(c,fogTint,fog),launchGroundAlpha);}`,
   });
   const ground = new T.Mesh(
     new T.PlaneGeometry(4000, 4000, dynamicFlight ? 32 : 1, dynamicFlight ? 96 : 1),
@@ -1232,12 +1258,7 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   guardrailSteel.name = 'city-avenue-guardrail';
   const guardrailLamps = new T.InstancedMesh(unit, cityNeon('#c1e5d4'), 240);
   guardrailLamps.name = 'city-avenue-guardrail-lights';
-  // Three silhouettes: elevated overpasses, illuminated bridge gantries,
-  // and side-running suspended transit beams. Only the High profile shows them.
-  const crossingSteel = new T.InstancedMesh(unit, metal('#3b5867', 0.69, 0.62), 190);
-  crossingSteel.name = 'city-elevated-crossings';
-  const crossingLights = new T.InstancedMesh(unit, cityNeon('#ffe09a'), 100);
-  crossingLights.name = 'city-elevated-crossings-lights';
+  // Preserve transverse transit tracks; redundant former avenue slabs are removed.
   const transitTracks = new T.InstancedMesh(unit, metal('#547682', 0.64, 0.54), 180);
   transitTracks.name = 'city-suspended-transit';
   transitTracks.userData.visualOnly = true;
@@ -1419,37 +1440,6 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   guardrailSteel.count = railParts;
   guardrailLamps.count = railLamps;
 
-  // Aerial crossings stand at least 47 units above street level so that they
-  // enrich the city silhouette without intruding into the player flight lane.
-  let crossingParts = 0;
-  let crossingGlow = 0;
-  for (let i = 0; i < 9; i++) {
-    const z = -160 - i * 204;
-    const y = 59 + (i % 3) * 7;
-    const beamDepth = i % 3 === 0 ? 13 : i % 3 === 1 ? 8 : 5;
-    // Distinct variants: heavy pedestrian skybridge, thin gantry, transit arch.
-    inst(crossingSteel, crossingParts++, 0, y, z, 142, i % 3 === 0 ? 6 : 3.5, beamDepth);
-    for (const side of [-1, 1]) {
-      // Support legs are outside the road and the protective rails.
-      inst(crossingSteel, crossingParts++, side * 70, (y - 7) / 2, z, 5, y + 7, 5);
-      inst(crossingSteel, crossingParts++, side * 60, y + 5, z, 1.4, 10, beamDepth * 0.65);
-      inst(crossingLights, crossingGlow++, side * 55, y - 2.3, z + beamDepth / 2, 26, 0.4, 0.6);
-    }
-    inst(crossingLights, crossingGlow++, 0, y + 2.5, z + beamDepth / 2, 32, 0.3, 0.4);
-    // Every suspended rectangle is now a pedestrian connection with a real
-    // deck, pair of safety rails, service conduits and an upper support rib.
-    for (const side of [-1, 1]) {
-      inst(crossingSteel, crossingParts++, side * 68, y + 3.6, z, 1.2, 5, beamDepth);
-      inst(crossingSteel, crossingParts++, side * 52, y + 1.4, z, 0.5, 2, beamDepth);
-      inst(crossingLights, crossingGlow++, side * 68, y + 6.4, z + beamDepth / 2, 14, 0.24, 0.3);
-    }
-    inst(crossingSteel, crossingParts++, 0, y - 3.2, z, 110, 1.2, beamDepth * 0.72);
-    if (i % 3 === 0) {
-      inst(crossingSteel, crossingParts++, 0, y + 7, z, 75, 3, beamDepth * 0.5);
-    }
-  }
-  crossingSteel.count = crossingParts;
-  crossingLights.count = crossingGlow;
   let transitParts = 0;
   for (const z of [-345, -385]) {
     for (let segment = 0; segment < 45; segment++) {
@@ -1473,8 +1463,6 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
     facadeWindowsAmber,
     facadeSideWindows,
     facadePanelModules,
-    crossingSteel,
-    crossingLights,
   ]) {
     detail.instanceMatrix.needsUpdate = true;
     cityHighDetails.add(detail);
@@ -1490,6 +1478,8 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   const civicHull = metal('#86b8bc', 0.7, 0.36);
   const civicEngine = glowMaterial('#ffd59b', 1.7);
   urbanLife.add(...createCityMaglevTrains());
+  urbanLife.userData.maglevPhase = CITY_MAGLEV_ROUTE.civicPhase;
+  animateCityMaglevTrains(urbanLife, 0);
   for (let i = 0; i < 7; i++) {
     const side = i % 2 ? 1 : -1;
     const craft = new T.Group();
@@ -1566,7 +1556,8 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   animateCityUrbanDrones(cityFar.getObjectByName('city-urban-drones'), 0);
   cityFar.getObjectByName('city-matrix-rooftop-taxis').userData.phase = 1.8;
   cityFar.getObjectByName('city32-living-metropolis').userData.phase = 2.8;
-  cityFar.getObjectByName('city-urban-life').userData.maglevPhase = 518;
+  cityFar.getObjectByName('city-urban-life').userData.maglevPhase =
+    CITY_MAGLEV_ROUTE.industrialPhase;
   animateCityMaglevTrains(cityFar.getObjectByName('city-urban-life'), 0);
   cityFar.getObjectByName('city33-premium-urban-life').userData.phase = 2.1;
   if (dynamicFlight) cityFar.getObjectByName('city35-lived-in-metropolis').userData.phase = 2.8;
@@ -2658,7 +2649,7 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
           // and resets, so quality and collision semantics do not change.
           if (sceneryTheme !== 'city' || !tile.visible) continue;
           animateCityBillboards(tile, travel);
-          animateCityMaglevTrains(life, travel);
+          animateCityMaglevTrains(life, scenicTravel);
           animateCityTraffic(traffic, travel);
           animateCityUrbanDrones(drones, travel);
           animateCity30(matrix, travel);

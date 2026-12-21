@@ -108,7 +108,13 @@ test('urban hazards stop after BOOST-powered orbit; space hazards replace them',
   for (let i = 0; i < 24; i++) {
     h.game.collect('shield');
     h.advance(1);
-    if (h.game.snapshot().obstacleKinds.some((k) => ['gantry', 'reactor'].includes(k)))
+    assert.ok(!h.game.snapshot().obstacleKinds.includes('gantry'));
+    assert.ok(!h.game.snapshot().obstacleKinds.includes('reactor'));
+    if (
+      h.game
+        .snapshot()
+        .obstacleKinds.some((k) => ['city-transit-wreck', 'city-road-checkpoint'].includes(k))
+    )
       cityObjectSeen = true;
   }
   assert.equal(h.game.snapshot().orbitalLaunch.amount, 0);
@@ -135,7 +141,9 @@ test('urban hazards stop after BOOST-powered orbit; space hazards replace them',
   assert.ok(cityObjectSeen, 'urban hazards are retained in the city');
   assert.ok(spaceObjectSeen, 'spacecraft and satellites replace urban hazards in orbit');
   assert.equal(
-    h.game.snapshot().obstacleKinds.some((k) => ['gantry', 'reactor'].includes(k)),
+    h.game
+      .snapshot()
+      .obstacleKinds.some((k) => ['city-transit-wreck', 'city-road-checkpoint'].includes(k)),
     false,
   );
 });

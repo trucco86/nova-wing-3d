@@ -1,5 +1,47 @@
 # Histórico
 
+## 1.27.184 — Rede viária e acabamento urbano
+
+- Rodas em contato com o asfalto, tráfego à direita com faixas e velocidade próprias, ônibus na faixa exclusiva e faixa de serviço livre.
+- Continuidade do tráfego terrestre nos tiles de 1.900 unidades; acabamento de asfalto, faixas, calçada e diversidade de pintura sem aumentar os 22 batches.
+- Preserva maglev, patrulhas, eventos de destruição, pausa, transição orbital e demais fases. Candidata não homologada.
+
+## 1.27.183 — Cidade funcional e legibilidade
+
+- Retira nove passarelas antigas sem destino urbano por tile e seus volumes de colisão, mantendo viadutos superiores sustentados, conexões entre prédios e maglevs.
+- Substitui obstáculos industriais genéricos da cidade por ônibus municipal avariado ou bloqueio de manutenção, com materiais, sinalização e colisões identificáveis.
+- Instancia peças repetidas, preserva o intervalo dos encontros e os gates de subida/órbita. Candidata não homologada.
+
+## 1.27.182 — Graphics 5.0: fachadas mais leves
+
+- Janelas frontais densas e quentes da arquitetura Matrix mantêm todos os materiais e instâncias, substituindo seis faces por uma superfície equivalente.
+- Corrige a atribuição de draws WebGL dos trens por distrito e composição, sem alterar sua visibilidade nem o teste de cruzamento.
+- Comparação de triângulos no inventário e gate WebGL pareado com pixels, desktop e mobile. Candidata não homologada.
+
+## 1.27.181 — Trens visíveis na aproximação
+
+- Os trens do distrito inicial atravessam a avenida no enquadramento da nave, em vez de iniciar fora da tela.
+- Ciclo e scrolling do distrito sincronizados para preservar a travessia nos próximos distritos; terminais cobertos e ocultação somente no interior mantidos.
+- Regressão da câmera em retrato/paisagem, três linhas de visão sem geometria opaca à frente dos vagões e teste WebGL com inventário de draws. Candidata não homologada.
+
+## 1.27.180 — Continuidade do maglev
+
+- As duas vias elevadas passam por terminais técnicos cobertos, com tabuleiro contínuo, paredes e pilares ligados ao solo.
+- As peças dos trens são ocultadas apenas quando a composição inteira está no terminal; o reinício não expõe o salto. Mantém velocidade, fase e qualidade gráfica.
+- Três lotes instanciados por distrito; testes de geometria, reset, pausa e regressão WebGL em desktop e mobile. Candidata não homologada.
+
+## 1.27.179 — Especialistas aéreos
+
+- Drone de reconhecimento ágil e nave de ataque pesada com modelos, porte, resistência, aproximação e salvas distintos.
+- A partir da terceira formação, substitui no máximo um acompanhante, sem aumentar o limite de caças simultâneos.
+- Preserva patrulhas terrestres, trem, subchefe, Super Boost e rotas nativas; calcula hardpoints uma vez por salva. Candidata não homologada.
+
+## 1.27.178 — Patrulhas urbanas e caças de portes distintos
+
+- Moto e carro blindados hostis na abertura da cidade, com malhas e disparos próprios.
+- Patrulhas limitadas a dois alvos terrestres; tampa de caças e gates cinematográficos preservados.
+- Porte dos três caças da Fase 1 diferencia movimento e silhueta, com colisão ajustada à escala. Candidata não homologada.
+
 ## 1.27.177 — Handoff seguro da abertura
 
 - Bloqueia alternância de intenção durante abertura e toques repetidos que acionariam Voltar/Pausa; demonstração informa seu retorno ao menu.

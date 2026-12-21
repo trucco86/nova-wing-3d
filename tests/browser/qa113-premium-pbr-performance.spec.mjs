@@ -264,3 +264,61 @@ test('QA113: front window surfaces lower submitted triangles without visual loss
   expect(pixelDelta).toBeLessThan(0.02);
   expect(problems).toEqual([]);
 });
+
+test('Graphics 5.0: Matrix facade surfaces keep the visible city while reducing GPU triangle submissions', async ({
+  page,
+}, info) => {
+  test.setTimeout(180000);
+  const problems = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  page.on('console', (msg) => {
+    if (
+      msg.type() === 'error' &&
+      /WebGLProgram|Shader Error|VALIDATE_STATUS false|shader compilation|WebGL: INVALID/i.test(
+        msg.text(),
+      )
+    )
+      problems.push(msg.text());
+  });
+  await page.setViewportSize(
+    info.project.name === 'mobile' ? { width: 390, height: 844 } : { width: 1366, height: 768 },
+  );
+  await page.goto('/__dynamic.html?sector=0&seed=113');
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await page.evaluate(() => {
+    const select = document.querySelector('#settingGraphics');
+    select.value = 'high';
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    window.fixture.advance(2);
+  });
+  await expect(page.locator('body')).toHaveAttribute('data-graphics-quality', 'high');
+  const legacy = await page.evaluate(() => window.fixture.cityMatrixWindowLegacyGeometry(true));
+  const legacyCanvas = await page
+    .locator('#game')
+    .screenshot({ path: info.outputPath('graphics50-legacy-matrix.png') });
+  const optimized = await page.evaluate(() => window.fixture.cityMatrixWindowLegacyGeometry(false));
+  const optimizedCanvas = await page
+    .locator('#game')
+    .screenshot({ path: info.outputPath('graphics50-optimized-matrix.png') });
+  const pixelDelta = await scenePixelDelta(page, legacyCanvas, optimizedCanvas);
+  const reduction = 1 - optimized.stats.triangles / legacy.stats.triangles;
+  const evidence = {
+    platform: info.project.name,
+    seed: 113,
+    legacy,
+    optimized,
+    reduction,
+    pixelDelta,
+  };
+  console.info('GRAPHICS50_MATRIX_BUDGET=' + JSON.stringify(evidence));
+  await info.attach('graphics50-matrix-budget', {
+    body: JSON.stringify(evidence),
+    contentType: 'application/json',
+  });
+  expect(legacy.batches).toBe(4);
+  expect(optimized.batches).toBe(4);
+  expect(optimized.stats.calls).toBeLessThanOrEqual(legacy.stats.calls);
+  expect(reduction).toBeGreaterThanOrEqual(0.1);
+  expect(pixelDelta).toBeLessThan(0.02);
+  expect(problems).toEqual([]);
+});

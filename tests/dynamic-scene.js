@@ -35,6 +35,7 @@ let rendering = true,
   capture = true;
 let lastRenderStats = null;
 let lastScene = null;
+let lastCamera = null;
 let drawProfile = null;
 const game = createGame({
   autoLoop: false,
@@ -64,7 +65,10 @@ const game = createGame({
       const realWorld = Boolean(
         args[0]?.fog?.isFogExp2 || args[0]?.getObjectByName?.('launch-city'),
       );
-      if (realWorld) lastScene = args[0];
+      if (realWorld) {
+        lastScene = args[0];
+        lastCamera = args[1];
+      }
       // Profile only an explicitly requested checkpoint, never every frame.
       // Actual renderBufferDirect counter deltas include instancing, material
       // groups and double-sided passes instead of estimating from scene nodes.
@@ -86,12 +90,31 @@ const game = createGame({
             let owner = object;
             while (owner.parent && owner.parent !== drawScene && !owner.name) owner = owner.parent;
             while (root.parent && root.parent !== drawScene) root = root.parent;
-            const identity = [root.name || root.type, owner.name || owner.type, material.type];
+            // City tiles are nested inside the unnamed orbital frame. Resolve
+            // their actual ancestors instead of grouping every draw as Group.
+            let district, train;
+            for (
+              let ancestor = object.parent;
+              ancestor && ancestor !== drawScene;
+              ancestor = ancestor.parent
+            ) {
+              if (['launch-city', 'launch-city-far'].includes(ancestor.name))
+                district = ancestor.name;
+              if (['city-maglev-east', 'city-maglev-west'].includes(ancestor.name))
+                train = ancestor.name;
+            }
+            const identity = [
+              district || root.name || root.type,
+              owner.name || owner.type,
+              material.type,
+              train,
+            ];
             const key = JSON.stringify(identity);
             const entry = profile.groups.get(key) ?? {
               root: identity[0],
               owner: identity[1],
               material: identity[2],
+              train: identity[3],
               calls: 0,
               triangles: 0,
             };
@@ -172,6 +195,23 @@ window.fixture = {
           'city-facade-windows-amber',
         ].includes(node.name)
       )
+        return;
+      if (!originalFacadeGeometry.has(node)) originalFacadeGeometry.set(node, node.geometry);
+      if (enabled) {
+        legacyFacadeBox ??= new T.BoxGeometry(1, 1, 1);
+        node.geometry = legacyFacadeBox;
+      } else node.geometry = originalFacadeGeometry.get(node);
+      batches++;
+    });
+    rendering = true;
+    game.step(0);
+    return { batches, stats: { ...lastRenderStats } };
+  },
+  cityMatrixWindowLegacyGeometry(enabled) {
+    if (!lastScene) throw new Error('QA scene not rendered');
+    let batches = 0;
+    lastScene.traverse((node) => {
+      if (!['city-matrix-dense-windows', 'city-matrix-warm-window-variation'].includes(node.name))
         return;
       if (!originalFacadeGeometry.has(node)) originalFacadeGeometry.set(node, node.geometry);
       if (enabled) {
@@ -283,6 +323,14 @@ window.fixture = {
       citySky: lastScene.getObjectByName('launch-sky-dome')?.material?.uniforms?.cityGlow?.value,
     };
   },
+  cityMaglevProjection() {
+    if (!lastScene || !lastCamera) throw new Error('City camera unavailable');
+    lastScene.updateMatrixWorld(true);
+    lastCamera.updateMatrixWorld(true);
+    const train = lastScene.getObjectByName('launch-city').getObjectByName('city-maglev-east');
+    const projected = train.getWorldPosition(new T.Vector3()).project(lastCamera);
+    return { x: projected.x, y: projected.y, z: projected.z };
+  },
   cityMaglevState() {
     if (!lastScene) throw new Error('City maglev scene was not rendered');
     return ['launch-city', 'launch-city-far'].map((name) => {
@@ -293,6 +341,7 @@ window.fixture = {
       const guideway = tile?.getObjectByName('city-maglev-guideway-shell');
       const sleepers = tile?.getObjectByName('city-suspended-transit');
       const station = tile?.getObjectByName('city-maglev-market-station');
+      const terminals = tile?.getObjectByName('city-maglev-covered-terminals');
       if (!tile || !life || !east || !west || !guideway || !sleepers || !station)
         throw new Error('Horizontal maglev route is incomplete in the live WebGL scene');
       return {
@@ -305,6 +354,8 @@ window.fixture = {
           z: east.position.z,
           rotationY: east.rotation.y,
           visible: east.visible,
+          terminalHidden: east.userData.terminalHidden,
+          visibleParts: east.children.filter((part) => part.visible).length,
         },
         west: {
           x: west.position.x,
@@ -312,7 +363,14 @@ window.fixture = {
           z: west.position.z,
           rotationY: west.rotation.y,
           visible: west.visible,
+          terminalHidden: west.userData.terminalHidden,
+          visibleParts: west.children.filter((part) => part.visible).length,
         },
+        terminals: terminals?.children.map((mesh) => ({
+          visible: mesh.visible,
+          instances: mesh.count,
+          parts: mesh.userData.parts,
+        })),
         guideway: {
           count: guideway.count,
           orientation: guideway.userData.orientation,

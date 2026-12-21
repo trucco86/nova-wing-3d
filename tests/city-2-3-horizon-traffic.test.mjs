@@ -48,8 +48,8 @@ test('maglev and evac shuttles animate independently and honor graphics, phases 
   const east = near.getObjectByName('city-maglev-east');
   const craft = near.getObjectByName('city-evacuation-craft-0');
   assert.ok(west && east && craft);
-  assert.equal(east.position.x, CITY_MAGLEV_ROUTE.startX);
-  assert.equal(west.position.x, CITY_MAGLEV_ROUTE.endX);
+  assert.equal(east.position.x, CITY_MAGLEV_ROUTE.startX + CITY_MAGLEV_ROUTE.civicPhase);
+  assert.equal(west.position.x, CITY_MAGLEV_ROUTE.endX - CITY_MAGLEV_ROUTE.civicPhase);
   assert.equal(east.position.z, CITY_MAGLEV_ROUTE.eastTrackZ);
   assert.equal(west.position.z, CITY_MAGLEV_ROUTE.westTrackZ);
   assert.equal(east.rotation.y, -Math.PI / 2);
@@ -63,7 +63,11 @@ test('maglev and evac shuttles animate independently and honor graphics, phases 
   assert.equal(sleepers.userData.orientation, 'horizontal');
   world.setGraphicsQuality('medium');
   assert.equal(west.visible, false);
-  assert.equal(east.visible, true, 'eastbound train enters from the left portal in Medium');
+  assert.equal(
+    east.visible,
+    true,
+    'eastbound train is enabled on the approaching bridge in Medium',
+  );
   assert.equal(craft.visible, true);
   assert.equal(near.getObjectByName('city-evacuation-craft-6').visible, false);
   const eastStart = east.position.x;
@@ -93,7 +97,15 @@ test('maglev and evac shuttles animate independently and honor graphics, phases 
   assert.equal(life.visible, false, 'city evacuation is exclusive to the first urban sector');
   world.reset();
   assert.equal(horizon.position.z, 0);
-  assert.equal(east.position.x, CITY_MAGLEV_ROUTE.startX, 'reset restores the east portal');
-  assert.equal(west.position.x, CITY_MAGLEV_ROUTE.endX, 'reset restores the west portal');
+  assert.equal(
+    east.position.x,
+    CITY_MAGLEV_ROUTE.startX + CITY_MAGLEV_ROUTE.civicPhase,
+    'reset restores the visible eastbound crossing',
+  );
+  assert.equal(
+    west.position.x,
+    CITY_MAGLEV_ROUTE.endX - CITY_MAGLEV_ROUTE.civicPhase,
+    'reset restores the west portal',
+  );
   assert.ok(Number.isFinite(far.position.z));
 });

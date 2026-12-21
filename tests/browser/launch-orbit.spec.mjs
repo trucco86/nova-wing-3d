@@ -55,15 +55,27 @@ test('space obstacles arrive only after the BOOST-powered urban exit', async ({ 
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
 
   let citySeen = false;
+  let visibleHazardFrames = 0;
   for (let i = 0; i < 23; i++) {
     const state = await page.evaluate(() => {
       window.fixture.game.collect('shield');
       window.fixture.advance(1);
       return window.fixture.game.snapshot();
     });
-    if (state.obstacleKinds.some((kind) => ['gantry', 'reactor'].includes(kind))) citySeen = true;
+    expect(state.obstacleKinds).not.toContain('gantry');
+    expect(state.obstacleKinds).not.toContain('reactor');
+    if (
+      state.obstacleKinds.some((kind) =>
+        ['city-transit-wreck', 'city-road-checkpoint'].includes(kind),
+      )
+    ) {
+      citySeen = true;
+      if (++visibleHazardFrames === 3)
+        await page.screenshot({ path: info.outputPath('functional-city-road-hazards.png') });
+    }
   }
   expect(citySeen).toBe(true);
+  expect(visibleHazardFrames).toBeGreaterThanOrEqual(3);
   // The regular urban encounter now gates launch. Advance the actual combat
   // timer (retreat or defeat), never force the orbital state.
   const prepared = await page.evaluate(() => {
@@ -125,7 +137,9 @@ test('space obstacles arrive only after the BOOST-powered urban exit', async ({ 
   const snapshot = await page.evaluate(() => window.fixture.game.snapshot());
   expect(snapshot.orbitalLaunch.complete).toBe(true);
   expect(
-    snapshot.obstacleKinds.some((kind) => ['gantry', 'reactor', 'tunnel'].includes(kind)),
+    snapshot.obstacleKinds.some((kind) =>
+      ['city-transit-wreck', 'city-road-checkpoint', 'gantry', 'reactor', 'tunnel'].includes(kind),
+    ),
   ).toBe(false);
   await page.screenshot({ path: info.outputPath('launch-space-obstacles.png') });
   expect(errors).toEqual([]);

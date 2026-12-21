@@ -30,7 +30,7 @@ export function firstSubbossQuiet(sector, seconds, duration) {
 }
 
 /**
- * Leave only the first early city obstacle. A later giant reactor/gantry should
+ * Leave only the first early city obstacle. A later road hazard should
  * not drift across the sight while the first subboss is introduced.
  * Fighters keep their separate six-second quiet interval.
  */

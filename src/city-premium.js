@@ -1,5 +1,9 @@
 import * as T from 'three';
-import { CITY_MAGLEV_ROUTE, cityMaglevRouteX } from './city-maglev-route.js';
+import {
+  CITY_MAGLEV_ROUTE,
+  cityMaglevRouteX,
+  cityMaglevFullyInsideTerminal,
+} from './city-maglev-route.js';
 
 // City 2.5: premium, repeatable environment assets built without downloaded
 // textures, collisions, network access or animation dependencies.
@@ -252,7 +256,17 @@ export function createCityMaglevTrains() {
   west.userData.routeAxis = 'x';
   west.position.set(CITY_MAGLEV_ROUTE.endX, CITY_MAGLEV_ROUTE.height, CITY_MAGLEV_ROUTE.westTrackZ);
   west.rotation.y = Math.PI / 2;
+  for (const train of [east, west]) updateMaglevTerminalOcclusion(train);
   return [east, west];
+}
+
+function updateMaglevTerminalOcclusion(train) {
+  const hidden = cityMaglevFullyInsideTerminal(train.position.x);
+  if (train.userData.terminalHidden === hidden) return;
+  train.userData.terminalHidden = hidden;
+  // Keep train.visible solely owned by the graphics profile. The entire
+  // composition is inside an opaque depot here, so skip its draw calls.
+  for (const part of train.children) part.visible = !hidden;
 }
 
 export function animateCityMaglevTrains(urbanLife, travel) {
@@ -265,7 +279,63 @@ export function animateCityMaglevTrains(urbanLife, travel) {
       train.userData.routeDirection,
       phase + (train.userData.routePhase ?? 0),
     );
+    updateMaglevTerminalOcclusion(train);
   }
+}
+
+/** The portal is the mouth of a real technical depot, not the end of a rail.
+ * Its complete track, opaque cladding and piers are batched across both lanes. */
+export function createMaglevTerminalInfrastructure() {
+  const root = new T.Group();
+  root.name = 'city-maglev-covered-terminals';
+  root.userData.visualOnly = true;
+  const shell = darkMetal('#45525a', 0.42);
+  const materials = [shell, railTrim, amber];
+  const batches = materials.map(() => []);
+  const transform = new T.Object3D();
+  function part(batch, kind, x, y, z, w, h, d) {
+    transform.position.set(x, y, z);
+    transform.scale.set(w, h, d);
+    transform.updateMatrix();
+    batches[batch].push({ kind, matrix: transform.matrix.clone() });
+  }
+  const inner = CITY_MAGLEV_ROUTE.trackHalfLength;
+  const outer = CITY_MAGLEV_ROUTE.terminalOuterX;
+  const width = outer - inner;
+  const center = (inner + outer) / 2;
+  for (const end of [-1, 1]) {
+    for (const z of CITY_MAGLEV_ROUTE.lanes) {
+      // Deck overlaps the existing segmented guideway by 0.4 units.
+      part(1, 'deck', end * center, 59, z, width + 0.8, 1.4, 19.5);
+      part(0, 'spine', end * center, 55.4, z, width + 0.8, 5.2, 7.2);
+      part(0, 'roof', end * center, 75, z, width, 2, 23.8);
+      for (const side of [-1, 1]) {
+        part(0, 'wall', end * center, 67.6, z + side * 10.6, width, 14.5, 2.6);
+        for (const x of [inner + 33, outer - 13]) {
+          part(0, 'pier', end * x, 25.8, z + side * 9.5, 6, 65.6, 6);
+        }
+        for (const x of [inner + 1.3, inner + 45, inner + 90, outer - 2.5]) {
+          part(1, 'rib', end * x, 67.6, z + side * 11.7, 2.5, 15, 1.5);
+        }
+        part(2, 'portal-light', end * (inner + 1.4), 70, z + side * 9.5, 0.5, 5.8, 0.5);
+      }
+      // Completely cover the turn-around point without obstructing the open mouth.
+      part(0, 'rear', end * outer, 67.6, z, 2, 14.5, 23.8);
+      part(1, 'portal-header', end * (inner + 1.3), 74.4, z, 2.6, 1.3, 23.8);
+      part(2, 'portal-light', end * (inner + 1.4), 73.7, z, 0.5, 0.4, 18.5);
+    }
+  }
+  for (const [index, batch] of batches.entries()) {
+    const mesh = new T.InstancedMesh(unit, materials[index], batch.length);
+    mesh.name = 'city-maglev-terminal-batch-' + index;
+    mesh.userData.visualOnly = true;
+    mesh.userData.parts = batch.map(({ kind }) => kind);
+    for (const [i, { matrix }] of batch.entries()) mesh.setMatrixAt(i, matrix);
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    root.add(mesh);
+  }
+  return root;
 }
 
 export function createCityPremiumInfrastructure() {
@@ -356,6 +426,7 @@ export function createCityPremiumInfrastructure() {
   ];
   trackGlow.userData.orientation = 'horizontal';
   trackSupports.userData.terminalCount = 2;
+  g.add(createMaglevTerminalInfrastructure());
   for (const [mesh, key, parent] of [
     [roadPlates, 'plates', g],
     [roadGlow, 'lights', g],

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { addCityRoadObstacle, CITY_ROAD_OBSTACLE_KINDS } from './city-road-obstacles.js';
 import { addGroundEnemyDetail } from './premium-model-details.js';
 import { createEnemyIdentityDetail } from './enemy-premium-identity.js';
 import { box, metal, glowMaterial } from './visuals.js';
@@ -495,6 +496,8 @@ export function createObstacle(kind = 'gantry', variant = 'standard') {
       const hullMarking = box(10, 0.6, 3, joint, 0, 24.1, -4);
       hullMarking.name = 'debris-hull-marking';
       g.add(hullMarking);
+    } else if (CITY_ROAD_OBSTACLE_KINDS.includes(kind)) {
+      addCityRoadObstacle(g, solids, kind);
     } else if (kind === 'gantry') {
       for (const s of [-1, 1]) {
         solid(7, 38, 10, s * 28, 12, 0);
@@ -514,7 +517,12 @@ export function createObstacle(kind = 'gantry', variant = 'standard') {
       }
       g.add(box(12, 1, 18, cyan, 0, 11.5));
     }
-    g.userData = { solids, kind, length: kind === 'tunnel' ? 520 : kind === 'carrier' ? 45 : 18 };
+    g.userData = {
+      solids,
+      kind,
+      length:
+        kind === 'tunnel' ? 520 : kind === 'carrier' ? 45 : kind === 'city-transit-wreck' ? 29 : 18,
+    };
     templates.set(key, g);
   }
   const template = templates.get(key),

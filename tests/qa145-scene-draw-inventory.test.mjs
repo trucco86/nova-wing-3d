@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import { createWorld } from '../src/visuals.js';
 import { SECTORS } from '../src/campaign.js';
+import { CITY_MAGLEV_ROUTE } from '../src/city-maglev-route.js';
+import { animateCityMaglevTrains } from '../src/city-premium.js';
 
 // Diagnostic high-mode asset inventory. This counts potentially drawable
 // visible meshes, NOT measured WebGL draw calls; frustum and camera vary.
@@ -41,6 +43,19 @@ test('QA145 diagnostic: catalogue stage 1 scene cost by category on High', () =>
   const world = createWorld(scene, () => 0.5, true);
   world.setSector(SECTORS[0], 0);
   world.setGraphicsQuality('high');
+  const urbanLife = scene.getObjectByName('launch-city').getObjectByName('city-urban-life');
+  // Probe the two real depot endpoints without moving the district or camera.
+  animateCityMaglevTrains(
+    urbanLife,
+    (CITY_MAGLEV_ROUTE.length - CITY_MAGLEV_ROUTE.civicPhase) / CITY_MAGLEV_ROUTE.speed,
+  );
+  const sheltered = audit(urbanLife);
+  assert.equal(sheltered.individualMeshes, 0, 'fully sheltered train meshes are not drawable');
+  assert.equal(sheltered.meshCount, 3, 'only the evacuation fleet batches are drawable');
+  // Inventory the original open-track scene, after both trains actually emerge.
+  // Preserve the former exact per-train budgets rather than lowering them for
+  // the intentionally cheaper opening frame.
+  animateCityMaglevTrains(urbanLife, 0);
   const categoryRoots = [
     'launch-city',
     'launch-city-far',
@@ -66,6 +81,7 @@ test('QA145 diagnostic: catalogue stage 1 scene cost by category on High', () =>
   console.log(
     'QA145-BASELINE-SCENE:',
     JSON.stringify({
+      shelteredUrbanLife: sheltered,
       categories,
       cityHotspots: sorted,
       scene: audit(scene),

@@ -77,7 +77,14 @@ export function fighterWaveAt(sector, cycle, count) {
       x: (x + (rank % 2 ? 5 : 0)) * mirror,
       y: y + rank * 3,
       // Preserve the established lead-role cadence.
-      role: i === 0 ? FIGHTER_ROLES[cycle % FIGHTER_ROLES.length] : FIGHTER_ROLES[role],
+      role:
+        i === 0
+          ? FIGHTER_ROLES[cycle % FIGHTER_ROLES.length]
+          : i === 1 && cycle >= 2
+            ? cycle % 4 >= 2
+              ? 'scout'
+              : 'gunship'
+            : FIGHTER_ROLES[role],
       phase: (cycle % 4) * 0.6 + i * 0.36,
     };
   });
