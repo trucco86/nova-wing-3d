@@ -40,3 +40,23 @@ export function progressionSpeed(level = 0) {
 export function boostTrailLength(level = 0, boosting = false) {
   return (boosting ? 1.8 : 0.85) * (1 + Math.max(0, Math.min(18, level)) * 0.065);
 }
+
+// Front-load the first pod, then retain the existing six-blue-ring web spacing.
+export function blueRingPodReward(count, dynamicFlight = true) {
+  return (
+    Number.isInteger(count) &&
+    count > 0 &&
+    (dynamicFlight ? count >= 3 && (count - 3) % 6 === 0 : count % 3 === 0)
+  );
+}
+
+export function blueRingsUntilPod(count, dynamicFlight = true) {
+  const interval = dynamicFlight ? 6 : 3;
+  return count < 3 ? 3 - count : interval - ((count - 3) % interval);
+}
+
+// Visual multiplier only; projectile damage, travel and collision stay unchanged.
+export function weaponVisualScale(level = 0) {
+  const stage = Math.min(18, Math.max(0, Number.isFinite(level) ? level : 0));
+  return stage > 0 ? 1.1 + (stage - 1) * 0.025 : 1;
+}

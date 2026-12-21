@@ -129,6 +129,7 @@ export function installShowroom({
       root.dataset.pilot,
       root.dataset.ship,
       root.dataset.shipColor,
+      root.dataset.shipEvolution ?? '0',
       root.dataset.uniformGrade ?? '0',
       root.dataset.medalsCount ?? '0',
     ].join(':');
@@ -140,7 +141,11 @@ export function installShowroom({
       }
       model =
         mode === 'ship'
-          ? createShowroomShip(root.dataset.ship, root.dataset.shipColor)
+          ? createShowroomShip(
+              root.dataset.ship,
+              root.dataset.shipColor,
+              Number(root.dataset.shipEvolution ?? 0),
+            )
           : createShowroomPilot(
               root.dataset.pilot,
               Number(root.dataset.uniformGrade ?? 0),
@@ -157,8 +162,10 @@ export function installShowroom({
         mode === 'ship' ? shipAt(root.dataset.ship).name : pilotAt(root.dataset.pilot).name;
       $('hangarKind').textContent =
         mode === 'ship'
-          ? 'NAVE DE COMBATE / 360°'
-          : 'PILOTO / UNIFORME FELINO MK-' + (Number(root.dataset.uniformGrade ?? 0) + 1);
+          ? 'NAVE DE COMBATE MK-' + (Number(root.dataset.shipEvolution ?? 0) + 1) + ' / 360°'
+          : 'PILOTO / UNIFORME FELINO MK-' +
+            (Number(root.dataset.uniformGrade ?? 0) + 1) +
+            ' · CAPACETE';
       $('hangarShip').setAttribute('aria-pressed', String(mode === 'ship'));
       $('hangarPilot').setAttribute('aria-pressed', String(mode === 'pilot'));
     }
@@ -271,6 +278,7 @@ export function installShowroom({
       'data-pilot',
       'data-ship',
       'data-ship-color',
+      'data-ship-evolution',
       'data-uniform-grade',
       'data-medals-count',
     ],

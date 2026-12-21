@@ -8,20 +8,24 @@ export function createEvolution(stage) {
       armor = metal('#b8d9e7', 0.8),
       dark = metal('#142d48'),
       light = glowMaterial(stage > 5 ? '#bd72ff' : '#52e8fa', 2);
+    g.name = 'fighter-evolution-mk-' + (stage + 1);
+    g.userData.visualOnlyHull = true;
     for (let n = 1; n <= stage; n++) {
       const tier = Math.ceil(n / 2);
       for (const side of [-1, 1]) {
-        const x = side * (1.6 + tier * 0.44),
+        const x = side * (2.05 + tier * 0.49),
           z = 1.1 - (n % 2) * 1.6;
         if (n % 3 === 1) {
-          const plate = box(0.8 + tier * 0.12, 0.24, 2.8, armor, x, 0.3 + tier * 0.09, z);
+          const plate = box(1.05 + tier * 0.12, 0.45, 3.1, armor, x, 0.52 + tier * 0.09, z);
+          plate.name = 'upgrade-armored-hardpoint-' + n + '-' + side;
           plate.rotation.z = side * 0.15;
-          g.add(plate, box(0.14, 0.15, 2.2, light, x, 0.55 + tier * 0.09, z));
+          g.add(plate, box(0.23, 0.17, 2.65, light, x, 0.83 + tier * 0.09, z));
         } else if (n % 3 === 2) {
-          const barrel = new T.Mesh(new T.CylinderGeometry(0.13, 0.24, 3.8, 8), dark);
+          const barrel = new T.Mesh(new T.CylinderGeometry(0.23, 0.36, 4.25, 8), dark);
           barrel.rotation.x = Math.PI / 2;
-          barrel.position.set(x, -0.25, -1.6);
-          g.add(barrel, box(0.2, 0.2, 0.6, light, x, -0.25, -3.5));
+          barrel.name = 'upgrade-cannon-' + n + '-' + side;
+          barrel.position.set(x, 0.58, -1.6);
+          g.add(barrel, box(0.32, 0.23, 0.85, light, x, 0.91, -2.95));
         } else {
           const engine = new T.Mesh(new T.CylinderGeometry(0.32, 0.48, 2.6, 10), dark);
           engine.rotation.x = Math.PI / 2;
