@@ -1,5 +1,11 @@
 # Histórico
 
+## 1.27.184 — Rede viária e acabamento urbano
+
+- Rodas em contato com o asfalto, tráfego à direita com faixas e velocidade próprias, ônibus na faixa exclusiva e faixa de serviço livre.
+- Continuidade do tráfego terrestre nos tiles de 1.900 unidades; acabamento de asfalto, faixas, calçada e diversidade de pintura sem aumentar os 22 batches.
+- Preserva maglev, patrulhas, eventos de destruição, pausa, transição orbital e demais fases. Candidata não homologada.
+
 ## 1.27.183 — Cidade funcional e legibilidade
 
 - Retira nove passarelas antigas sem destino urbano por tile e seus volumes de colisão, mantendo viadutos superiores sustentados, conexões entre prédios e maglevs.

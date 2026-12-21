@@ -31,8 +31,8 @@ test('QA116: full-size buses remain on road without entering compact-car lanes o
       for (let i = 0; i < bus.count; i++) {
         const p = position(bus, i);
         assert.ok(Math.abs(p.x) >= 35 && Math.abs(p.x) < 41);
-        assert.equal(p.y, -1.5);
-        assert.ok(p.z < -50 && p.z > -1900);
+        assert.ok(Math.abs(p.y + bus.geometry.boundingBox.min.y + 7) < 0.00001);
+        assert.ok(p.z <= 0 && p.z >= -1900);
       }
       const roadX = Math.abs(position(road, 2).x);
       assert.ok(
