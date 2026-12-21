@@ -3,11 +3,15 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parse } from 'yaml';
 
-const workflow = parse(readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8'));
+const workflow = parse(
+  readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8'),
+);
 
 test('Pages retries upload and deploy the same attempt-specific artifact', () => {
   const pages = workflow.jobs.pages;
-  const upload = pages.steps.find((step) => step.uses?.startsWith('actions/upload-pages-artifact@'));
+  const upload = pages.steps.find((step) =>
+    step.uses?.startsWith('actions/upload-pages-artifact@'),
+  );
   const deploy = pages.steps.find((step) => step.uses?.startsWith('actions/deploy-pages@'));
   const wait = pages.steps.find((step) => step.name === 'Wait for Pages artifact metadata');
 
@@ -26,5 +30,8 @@ test('Pages deployment still requires browser validation and production smoke', 
   assert.match(workflow.jobs.pages.if, /github\.event_name != 'pull_request'/);
   assert.equal(workflow.jobs['production-smoke'].needs, 'pages');
   assert.ok(workflow.jobs['production-rollback'].needs.includes('production-smoke'));
-  assert.match(workflow.jobs['production-rollback'].if, /needs\.production-smoke\.result == 'failure'/);
+  assert.match(
+    workflow.jobs['production-rollback'].if,
+    /needs\.production-smoke\.result == 'failure'/,
+  );
 });
