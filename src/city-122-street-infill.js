@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { CITY_NEON_ACCENTS } from './city-neon-palette.js';
 import { CITY_RETAIL_RESERVATIONS, cityFootprintsOverlap } from './city-spatial-layout.js';
 
 // Human-scale architecture in previously empty bands between the avenue,
@@ -9,7 +10,7 @@ import { CITY_RETAIL_RESERVATIONS, cityFootprintsOverlap } from './city-spatial-
 const unit = new T.BoxGeometry(1, 1, 1);
 const dummy = new T.Object3D();
 const streetAnimationCache = new WeakMap();
-const signalBase = new T.Color('#c4bba4');
+const signalBase = new T.Color('#f3c583');
 const signalScratch = new T.Color();
 function streetAnimationNodes(root) {
   let nodes = streetAnimationCache.get(root);
@@ -26,13 +27,9 @@ function streetAnimationNodes(root) {
 const steel = new T.MeshStandardMaterial({ color: '#727a7b', metalness: 0.69, roughness: 0.42 });
 const paving = new T.MeshStandardMaterial({ color: '#797c76', metalness: 0.27, roughness: 0.74 });
 const glass = new T.MeshStandardMaterial({ color: '#91a8a5', metalness: 0.36, roughness: 0.3 });
-const amber = new T.MeshStandardMaterial({
-  color: '#f4ce9b',
-  metalness: 0.24,
-  roughness: 0.47,
-  emissive: '#806040',
-  emissiveIntensity: 0.12,
-});
+// Existing instanced wayfinding batch: actual self-lit LEDs rather than
+// reflective amber paint. Per-instance tint is preserved under city lighting.
+const amber = new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
 const brass = new T.MeshStandardMaterial({ color: '#a49379', metalness: 0.65, roughness: 0.44 });
 const foliage = new T.MeshStandardMaterial({ color: '#507460', metalness: 0.03, roughness: 0.88 });
 const crown = new T.ConeGeometry(1, 1, 6);
@@ -45,7 +42,7 @@ const vaporMaterial = new T.MeshBasicMaterial({
   fog: true,
 });
 const groundTones = ['#b7b3a9', '#a4a8a5', '#c5b9a5', '#9a9c98', '#c1c3b8'];
-const wayfindingColors = ['#f1c58b', '#9ebfb5', '#c2bd98', '#b4c5cb'];
+const wayfindingColors = CITY_NEON_ACCENTS;
 const part = (x, y, z, w, h, d) => ({ x, y, z, w, h, d });
 
 function batch(parent, name, material, entries, geometry = unit) {
@@ -382,7 +379,7 @@ export function createCity122StreetInfill(buildings = [], districtFootprints = [
     structures.push(part(b.x, -2.7, front + 0.42, width + 1.8, 7.9, 1.08));
     storefronts.push(part(b.x, -2.6, front + 1.04, width, 5.6, 0.28));
     structures.push(part(b.x, 1.95, front + 2.0, width + 2.0, 0.65, 3.2));
-    // Sparse warm wayfinding instead of all windows glowing cyan/magenta.
+    // Sparse multicolor wayfinding on a real storefront, not entire glowing facades.
     if (i % 3 === 0)
       lights.push({
         ...part(b.x, 2.15, front + 3.7, width * 0.66, 0.32, 0.22),
@@ -468,7 +465,15 @@ export function animateCity122StreetLife(root, travel) {
     dummy.updateMatrix();
     mesh.setMatrixAt(person.head, dummy.matrix);
   }
-  if (pedestrians.length) mesh.instanceMatrix.needsUpdate = true;
+  if (pedestrians.length) {
+    // These body/head pairs occupy a fixed, contiguous tail of the steel
+    // batch. Repeated updates before rendering touch exactly the same range.
+    const attribute = mesh.instanceMatrix;
+    const first = pedestrians[0].body * attribute.itemSize;
+    const end = (pedestrians.at(-1).head + 1) * attribute.itemSize;
+    if (!attribute.updateRanges.length) attribute.addUpdateRange(first, end - first);
+    attribute.needsUpdate = true;
+  }
 
   // Slow, subtle pulse along the ground connector lines, deterministic on
   // replay and unaffected by the player HUD or weapon/emergency lighting.

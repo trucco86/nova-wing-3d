@@ -1,5 +1,12 @@
 # Histórico
 
+## 1.27.186 — Cidade futurista colorida e otimização urbana
+
+- Três distritos com néon arquitetônico ciano/jade, violeta/coral e âmbar/verde-água, pintura variada, céu de crepúsculo e sinalização luminosa no térreo.
+- Reutiliza faixas, materiais, instâncias e luzes existentes, sem novas geometrias nem passes. Medium e High preservam a cidade funcional.
+- Envia à GPU somente as matrizes dos pedestres animados, em vez de todo o lote de estruturas estáticas; preserva pausa e scroll.
+- Candidata sujeita a CI completa e homologação visual.
+
 ## 1.27.185 — Five Cats: progressão visível e equipamento antecipado
 
 - Primeiro pod no terceiro anel azul web; novos marcos no nono e décimo quinto.
