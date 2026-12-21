@@ -1,8 +1,10 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, metal, glowMaterial } from './visuals.js';
 const templates = new Map();
+export const evolutionVisualStage = (stage) => Math.min(18, Math.max(0, Math.floor(stage)));
 export function createEvolution(stage) {
-  stage = Math.min(18, Math.max(0, Math.floor(stage)));
+  stage = evolutionVisualStage(stage);
   if (!templates.has(stage)) {
     const g = new T.Group(),
       armor = metal('#b8d9e7', 0.8),
@@ -40,4 +42,36 @@ export function createEvolution(stage) {
     templates.set(stage, g);
   }
   return templates.get(stage).clone(true);
+}
+
+// The flight loadout is static relative to the fighter. Bake its transforms
+// once per visual stage, keeping the exact indexed triangles, normals, UVs
+// and original material per batch. The hangar retains individually named parts.
+export function createFlightEvolution(stage) {
+  const source = createEvolution(stage);
+  const flight = new T.Group();
+  flight.name = source.name;
+  flight.userData.visualOnlyHull = true;
+  flight.userData.visualStage = evolutionVisualStage(stage);
+  const buckets = new Map();
+  for (const mesh of source.children) {
+    mesh.updateMatrix();
+    const parts = buckets.get(mesh.material) ?? [];
+    parts.push(mesh.geometry.clone().applyMatrix4(mesh.matrix));
+    buckets.set(mesh.material, parts);
+  }
+  for (const [material, parts] of buckets) {
+    const geometry = mergeGeometries(parts, false);
+    parts.forEach((part) => part.dispose());
+    const mesh = new T.Mesh(geometry, material);
+    mesh.name = 'flight-evolution-batch-' + flight.children.length;
+    flight.add(mesh);
+  }
+  return flight;
+}
+
+// Each live batch owns its merged vertices; materials belong to the shared
+// source templates and must survive restarts and hangar previews.
+export function disposeFlightEvolution(flight) {
+  flight?.traverse((mesh) => mesh.geometry?.dispose());
 }

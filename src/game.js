@@ -19,7 +19,11 @@ import {
   radarGradient,
   wrapAngle,
 } from './tactics.js';
-import { createEvolution } from './evolution.js';
+import {
+  createFlightEvolution,
+  disposeFlightEvolution,
+  evolutionVisualStage,
+} from './evolution.js';
 import { createCockpit } from './cockpit.js';
 import { createPilotRelay } from './pilot-relay.js';
 import { routeAt, createRouteRenderer } from './route.js';
@@ -706,6 +710,7 @@ export function createGame({
     for (const part of shipParts) part.visible = !robotMode;
     // shipParts captured the original module; every replacement must also follow the transformation.
     shipModule.visible = !robotMode;
+    if (evolution) evolution.visible = !robotMode;
     $('robotTouch').ariaPressed = String(robotMode);
     $('robotTouch').textContent = robotMode ? 'NAVE' : 'ROBÔ';
     syncDodgeControl();
@@ -907,12 +912,19 @@ export function createGame({
       : 1;
   const selectedWeapon = () => ARSENAL[dynamicFlight ? strategy.arsenal : 0];
   function evolve() {
-    if (!dynamicFlight || evolutionStage === stage()) return;
-    evolutionStage = stage();
-    if (evolution) player.remove(evolution);
-    evolution = createEvolution(evolutionStage);
-    player.add(evolution);
-    evolution.visible = !robotMode;
+    const nextStage = stage();
+    if (!dynamicFlight || evolutionStage === nextStage) return;
+    evolutionStage = nextStage;
+    // Progression beyond the cosmetic cap must not reallocate GPU geometry.
+    if (!evolution || evolution.userData.visualStage !== evolutionVisualStage(nextStage)) {
+      if (evolution) {
+        player.remove(evolution);
+        disposeFlightEvolution(evolution);
+      }
+      evolution = createFlightEvolution(nextStage);
+      player.add(evolution);
+      evolution.visible = !robotMode;
+    }
     setFighterEvolution(shipModule, evolutionStage);
     player.scale.setScalar(heroVisualScale(evolutionStage));
   }
@@ -7828,6 +7840,7 @@ export function createGame({
       dashTrail.destroy();
       asteroidInterior?.destroy();
       player.userData.paint?.forEach((m) => m.dispose());
+      disposeFlightEvolution(evolution);
       shipModule.traverse((o) => {
         o.geometry?.dispose();
         if (o.material?.userData.paintModule) o.material.dispose();
