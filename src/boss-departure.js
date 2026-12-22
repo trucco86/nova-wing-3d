@@ -12,3 +12,12 @@ export function bossDepartureAt(age, tactics, approach) {
     departing: t < 1,
   };
 }
+
+// Keep the orbital boss near the pilot's combat corridor without snapping.
+// The departure animation remains untouched; the pilot is never repositioned.
+export function orbitalBossAltitude(currentY, desiredY, playerY, age, dt) {
+  if (age <= BOSS_DEPARTURE_SECONDS) return desiredY;
+  const target = Math.max(playerY - 18, Math.min(playerY + 18, desiredY));
+  const maxStep = 32 * Math.max(0, dt);
+  return currentY + Math.max(-maxStep, Math.min(maxStep, target - currentY));
+}
