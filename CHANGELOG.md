@@ -1,5 +1,9 @@
 # Histórico
 
+## 1.27.191 — Candidata em preparação
+
+- Candidata não homologada; preencher entregas e evidências antes da publicação.
+
 ## 1.27.190 — Descarga elétrica encadeada do plasma
 
 - Após 10 s de carga, o plasma teleguiado acerta o alvo principal e pode
