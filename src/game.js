@@ -85,7 +85,7 @@ import {
 import { createAsteroidInterior } from './asteroid-interior.js';
 import { measurePilotHull, projectPilotHull } from './asteroid-course.js';
 import { createMarvinRival } from './marvin-rival.js';
-import { bossDepartureAt } from './boss-departure.js';
+import { bossDepartureAt, orbitalBossAltitude } from './boss-departure.js';
 import {
   europaBossMinimumCenterHeight,
   europaBossArenaHeight,
@@ -6212,15 +6212,25 @@ export function createGame({
             t.state,
           );
         }
+        const tacticalY =
+          launchPose.y +
+          (sectorIndex === 7 ? boss.userData.omegaPursuit.y : 0) +
+          (bossIntent ? (bossIntent.targetY - launchPose.y) * (meleePose.track ?? 0) : 0);
         boss.position.set(
           launchPose.x +
             (sectorIndex === 7 ? boss.userData.omegaPursuit.x : 0) +
             (bossIntent ? (bossIntent.targetX - launchPose.x) * (meleePose.track ?? 0) : 0),
           sectorIndex === 5
             ? europaBossArenaHeight(launchPose.y, boss.userData.europaMinimumCenterY)
-            : launchPose.y +
-                (sectorIndex === 7 ? boss.userData.omegaPursuit.y : 0) +
-                (bossIntent ? (bossIntent.targetY - launchPose.y) * (meleePose.track ?? 0) : 0),
+            : sectorIndex === 0 && orbitalLaunchSequence.snapshot().phase === 'orbit'
+              ? orbitalBossAltitude(
+                  boss.position.y,
+                  tacticalY,
+                  player.position.y,
+                  bossCombat.age,
+                  dt,
+                )
+              : tacticalY,
           sectorIndex === 5 ? europaBossArenaDepth(launchPose.z) : launchPose.z + meleePose.lunge,
         );
         // Use the same center for both inverse world frame and final camera
