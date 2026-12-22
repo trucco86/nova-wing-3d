@@ -1,24 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { orbitalBossAltitude } from '../src/boss-departure.js';
+import { orbitalBossPosition } from '../src/boss-departure.js';
 
-test('orbital boss preserves cinematic departure', () => {
-  assert.equal(orbitalBossAltitude(57, 10, 184, 3, 1 / 60), 10);
+const launch = { x: 0, y: 57 };
+test('orbital boss starts at hangar and arrives in front of pilot', () => {
+  const player = { x: 25, y: 184 };
+  assert.deepEqual(orbitalBossPosition(launch, { x: 0, y: 10 }, player, 0), launch);
+  assert.deepEqual(orbitalBossPosition(launch, { x: 0, y: 10 }, player, 3), player);
 });
-
-test('orbital boss converges at low, middle and high flight altitudes', () => {
-  for (const playerY of [0, 92, 184]) {
-    let y = 10;
-    for (let frame = 0; frame < 600; frame++) {
-      const next = orbitalBossAltitude(y, 10, playerY, 4, 1 / 60);
-      assert.ok(Math.abs(next - y) <= 32 / 60 + 1e-9);
-      y = next;
-    }
-    assert.ok(Math.abs(y - playerY) <= 18 + 1e-9);
+test('orbital boss stays in pilot corridor at all flight altitudes', () => {
+  for (const y of [0, 92, 184]) for (const x of [-29, 0, 29]) {
+    const pose = orbitalBossPosition(launch, { x: -100, y: -100 }, { x, y }, 4);
+    assert.ok(Math.abs(pose.x - x) <= 12);
+    assert.ok(Math.abs(pose.y - y) <= 8);
   }
 });
-
-test('orbital boss retains tactical movement inside the corridor', () => {
-  assert.equal(orbitalBossAltitude(90, 100, 92, 4, 1), 100);
-  assert.equal(orbitalBossAltitude(90, 100, 92, 4, 0), 90);
+test('orbital boss retains bounded tactical movement without altitude lag', () => {
+  assert.deepEqual(orbitalBossPosition(launch, { x: 5, y: 14 }, { x: 20, y: 184 }, 4), { x: 25, y: 188 });
 });

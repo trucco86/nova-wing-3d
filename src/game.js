@@ -85,7 +85,7 @@ import {
 import { createAsteroidInterior } from './asteroid-interior.js';
 import { measurePilotHull, projectPilotHull } from './asteroid-course.js';
 import { createMarvinRival } from './marvin-rival.js';
-import { bossDepartureAt, orbitalBossAltitude } from './boss-departure.js';
+import { bossDepartureAt, orbitalBossPosition } from './boss-departure.js';
 import {
   europaBossMinimumCenterHeight,
   europaBossArenaHeight,
@@ -6216,21 +6216,19 @@ export function createGame({
           launchPose.y +
           (sectorIndex === 7 ? boss.userData.omegaPursuit.y : 0) +
           (bossIntent ? (bossIntent.targetY - launchPose.y) * (meleePose.track ?? 0) : 0);
-        boss.position.set(
+        const tacticalX =
           launchPose.x +
-            (sectorIndex === 7 ? boss.userData.omegaPursuit.x : 0) +
-            (bossIntent ? (bossIntent.targetX - launchPose.x) * (meleePose.track ?? 0) : 0),
+          (sectorIndex === 7 ? boss.userData.omegaPursuit.x : 0) +
+          (bossIntent ? (bossIntent.targetX - launchPose.x) * (meleePose.track ?? 0) : 0);
+        const orbitalPose =
+          sectorIndex === 0 && orbitalLaunchSequence.snapshot().phase === 'orbit'
+            ? orbitalBossPosition(launchPose, { x: tacticalX, y: tacticalY }, player.position, bossCombat.age)
+            : null;
+        boss.position.set(
+          orbitalPose?.x ?? tacticalX,
           sectorIndex === 5
             ? europaBossArenaHeight(launchPose.y, boss.userData.europaMinimumCenterY)
-            : sectorIndex === 0 && orbitalLaunchSequence.snapshot().phase === 'orbit'
-              ? orbitalBossAltitude(
-                  boss.position.y,
-                  tacticalY,
-                  player.position.y,
-                  bossCombat.age,
-                  dt,
-                )
-              : tacticalY,
+            : orbitalPose?.y ?? tacticalY,
           sectorIndex === 5 ? europaBossArenaDepth(launchPose.z) : launchPose.z + meleePose.lunge,
         );
         // Use the same center for both inverse world frame and final camera
