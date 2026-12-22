@@ -67,6 +67,7 @@ export function chooseBossIntent({
   generators = [true, true],
   pilotPattern = null,
   previousKind = null,
+  flightCeiling = 52,
 }) {
   const options = MELEE[sector];
   const p = Math.max(1, Math.min(3, phase));
@@ -180,7 +181,7 @@ export function chooseBossIntent({
             : -1
       : 0;
   const targetX = Math.max(-95, Math.min(95, playerX));
-  const targetY = Math.max(-5, Math.min(52, playerY));
+  const targetY = Math.max(-5, Math.min(flightCeiling, playerY));
   return Object.freeze({
     kind,
     label: LABEL[kind],

@@ -6177,6 +6177,8 @@ export function createGame({
       let radarPlan = null;
       if (dynamicFlight && !boss.userData.sabotage) {
         const t = tactics();
+        const orbitalBossFlight =
+          sectorIndex === 0 && orbitalLaunchSequence.snapshot().phase === 'orbit';
         if (t.state === 'windup' && bossIntentCycle !== t.cycle) {
           bossIntent = chooseBossIntent({
             sector: sectorIndex,
@@ -6190,6 +6192,7 @@ export function createGame({
             generators: boss.userData.parts.map((part) => part.hp > 0),
             pilotPattern: pilotPatternReader.snapshot(),
             previousKind: bossIntent?.kind ?? null,
+            flightCeiling: orbitalBossFlight ? verticalFlightLimit() : undefined,
           });
           bossIntentCycle = t.cycle;
           bossMeleeResolved = false;
@@ -6220,15 +6223,14 @@ export function createGame({
           launchPose.x +
           (sectorIndex === 7 ? boss.userData.omegaPursuit.x : 0) +
           (bossIntent ? (bossIntent.targetX - launchPose.x) * (meleePose.track ?? 0) : 0);
-        const orbitalPose =
-          sectorIndex === 0 && orbitalLaunchSequence.snapshot().phase === 'orbit'
-            ? orbitalBossPosition(
-                launchPose,
-                { x: tacticalX, y: tacticalY },
-                player.position,
-                bossCombat.age,
-              )
-            : null;
+        const orbitalPose = orbitalBossFlight
+          ? orbitalBossPosition(
+              launchPose,
+              { x: tacticalX, y: tacticalY },
+              player.position,
+              bossCombat.age,
+            )
+          : null;
         boss.position.set(
           orbitalPose?.x ?? tacticalX,
           sectorIndex === 5
@@ -6313,6 +6315,7 @@ export function createGame({
                   boss.position.x +
                     (bossIntent.kind === 'reactor-vent' ? bossIntent.ventSide * 38 : 0),
                 originY: signatureOrigin?.y ?? boss.position.y,
+                flightCeiling: orbitalBossFlight ? verticalFlightLimit() : undefined,
               })
             : null;
         renderBossRadar(document, radarPlan);

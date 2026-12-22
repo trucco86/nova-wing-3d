@@ -1,8 +1,10 @@
 # Histórico
 
-## 1.27.191 — Candidata em preparação
+## 1.27.191 — Combate no plano orbital do piloto
 
-- Candidata não homologada; preencher entregas e evidências antes da publicação.
+- Rok emerge do hangar e intercepta o corredor de voo do piloto, sem exigir uma descida para alcançar o chefe.
+- Mira física e radar usam a altitude orbital real; ataques fixam o alvo na preparação e permitem esquiva.
+- CI completa e homologação visual pendentes.
 
 ## 1.27.190 — Descarga elétrica encadeada do plasma
 
