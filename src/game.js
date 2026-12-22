@@ -5600,7 +5600,7 @@ export function createGame({
               ? ['tank', 'motorcycle']
               : groundWave === 2
                 ? ['walker', 'armored-car']
-                : ['tank'];
+                : [['tank'], ['motorcycle'], ['armored-car'], ['walker']][(groundWave - 3) % 4];
           patrol.forEach((kind, index) => enemy(kind, { x: index === 0 ? lane : -lane }));
         } else {
           enemy(
