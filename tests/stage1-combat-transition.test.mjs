@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { harness } from './harness.mjs';
+import { fitOrbitalFormationLane } from '../src/stage-one-pacing.js';
 import { createBossCombat } from '../src/combat.js';
 import { reachSectorBoss, aimAtFirstGenerator } from './mission-scenarios.mjs';
 
@@ -140,4 +141,60 @@ test('assisted Super Boost still leads to populated high-altitude ascent and orb
   t.diagnostic(
     `ascent ${ascentContacts}, orbit ${orbitContacts}, pickups ${highPickups}, max gap ${maxGap}s`,
   );
+});
+
+test('orbital formations retain distinct lanes at the edges of the playable envelope', () => {
+  assert.deepEqual(
+    [-8, 0, 8].map((offset) => fitOrbitalFormationLane(50, offset, -50, 50, 8)),
+    [34, 42, 50],
+  );
+  assert.deepEqual(
+    [-8, 0, 8].map((offset) => fitOrbitalFormationLane(2, offset, 2, 180, 8)),
+    [2, 10, 18],
+  );
+  assert.equal(fitOrbitalFormationLane(20, 4, -50, 50, 8), 24);
+});
+
+test('aggressive pilot at the high portrait edge keeps receiving orbital patrols', (t) => {
+  const h = setup(t, { spawnEncounters: true, coarsePointer: true, seed: 7 });
+  h.window.innerWidth = 390;
+  h.window.innerHeight = 844;
+  h.window.emit('resize');
+  let maxGap = 0;
+  let gap = 0;
+  let contacts = 0;
+  const cycles = new Set();
+  let sawBossWarning = false;
+  for (let i = 0; i < 310; i++) {
+    const time = i * 0.5;
+    h.key('ArrowRight', time < 10);
+    h.key('ArrowUp', time < 12);
+    h.key('Space', i % 10 < 8);
+    h.game.collect('shield');
+    h.advance(0.5, 0.05);
+    const state = h.game.snapshot();
+    if (!h.elements.get('bossIncoming').hidden) {
+      sawBossWarning = true;
+      break;
+    }
+    if (state.orbitalLaunch.phase !== 'orbit' || state.cityDestruction.pacing.orbitAge < 5)
+      continue;
+    assert.ok(state.targets.filter((e) => e.kind === 'fighter').length <= 6);
+    if (state.fighterWave) cycles.add(state.fighterWave.cycle);
+    const reachable = state.targets.some(
+      (e) => e.kind === 'fighter' && e.z < -15 && e.z > -160 && Math.abs(e.y - state.player.y) < 28,
+    );
+    if (reachable) {
+      contacts++;
+      gap = 0;
+    } else {
+      gap += 0.5;
+      maxGap = Math.max(maxGap, gap);
+    }
+  }
+  assert.ok(sawBossWarning, 'the patrol director must not defer the boss indefinitely');
+  assert.ok(cycles.size >= 10, 'different authored formations keep arriving');
+  assert.ok(contacts >= 20, 'the aggressive pilot sees repeated contacts');
+  assert.ok(maxGap <= 6, 'longest orbital gap before warning: ' + maxGap);
+  t.diagnostic(`contacts ${contacts}, waves ${cycles.size}, max gap ${maxGap}s`);
 });

@@ -1,5 +1,11 @@
 # Histórico
 
+## 1.27.189 — Continuidade das patrulhas orbitais
+
+- Reforços aéreos rearmam a cadência existente quando a rota orbital está livre, sem criar spawns extras ou ultrapassar o limite de dificuldade.
+- Formações acomodam-se à área de voo mesmo nas extremidades da tela, reduzindo sobreposição e mantendo os alvos alcançáveis.
+- O trem, lançamento assistido, travessia, recuperação orbital e aviso do chefe preservam seus contratos. CI e homologação visual pendentes.
+
 ## 1.27.188 — Legibilidade da fase 1 e lançamento assistido
 
 - Objetivo orbital persistente desde a resolução do combate urbano, lançamento assistido após sete segundos e travessia atmosférica de 22 segundos com progresso visível.

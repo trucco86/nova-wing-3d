@@ -142,3 +142,12 @@ export function stageOneCombatDensity(
     maxActive,
   };
 }
+
+/** Fit a whole local formation into a flight lane rather than clipping every
+ * member on the pilot's boundary. The anchor follows the player, not the
+ * center of the map; only its small formation margin is reserved. */
+export function fitOrbitalFormationLane(anchor, offset, minimum, maximum, spread) {
+  const margin = Math.min(spread, (maximum - minimum) / 2);
+  const center = Math.max(minimum + margin, Math.min(maximum - margin, anchor));
+  return center + Math.max(-margin, Math.min(margin, offset));
+}
