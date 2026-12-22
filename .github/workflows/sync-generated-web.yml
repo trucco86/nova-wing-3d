@@ -103,6 +103,9 @@ jobs:
       - name: Prepare QA180 focused stage-one launch candidate
         if: github.ref_name == 'fix/qa180-stage1-clean-launch-main-20261123'
         run: npm run release:prepare -- 1.27.161
+      - name: Prepare orbital boss release metadata
+        if: github.ref_name == 'fix/stage1-boss-flight-plane'
+        run: npm run release:prepare -- 1.27.191
       - run: npm run format
       - run: npm run build
       - name: Validate non-QA180 candidates before sync
@@ -229,6 +232,7 @@ jobs:
           fi
           if [ "${GITHUB_REF_NAME}" = "fix/stage1-boss-flight-plane" ]; then
             git add -- src/game.js src/boss-departure.js tests/orbital-boss-altitude.test.mjs
+            git add -- package.json package-lock.json CHANGELOG.md ios/App/App.xcodeproj/project.pbxproj releases/v1.27.191.md
           fi
           if git diff --cached --quiet; then
             echo 'Generated web and scoped QA sources already synchronized.'
