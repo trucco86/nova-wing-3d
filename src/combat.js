@@ -28,6 +28,18 @@ export function createBossCombat(index = 0, burstSeconds = 0.3) {
       budget -= dealt;
       return dealt;
     },
+    // Bombs are already limited by discrete inventory; a saturated rapid-fire
+    // rate budget must not eat a consumable. The caller still checks armor.
+    spendBomb(amount) {
+      if (age < 3 || !Number.isFinite(amount) || amount <= 0) return 0;
+      return Math.min(amount, rate * 2.5);
+    },
+    spendOvercharge(amount) {
+      if (age < 3 || !Number.isFinite(amount) || amount <= 0) return 0;
+      const spent = Math.min(amount, chargeBudget * 1.8);
+      chargeBudget -= spent / 1.8;
+      return spent;
+    },
     spendSquadSpecial(amount) {
       if (age < 3 || !Number.isFinite(amount) || amount <= 0) return 0;
       const spent = Math.min(amount, specialBudget);

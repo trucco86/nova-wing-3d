@@ -1,0 +1,8 @@
+# Combate e transição orbital (1.27.187)
+
+- Web: munição consumível possui número físico dentro do botão de toque, sincronizado imediatamente a cada uso e na reposição. Desktop mantém os símbolos; zero continua visível no toque. Não alterar o inventário nativo.
+- Bombas web recebem dano maior contra subchefes e uma reserva independente do tiro comum contra chefes. Geradores, ângulos, proteção de entrada e exposição do núcleo continuam obrigatórios. Não furar blindagem ou ignorar a geometria.
+- Carga normal mantém medidor de 1,5 s e ganha potência web. Segurar pelo menos 10 s de simulação e soltar lança plasma elétrico teleguiado, mais potente, com indicador de prontidão. Homing persegue um alvo à frente; não teleporta o projétil nem ignora obstáculos. Raios visuais acompanham o orbe. Pausa, respawn e reinício cancelam a carga; nativo preservado.
+- Na fase 1, caças na atmosfera/órbita interceptam a altura e posição do piloto suavemente, mantendo formação e limites. Anéis e itens de pet seguem uma faixa próxima durante a transição, com deslocamentos variados e atração limitada; não são coletados automaticamente. O trem e Super Boost continuam protegidos.
+- Se o piloto levar mais que a duração nominal para alcançar a órbita, o encontro orbital conserva pelo menos 30 s de patrulhas e itens antes do chefe; a chegada nunca pula o subchefe ou o aviso do chefe. Outros setores e fixtures diretas não sofrem mudança de duração.
+- Regressões: bomba/HUD até zero e reposição; dano após esgotamento da reserva comum; carga normal vs >=10 s, homing e cancelamento; rota normal com espera no Boost, subidas e deslocamento lateral. Testar desktop/mobile e verificar caps de inimigos e render real. Sujeito a homologação humana.

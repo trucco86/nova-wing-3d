@@ -3913,14 +3913,14 @@ body.left-handed #touch {
   #bombTouch {
     position: relative;
   }
-  #bombTouch::after {
-    content: attr(data-count);
+  #bombTouchCount {
     position: absolute;
-    top: -6px;
-    right: -5px;
+    top: 2px;
+    right: 2px;
     display: grid;
-    width: 23px;
-    height: 23px;
+    pointer-events: none;
+    width: 18px;
+    height: 18px;
     place-items: center;
     border: 1px solid #f0afff;
     border-radius: 50%;
@@ -12040,4 +12040,33 @@ body.launch-cinematic #launchSkip:not([hidden]) {
 }
 #urbanSubbossMarker[hidden] {
   display: none !important;
+}
+
+/* Readable real ammunition count, including zero, above mobile control chrome. */
+@media (pointer: coarse) {
+  body.in-mission #touch .actions #bombTouch {
+    opacity: 0.88;
+  }
+  #bombTouchCount {
+    z-index: 2;
+    font-variant-numeric: tabular-nums;
+  }
+  #fireTouch[data-overcharge='true'] {
+    border-color: #f8f3ff !important;
+    box-shadow: 0 0 16px #a6e5ff !important;
+  }
+  #fireTouch[data-overcharge='true']::after {
+    content: '⚡ 10s';
+    position: absolute;
+    top: 5px;
+    left: 0;
+    right: 0;
+    color: #ffffff;
+    font-size: 10px;
+    pointer-events: none;
+  }
+}
+#chargeBar[data-overcharge='true'] {
+  background: #fff2b5;
+  box-shadow: 0 0 8px #9af5ff;
 }
