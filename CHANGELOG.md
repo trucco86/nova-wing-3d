@@ -1,5 +1,14 @@
 # Histórico
 
+## 1.27.190 — Descarga elétrica encadeada do plasma
+
+- Após 10 s de carga, o plasma teleguiado acerta o alvo principal e pode
+  descarregar raios reais para até três inimigos comuns próximos, com dano decrescente.
+- Os saltos respeitam alcance e obstrução, sem contornar blindagem de chefes
+  ou multiplicar acertos no mesmo alvo.
+- Raios em coordenadas do jogo reutilizam geometria e material; reinício
+  limpa o efeito. CI e homologação visual pendentes.
+
 ## 1.27.189 — Continuidade das patrulhas orbitais
 
 - Reforços aéreos rearmam a cadência existente quando a rota orbital está livre, sem criar spawns extras ou ultrapassar o limite de dificuldade.

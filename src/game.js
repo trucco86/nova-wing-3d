@@ -113,6 +113,7 @@ import {
   isGroundSector,
 } from './encounters.js';
 import { createMusic } from './audio.js';
+import { createPlasmaChainEffects, plasmaChainTargets } from './plasma-chain.js';
 import {
   stageOneEncounterWindows,
   stageOneCombatDensity,
@@ -2258,6 +2259,9 @@ export function createGame({
     depthWrite: false,
   });
   const scatterShotMaterial = glowMaterial('#ffba70', 3);
+  const plasmaChainEffects = dynamicFlight ? createPlasmaChainEffects(scene) : null;
+  let plasmaChainHits = 0;
+  let plasmaChainDamage = 0;
   function impact(position, dealt = 1, { bossHit = false, weak = false, heavy = false } = {}) {
     if (!dynamicFlight) return;
     const feedback = combatFeedback(dealt, { boss: bossHit, weak });
@@ -3324,6 +3328,9 @@ export function createGame({
         else if (arr === particles) particlePool.release(e);
         else dispose(e.o);
       }
+    plasmaChainEffects?.clear();
+    plasmaChainHits = 0;
+    plasmaChainDamage = 0;
     enemies = [];
     shots = [];
     hostile = [];
@@ -6720,18 +6727,62 @@ export function createGame({
           const weak = Math.abs(e.o.position.x - b.o.position.x) < 1.2;
           const effective =
             (b.damage ?? 2) * (b.scatter ? scatterDamageFactor(b.travelled ?? 0) : 1);
-          const dealt = damageEnemy(e, effective * (weak ? 2 : 1), b.element);
-          impact(
-            impactPoint(
-              previousShot,
-              b.o.position,
-              e.o.position.clone().add(new T.Vector3(0, e.hitY, 0)),
-              e.half,
-            ),
-            dealt,
-            { weak: weak && dealt > 0, heavy: b.source?.startsWith('mecha-') },
+          const contact = impactPoint(
+            previousShot,
+            b.o.position,
+            e.o.position.clone().add(new T.Vector3(0, e.hitY, 0)),
+            e.half,
           );
+          const dealt = damageEnemy(e, effective * (weak ? 2 : 1), b.element);
+          impact(contact, dealt, {
+            weak: weak && dealt > 0,
+            heavy: b.source?.startsWith('mecha-'),
+          });
           b.pierced.add(e);
+          if (b.overcharged && b.life > 0 && !b.plasmaChainSpent && dealt > 0 && !boss) {
+            b.plasmaChainSpent = true;
+            // Reuse the ordinary collision & damage path: the discharge cannot
+            // damage elites or tunnel through solid structures.
+            const candidates = enemies
+              .filter(
+                (target) =>
+                  !target.dead &&
+                  !target.elite &&
+                  !b.pierced.has(target) &&
+                  target.o.position.z < player.position.z - 4,
+              )
+              .map((target) => ({
+                id: target,
+                position: target.o.position.clone().add(new T.Vector3(0, target.hitY, 0)),
+              }));
+            const visible = (from, to) =>
+              !projectileOccluded(from, to) &&
+              !(
+                sectorIndex === 0 &&
+                world.cityRoadActive() &&
+                world
+                  .cityHazards()
+                  .some(
+                    (hazard) =>
+                      hazard.active &&
+                      hazard.solid &&
+                      crossesSolid(from, to, hazard.center, hazard.half, 0.2),
+                  )
+              );
+            const links = visible(previousShot, contact)
+              ? plasmaChainTargets(contact, candidates, b.damage, visible)
+              : [];
+            for (const link of links) {
+              b.pierced.add(link.id);
+              const healthBefore = Math.max(0, link.id.life);
+              const damage = damageEnemy(link.id, link.damage, 'electric');
+              if (damage <= 0) continue;
+              plasmaChainHits++;
+              plasmaChainDamage += Math.min(healthBefore, damage);
+              plasmaChainEffects?.emit(link.from, link.to);
+              impact(link.to, damage);
+            }
+          }
           if (b.element !== 'void') b.life = 0;
           if (e.life <= 0) kill(e);
           break;
@@ -7243,6 +7294,7 @@ export function createGame({
         );
         f.position.z = 2.3 + 1.7 * f.scale.y;
       }
+      plasmaChainEffects?.update(dt);
       for (let i = particles.length - 1; i >= 0; i--) {
         let p = particles[i];
         p.life -= dt;
@@ -7657,6 +7709,11 @@ export function createGame({
       shotPower: shots[0]?.damage ?? 0,
       chargedPower: shots.find((s) => s.charged)?.damage ?? 0,
       overchargedShots: shots.filter((s) => s.overcharged).length,
+      plasmaChain: {
+        hits: plasmaChainHits,
+        damage: plasmaChainDamage,
+        activeArcs: plasmaChainEffects?.snapshot() ?? 0,
+      },
       chargeHeldSeconds,
       shotDirections: shots.filter((b) => b.v).map((b) => b.v.toArray()),
       hostilePositions: hostile
@@ -8055,6 +8112,7 @@ export function createGame({
       particlePool.clear();
       player.userData.flames.forEach((f) => f.material.dispose());
       cockpit?.destroy();
+      plasmaChainEffects?.destroy();
       plasmaArcGeometry.dispose();
       plasmaArcMaterial.dispose();
       shotMaterials.forEach((m) => m.dispose());
