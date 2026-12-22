@@ -50,3 +50,70 @@ test('visible bombs and 10-second plasma readiness use real keyboard or mobile c
   await page.screenshot({ path: info.outputPath('plasma-released.png') });
   expect(errors).toEqual([]);
 });
+
+test('orbital patrols remain reachable after aggressive fire at the flight limits', async ({
+  page,
+}, info) => {
+  test.setTimeout(180000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  if (info.project.name === 'mobile') await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/__dynamic.html?sector=0&encounters=1&citySetpieces=1&seed=7');
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('ArrowUp');
+  let gap = 0;
+  let maxGap = 0;
+  let contacts = 0;
+  let warning = false;
+  let screenshotTaken = false;
+  const cycles = new Set();
+  for (let i = 0; i < 310; i++) {
+    if (i === 20) await page.keyboard.up('ArrowRight');
+    if (i === 24) await page.keyboard.up('ArrowUp');
+    if (i % 10 === 0) await page.keyboard.down('Space');
+    if (i % 10 === 8) await page.keyboard.up('Space');
+    const sample = await page.evaluate(() => {
+      const { game, advance } = window.fixture;
+      game.collect('shield');
+      advance(0.5, { renderAfter: false });
+      const state = game.snapshot();
+      return {
+        warning: !document.getElementById('bossIncoming').hidden,
+        combat: state.orbitalLaunch.phase === 'orbit' && state.cityDestruction.pacing.orbitAge >= 5,
+        count: state.targets.filter((e) => e.kind === 'fighter').length,
+        cycle: state.fighterWave?.cycle,
+        reachable: state.targets.some(
+          (e) =>
+            e.kind === 'fighter' && e.z < -15 && e.z > -160 && Math.abs(e.y - state.player.y) < 28,
+        ),
+      };
+    });
+    if (sample.warning) {
+      warning = true;
+      break;
+    }
+    if (!sample.combat) continue;
+    expect(sample.count).toBeLessThanOrEqual(6);
+    if (sample.cycle !== undefined) cycles.add(sample.cycle);
+    if (sample.reachable) {
+      contacts++;
+      gap = 0;
+      if (!screenshotTaken && contacts >= 5) {
+        await page.evaluate(() => window.fixture.advance(0));
+        await page.screenshot({ path: info.outputPath('orbital-patrol-at-flight-limits.png') });
+        screenshotTaken = true;
+      }
+    } else {
+      gap += 0.5;
+      maxGap = Math.max(maxGap, gap);
+    }
+  }
+  await page.keyboard.up('Space');
+  expect(warning).toBe(true);
+  expect(contacts).toBeGreaterThanOrEqual(20);
+  expect(cycles.size).toBeGreaterThanOrEqual(10);
+  expect(maxGap).toBeLessThanOrEqual(6);
+  expect(screenshotTaken).toBe(true);
+  expect(errors).toEqual([]);
+});

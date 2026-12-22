@@ -113,7 +113,11 @@ import {
   isGroundSector,
 } from './encounters.js';
 import { createMusic } from './audio.js';
-import { stageOneEncounterWindows, stageOneCombatDensity } from './stage-one-pacing.js';
+import {
+  stageOneEncounterWindows,
+  stageOneCombatDensity,
+  fitOrbitalFormationLane,
+} from './stage-one-pacing.js';
 import { configurePlaybackAudioSession } from './audio-session.js';
 import { loadSettings, storeSettings, readSettings, uiText } from './ui-preferences.js';
 import { createHapticFeedback } from './haptic-feedback.js';
@@ -2591,21 +2595,36 @@ export function createGame({
         kind === 'subboss' ||
         (orbitalLaunchSequence.snapshot().phase === 'orbit' && ['rival', 'base'].includes(kind)));
     const cityAnchor = urbanContact ? new T.Vector2(player.position.x, player.position.y) : null;
+    // Apply the fitted lane only to new orbital formations, so fighters
+    // already crossing the atmosphere never snap to a new coordinate.
+    const orbitFormation =
+      tacticalFighter && urbanContact && orbitalLaunchSequence.snapshot().phase === 'orbit';
+    const orbitalSpread = clamp(camera.aspect * 24, 8, 18);
     o.position.set(
-      urbanContact
-        ? clamp(
-            cityAnchor.x + (kind === 'subboss' ? 0 : clamp(x, -15, 15)),
+      orbitFormation
+        ? fitOrbitalFormationLane(
+            cityAnchor.x,
+            clamp(x, -15, 15),
             -flightLimit(),
             flightLimit(),
+            orbitalSpread,
           )
-        : x,
-      urbanContact
-        ? clamp(
-            cityAnchor.y + (kind === 'subboss' ? 4 : clamp(y - 22, -8, 10)),
-            2,
-            verticalFlightLimit(),
-          )
-        : y,
+        : urbanContact
+          ? clamp(
+              cityAnchor.x + (kind === 'subboss' ? 0 : clamp(x, -15, 15)),
+              -flightLimit(),
+              flightLimit(),
+            )
+          : x,
+      orbitFormation
+        ? fitOrbitalFormationLane(cityAnchor.y, y - 18, 2, verticalFlightLimit(), 8)
+        : urbanContact
+          ? clamp(
+              cityAnchor.y + (kind === 'subboss' ? 4 : clamp(y - 22, -8, 10)),
+              2,
+              verticalFlightLimit(),
+            )
+          : y,
       tacticalFighter ? arrivalFighterDepth(sectorIndex, assignedSlot?.arrivalIndex) : -200,
     );
     if (assignedSlot?.europaBreach)
@@ -2670,6 +2689,7 @@ export function createGame({
       europaBreach: assignedSlot?.europaBreach ?? null,
       subbossTactic,
       cityAnchor,
+      orbitFormation,
       attackGlow,
       x,
       y,
@@ -5362,6 +5382,18 @@ export function createGame({
         firstSubbossQuiet(sectorIndex, elapsed, current().duration)) ||
       cityPacing.subbossIntroQuiet;
     const quietCityWreck = cityPacing.exclusiveTransit;
+    // A skilled pilot may clear a whole formation before it even reaches the
+    // camera. Re-arm the existing director earlier only during active orbit;
+    // do not bypass cadence/cap logic, elite encounters or the boss warning.
+    if (
+      scriptedUrbanSubboss &&
+      cityPacing.orbitAge !== null &&
+      !quietCityWreck &&
+      encounterWindow &&
+      !enemies.some((e) => !e.dead && !e.ground && e.o.position.z < -15)
+    ) {
+      spawnCd = Math.min(spawnCd, 1.1);
+    }
     if (quietFirstSubboss) spawnCd = Math.max(2.4, spawnCd);
     if (
       spawnEncounters &&
@@ -5855,12 +5887,29 @@ export function createGame({
         );
         if (urbanContact) {
           const lateral = clamp(camera.aspect * 32, 10, 22);
-          e.o.position.x = clamp(
-            e.cityAnchor.x + clamp(motion.x, -lateral, lateral),
-            -flightLimit(),
-            flightLimit(),
-          );
-          e.o.position.y = clamp(e.cityAnchor.y + 4 + motion.y, 2, verticalFlightLimit());
+          if (e.orbitFormation) {
+            e.o.position.x = fitOrbitalFormationLane(
+              e.cityAnchor.x,
+              motion.x,
+              -flightLimit(),
+              flightLimit(),
+              clamp(camera.aspect * 24, 8, 18),
+            );
+            e.o.position.y = fitOrbitalFormationLane(
+              e.cityAnchor.y,
+              4 + motion.y,
+              2,
+              verticalFlightLimit(),
+              8,
+            );
+          } else {
+            e.o.position.x = clamp(
+              e.cityAnchor.x + clamp(motion.x, -lateral, lateral),
+              -flightLimit(),
+              flightLimit(),
+            );
+            e.o.position.y = clamp(e.cityAnchor.y + 4 + motion.y, 2, verticalFlightLimit());
+          }
         } else {
           e.o.position.x = motion.x;
           e.o.position.y = motion.y;
