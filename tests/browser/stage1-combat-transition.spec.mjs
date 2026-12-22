@@ -117,3 +117,57 @@ test('orbital patrols remain reachable after aggressive fire at the flight limit
   expect(screenshotTaken).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('electric overcharge creates a real chained hit and visible world-space lightning', async ({
+  page,
+}, info) => {
+  test.setTimeout(180000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/__dynamic.html?sector=0&encounters=1&citySetpieces=1&seed=7');
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  let chained = null;
+  for (let attempt = 0; attempt < 10 && !chained; attempt++) {
+    await page.keyboard.down('Space');
+    await page.evaluate(() => {
+      const { game, advance } = window.fixture;
+      for (let i = 0; i < 20; i++) {
+        game.collect('shield');
+        advance(0.5, { renderAfter: false });
+      }
+      advance(0.1, { renderAfter: false });
+    });
+    await page.keyboard.up('Space');
+    chained = await page.evaluate(() => {
+      const { game, advance } = window.fixture;
+      for (let i = 0; i < 80; i++) {
+        game.collect('shield');
+        advance(0.05, { renderAfter: false });
+        const state = game.snapshot();
+        if (state.plasmaChain.hits > 0 && state.plasmaChain.activeArcs > 0) {
+          advance(0);
+          return state.plasmaChain;
+        }
+      }
+      return null;
+    });
+  }
+  expect(chained, 'the released overcharge must actually damage nearby enemies').not.toBeNull();
+  expect(chained.hits).toBeLessThanOrEqual(3);
+  expect(chained.damage).toBeGreaterThan(0);
+  expect(chained.activeArcs).toBeGreaterThan(0);
+  await page.screenshot({ path: info.outputPath('overcharge-chain-lightning.png') });
+  await page.keyboard.press('KeyP');
+  await page.evaluate(() => window.fixture.advance(1));
+  expect((await page.evaluate(() => window.fixture.game.snapshot())).plasmaChain).toEqual(chained);
+  await page.evaluate(() => {
+    window.fixture.game.start(true);
+    window.fixture.advance(0);
+  });
+  expect((await page.evaluate(() => window.fixture.game.snapshot())).plasmaChain).toEqual({
+    hits: 0,
+    damage: 0,
+    activeArcs: 0,
+  });
+  expect(errors).toEqual([]);
+});
