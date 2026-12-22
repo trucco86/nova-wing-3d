@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { ORBITAL_LAUNCH } from '../../src/orbital-launch.js';
 
 test('stage-one falling billboard forces an actual dodge; empty flank remains free', async ({
   page,
@@ -58,10 +59,14 @@ test('Earth ascent shows varied drifting debris and a brief recognizable ISS orb
   let state = await page.evaluate(() => window.fixture.game.snapshot());
   expect(state.orbitalLaunch.phase).toBe('atmosphere');
 
-  state = await page.evaluate(() => {
-    window.fixture.advance(21);
+  // The ascent was shortened to 22s. Sample the middle of the real climb
+  // rather than using the former 21s offset (which now reaches the ISS).
+  state = await page.evaluate((duration) => {
+    const elapsed = window.fixture.game.snapshot().orbitalLaunch.atmosphereSeconds;
+    window.fixture.advance(Math.max(0, duration / 2 - elapsed));
     return window.fixture.game.snapshot();
-  });
+  }, ORBITAL_LAUNCH.atmosphericSeconds);
+  expect(state.orbitalLaunch.phase).toBe('atmosphere');
   expect(state.orbitalAscentCinematic).toBeTruthy();
   expect(state.orbitalAscentCinematic.iss).toBe(false);
   const debris = state.orbitalAscentCinematic.fragments;
@@ -71,10 +76,12 @@ test('Earth ascent shows varied drifting debris and a brief recognizable ISS orb
     path: info.outputPath('ascent-diverse-debris-' + info.project.name + '.png'),
   });
 
-  state = await page.evaluate(() => {
-    window.fixture.advance(10);
+  state = await page.evaluate((duration) => {
+    const elapsed = window.fixture.game.snapshot().orbitalLaunch.atmosphereSeconds;
+    window.fixture.advance(Math.max(0, duration + 0.1 - elapsed));
     return window.fixture.game.snapshot();
-  });
+  }, ORBITAL_LAUNCH.atmosphericSeconds);
+  expect(state.orbitalLaunch.phase).toBe('orbit');
   expect(state.orbitalAscentCinematic.iss).toBe(true);
   expect(state.orbitalAscentCinematic.issSeconds).toBeLessThan(6.5);
   await page.screenshot({ path: info.outputPath('iss-over-earth-' + info.project.name + '.png') });

@@ -29,3 +29,15 @@ de malhas escaladas, distorcendo as proporções.
 - Preservar melhorias de combate da 1.27.187. Validar manual/assistido,
   subchefe, pausa/reinício, colisão, HUD mobile/desktop e capturas reais.
   Medir desempenho em navegador/aparelho antes de declarar ganho de FPS.
+
+## Validação de navegador da transição
+
+- A estação espacial deve estar ausente no meio da travessia, quando os
+  destroços variados ainda são visíveis; deve aparecer na chegada à órbita
+  e desaparecer após sua passagem de até 6,5 s. Validar pelo relógio real de
+  atmosfera (22 s), não pelos offsets da travessia anterior.
+- Na fixture sem setpieces urbanos, observar a ignição assistida e o consumo
+  real da carga antes do encontro não roteirizado. Depois da retirada, exigir
+  órbita concluída, ausência de prêmio de elite e acesso ao chefe final.
+  A campanha com setpieces continua requerendo resolução do subchefe antes
+  da ignição, conforme o contrato acima.

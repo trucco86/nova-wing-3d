@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { SECTORS } from '../../src/campaign.js';
+import { ORBITAL_LAUNCH } from '../../src/orbital-launch.js';
 
 test('Options starts in Normal and changes actual damage without persisting the mode', async ({
   page,
@@ -67,7 +68,7 @@ test('unscripted first subboss remains visible with a protected opening and quie
   expect(runtimeErrors).toEqual([]);
 });
 
-test('unscripted city subboss retreats without rewards or blocking the orbital boss', async ({
+test('unscripted first subboss retreats without rewards or blocking the orbital boss', async ({
   page,
 }, info) => {
   test.setTimeout(180000);
@@ -76,6 +77,30 @@ test('unscripted city subboss retreats without rewards or blocking the orbital b
   await page.goto('/__dynamic.html?sector=0&encounters=1&citySetpieces=0');
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
   const arrival = SECTORS[0].duration * 0.22;
+  // Disabling city setpieces intentionally removes the authored urban gate.
+  // Observe the new assisted launch before the unscripted encounter instead
+  // of trying to start another manual launch after its retreat.
+  const launch = await page.evaluate(() => {
+    const { game, advance } = window.fixture;
+    let sawBoost = false;
+    let sawAssist = false;
+    for (let i = 0; i < 90; i++) {
+      const current = game.snapshot().orbitalLaunch;
+      sawBoost ||= current.phase === 'boost';
+      sawAssist ||= current.assistActive;
+      if (current.phase === 'atmosphere') {
+        advance(0);
+        return { sawBoost, sawAssist, state: game.snapshot() };
+      }
+      game.collect('shield');
+      advance(0.5, { renderAfter: false });
+    }
+    throw new Error('Assisted ignition never entered the atmosphere');
+  });
+  expect(launch.sawBoost).toBe(true);
+  expect(launch.sawAssist).toBe(true);
+  expect(launch.state.orbitalLaunch.phase).toBe('atmosphere');
+  expect(launch.state.orbitalLaunch.exhaustedAt).toBeLessThanOrEqual(5);
   const engaged = await page.evaluate((target) => {
     const maxSteps = Math.ceil(target * 2) + 16;
     for (let i = 0; i < maxSteps; i++) {
@@ -134,12 +159,11 @@ test('unscripted city subboss retreats without rewards or blocking the orbital b
   expect(escaped.boss).toBe(false);
   await expect(page.locator('#subHUD')).toBeHidden();
 
-  await page.keyboard.down('Shift');
-  await page.evaluate(() => window.fixture.advance(3.6));
-  await page.keyboard.up('Shift');
-  expect((await page.evaluate(() => window.fixture.game.snapshot())).orbitalLaunch.phase).toBe(
-    'atmosphere',
-  );
+  // The assisted climb must finish by this point, without skipping its
+  // atmospheric duration or requiring a second BOOST after the retreat.
+  expect(escaped.orbitalLaunch.phase).toBe('orbit');
+  expect(escaped.orbitalLaunch.complete).toBe(true);
+  expect(escaped.orbitalLaunch.atmosphereSeconds).toBe(ORBITAL_LAUNCH.atmosphericSeconds);
   const completed = await page.evaluate((duration) => {
     // Keep original 0.05s physics steps, pickup and boss assertions, but
     // stop with useful diagnostics rather than an unbounded Playwright hang.
