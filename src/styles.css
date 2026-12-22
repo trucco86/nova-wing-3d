@@ -9608,7 +9608,7 @@ body.in-mission.city-bright #vignette {
   background: linear-gradient(#10284424, transparent 24%, transparent 80%, #0a173c40);
 }
 
-/* City 3.4: fleeting upper-edge orbital alert; no persistent screen-blocking card. */
+/* Orbital objective: persistent compact upper-edge status, never covers play lane. */
 body.in-mission #hudNotices > #launchBoostNotice {
   position: relative !important;
   inset: auto !important;
@@ -9626,7 +9626,7 @@ body.in-mission #hudNotices > #launchBoostNotice {
   background: #32270be8;
   border: 1px solid #ffda76;
   border-radius: 7px;
-  font: 800 10px/1.3 sans-serif;
+  font: 800 12px/1.3 sans-serif;
   letter-spacing: 0.025em;
   text-align: center;
   text-shadow: none;
@@ -9642,17 +9642,17 @@ body.in-mission #hudNotices > #launchBoostNotice strong {
   font: inherit;
 }
 body.in-mission #hudNotices > #launchBoostNotice span {
-  font: 600 9px/1.3 sans-serif;
+  font: 600 11px/1.3 sans-serif;
 }
 @media (max-width: 550px) {
   body.in-mission #hudNotices > #launchBoostNotice {
     flex-direction: column;
     gap: 1px;
     padding: 3px 8px;
-    font-size: 9px;
+    font-size: 11px;
   }
   body.in-mission #hudNotices > #launchBoostNotice span {
-    font-size: 8px;
+    font-size: 10px;
   }
 }
 

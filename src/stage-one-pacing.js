@@ -1,3 +1,5 @@
+import { ORBITAL_LAUNCH } from './orbital-launch.js';
+
 // Stage-one scripted pacing. Keep launch physics untouched: this policy only
 // decides when unrelated enemies may enter the authored city/train corridor
 // and when orbital combat can start AFTER the player completed Super Boost.
@@ -49,7 +51,7 @@ export function stageOneEncounterWindows(
   const ascentCombat =
     inAtmosphere &&
     atmosphereSeconds >= STAGE_ONE_PACING.ascentCombatAfterSeconds &&
-    atmosphereSeconds < 35;
+    atmosphereSeconds < ORBITAL_LAUNCH.atmosphericSeconds - 3;
   const subbossIntro =
     active &&
     launchPhase === 'city' &&

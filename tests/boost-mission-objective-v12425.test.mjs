@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { harness } from './harness.mjs';
 
-test('first-sector BOOST objective stays in the top HUD until the required boost is exhausted', (t) => {
+test('first-sector objective stays in the top HUD until reaching orbit', (t) => {
   const h = harness({ spawnEncounters: false });
   t.after(() => h.close());
   h.game.start();
@@ -16,6 +16,37 @@ test('first-sector BOOST objective stays in the top HUD until the required boost
   h.key('ShiftLeft');
   h.advance(4);
   assert.equal(h.game.snapshot().orbitalLaunch.phase, 'atmosphere');
-  assert.equal(alert.hidden, true, 'prompt clears automatically after required boost');
+  assert.equal(alert.hidden, false, 'ascent status persists until orbit');
+  assert.match(h.elements.get('launchBoostDetail').textContent, /ÓRBITA EM/);
   assert.equal(boost.classList.contains('launch-required'), false);
+  h.key('ShiftLeft', false);
+  h.advance(22.1);
+  assert.equal(h.game.snapshot().orbitalLaunch.phase, 'orbit');
+  assert.equal(alert.hidden, true);
+});
+
+test('no input triggers real assisted ignition after seven seconds; pause and restart preserve the contract', (t) => {
+  const h = harness({ spawnEncounters: false });
+  t.after(() => h.close());
+  h.game.start();
+  h.advance(28.8);
+  const before = h.game.snapshot().orbitalLaunch;
+  assert.equal(before.phase, 'boost');
+  assert.equal(before.assistActive, false);
+  h.game.pause();
+  h.advance(10);
+  assert.deepEqual(h.game.snapshot().orbitalLaunch, before);
+  h.game.pause();
+  h.advance(0.4);
+  assert.equal(h.game.snapshot().orbitalLaunch.assistActive, true);
+  assert.equal(h.elements.get('launchBoostTitle').textContent, 'LANÇAMENTO ASSISTIDO');
+  h.advance(3.6);
+  const climbing = h.game.snapshot().orbitalLaunch;
+  assert.equal(climbing.phase, 'atmosphere');
+  assert.ok(climbing.exhaustedAt <= 5);
+  h.advance(22.1);
+  assert.equal(h.game.snapshot().orbitalLaunch.phase, 'orbit');
+  h.game.start();
+  assert.equal(h.game.snapshot().orbitalLaunch.phase, 'city');
+  assert.equal(h.game.snapshot().orbitalLaunch.assistActive, false);
 });

@@ -89,26 +89,24 @@ test('10 simulated seconds unlock only the electric homing plasma; pause cancels
   assert.equal(h.game.snapshot().overchargedShots, 0);
 });
 
-test('late real Super Boost still leads to populated high-altitude ascent and orbit', (t) => {
+test('assisted Super Boost still leads to populated high-altitude ascent and orbit', (t) => {
   const h = setup(t, { spawnEncounters: true, coarsePointer: true });
   h.window.innerWidth = 390;
   h.window.innerHeight = 844;
   h.window.emit('resize');
-  // Let the authored city subboss retreat, then deliberately wait for Boost
-  // beyond the old absolute timeline. Keep the pilot alive, never mutate time.
+  // Let the authored city subboss retreat, then wait for assisted ignition.
+  // Keep the pilot alive, never mutate time.
   const advance = (seconds) => {
     for (let i = 0; i < seconds; i++) {
       h.game.collect('shield');
       h.advance(1, 0.1);
     }
   };
-  advance(147);
+  for (let i = 0; i < 60 && h.game.snapshot().orbitalLaunch.phase === 'city'; i++) advance(1);
   assert.equal(h.game.snapshot().orbitalLaunch.phase, 'boost');
   h.key('ArrowUp');
-  h.key('ShiftLeft');
-  advance(4);
+  for (let i = 0; i < 12 && h.game.snapshot().orbitalLaunch.phase === 'boost'; i++) advance(1);
   h.key('ArrowUp', false);
-  h.key('ShiftLeft', false);
   assert.equal(h.game.snapshot().orbitalLaunch.phase, 'atmosphere');
   assert.ok(h.game.snapshot().player.y > 70);
   let ascentContacts = 0;
@@ -124,7 +122,7 @@ test('late real Super Boost still leads to populated high-altitude ascent and or
     const reachable = fighters.some((e) => Math.abs(e.y - state.player.y) < 28);
     if (state.orbitalLaunch.phase === 'atmosphere' && reachable) ascentContacts++;
     if (state.orbitalLaunch.phase === 'orbit' && state.cityDestruction.pacing.orbitAge >= 6) {
-      assert.equal(state.boss, false, 'minimum orbit approach survives slow launch');
+      assert.equal(state.boss, false, 'minimum orbit approach survives assisted launch');
       if (reachable) {
         orbitContacts++;
         gap = 0;

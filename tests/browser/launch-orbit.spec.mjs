@@ -27,7 +27,7 @@ test('sector 1 needs BOOST depletion, then spends time climbing above the city',
   expect(exhausted.orbitalLaunch.exhaustedAt).toBeLessThanOrEqual(5);
   await page.screenshot({ path: info.outputPath('launch-boost-depleted.png') });
 
-  await page.evaluate(() => window.fixture.advance(19));
+  await page.evaluate(() => window.fixture.advance(11));
   const sky = await page.evaluate(() => window.fixture.game.snapshot());
   expect(sky.orbitalLaunch.phase).toBe('atmosphere');
   expect(sky.route.ascent).toBeGreaterThan(0.5);
@@ -35,7 +35,7 @@ test('sector 1 needs BOOST depletion, then spends time climbing above the city',
   await expect(page.locator('#routeLabel')).toContainText('ATMOSFERA');
   await page.screenshot({ path: info.outputPath('launch-through-atmosphere.png') });
 
-  await page.evaluate(() => window.fixture.advance(20));
+  await page.evaluate(() => window.fixture.advance(12));
   const orbit = await page.evaluate(() => window.fixture.game.snapshot());
   expect(orbit.orbitalLaunch.phase).toBe('orbit');
   expect(orbit.orbitalLaunch.complete).toBe(true);

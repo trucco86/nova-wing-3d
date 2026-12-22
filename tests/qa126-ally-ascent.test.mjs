@@ -54,8 +54,8 @@ test('ascent fighter waves do not interfere with the train or mandatory boost', 
   assert.equal(get('atmosphere', 7.9).ascentCombat, false);
   assert.equal(get('atmosphere', 8).ascentCombat, true);
   assert.equal(get('atmosphere', 20).exclusiveTransit, true);
-  assert.equal(get('atmosphere', 34.9).ascentCombat, true);
-  assert.equal(get('atmosphere', 35).ascentCombat, false);
+  assert.equal(get('atmosphere', 18.9).ascentCombat, true);
+  assert.equal(get('atmosphere', 19).ascentCombat, false);
   assert.equal(stageOneEncounterWindows(45, 'atmosphere', null, false, 18).ascentCombat, false);
 });
 

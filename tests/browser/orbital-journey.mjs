@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { SECTORS } from '../../src/campaign.js';
+import { ORBITAL_LAUNCH } from '../../src/orbital-launch.js';
 
 /** Advance the playable first-sector challenge with real keyboard BOOST input.
  * This helper never mutates the mission's internal launch or boss state.
@@ -29,10 +30,10 @@ export async function completeOrbitalLaunch(page) {
     expect(state.orbitalLaunch.exhaustedAt).toBeLessThanOrEqual(5);
   }
   if (state.orbitalLaunch.phase === 'atmosphere') {
-    await page.evaluate(() => {
+    await page.evaluate((duration) => {
       const elapsed = window.fixture.game.snapshot().orbitalLaunch.atmosphereSeconds;
-      window.fixture.advance(Math.max(0, 38.2 - elapsed));
-    });
+      window.fixture.advance(Math.max(0, duration + 0.2 - elapsed));
+    }, ORBITAL_LAUNCH.atmosphericSeconds);
   }
   state = await page.evaluate(() => window.fixture.game.snapshot());
   expect(state.orbitalLaunch.phase).toBe('orbit');

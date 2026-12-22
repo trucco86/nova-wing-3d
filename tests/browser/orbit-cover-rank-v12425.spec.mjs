@@ -71,6 +71,7 @@ test('first stage shows persistent boost instruction only in the upper HUD', asy
   await page.keyboard.down('Shift');
   await page.evaluate(() => window.fixture.advance(3.6));
   await page.keyboard.up('Shift');
-  await expect(notice).toBeHidden();
+  await expect(notice).toContainText('ÓRBITA EM');
+  await expect(notice).toBeVisible();
   await expect(page.locator('#boostTouch')).not.toHaveClass(/launch-required/);
 });

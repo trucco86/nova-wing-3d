@@ -1,5 +1,12 @@
 # Histórico
 
+## 1.27.188 — Legibilidade da fase 1 e lançamento assistido
+
+- Objetivo orbital persistente desde a resolução do combate urbano, lançamento assistido após sete segundos e travessia atmosférica de 22 segundos com progresso visível.
+- Elimina a seta fixa e indica o perigo diretamente no maglev avariado, preservando a passagem e os hitboxes.
+- Destroços com cabine, portas, faróis, propulsores, lajes e janelas proporcionais. Corrige transformação acumulada dos fragmentos da fachada.
+- Candidata sujeita a CI completa e homologação funcional/visual.
+
 ## 1.27.187 — Candidata em preparação
 
 - Contagem real de bombas no controle de toque, dano dedicado contra chefes e subchefes com durabilidade preservada.

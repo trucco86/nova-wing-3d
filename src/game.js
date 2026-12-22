@@ -67,7 +67,7 @@ import {
 } from './flight.js';
 import { resolveCitySolidContact } from './city-collision.js';
 import { createObstacleShipResolver } from './obstacle-ship-contact.js';
-import { createOrbitalLaunch } from './orbital-launch.js';
+import { createOrbitalLaunch, ORBITAL_LAUNCH } from './orbital-launch.js';
 import { initialJourney, advanceJourney, journeyPhaseAt } from './stage-journey.js';
 import { saturnObstacleKindAt } from './saturn-ring-passage.js';
 import { advanceOmegaRearResponse, chaseOmegaOffset } from './omega-hunt.js';
@@ -785,7 +785,6 @@ export function createGame({
     dashSide = 1,
     boosting = false,
     boostNeedsRelease = false,
-    orbitalAlertElapsed = 0,
     bossHp = 200,
     bossCd = 0,
     msgTime = 0,
@@ -1638,7 +1637,6 @@ export function createGame({
     setIntermissionUI(false);
     document.body.classList.remove('ranking-intermission');
     orbitalLaunchSequence.reset();
-    orbitalAlertElapsed = 0;
     reflexBoost.reset();
     heroEffects.reset();
     $('launchBoostNotice').hidden = true;
@@ -4584,7 +4582,10 @@ export function createGame({
         stick.y;
     rollHeld =
       !robotMode && (rollPointerId !== null || [...rollKeys].some((code) => keys.has(code)));
-    const boostHeld = boostRequested();
+    const orbitalAssist =
+      dynamicFlight && sectorIndex === 0 && orbitalLaunchSequence.snapshot().assistActive;
+    const boostHeld = boostRequested() || orbitalAssist;
+    if (orbitalAssist && energy > 5) boostNeedsRelease = false;
     if (!boostHeld) boostNeedsRelease = false;
     if (boostHeld && energy <= 5 && !boostNeedsRelease) {
       boostNeedsRelease = true;
@@ -4639,11 +4640,38 @@ export function createGame({
       });
       const boostGuide = $('launchBoostNotice');
       const needsBoost = launchState.phase === 'boost' && state === 'playing';
-      if (launchState.phase !== beforeLaunch && needsBoost) orbitalAlertElapsed = 0;
-      if (needsBoost) orbitalAlertElapsed += dt;
-      // The mandatory BOOST stays on the button; the huge stage notice is
-      // merely a short heads-up, never a persistent gameplay obstruction.
-      boostGuide.hidden = !needsBoost || orbitalAlertElapsed > 2.6;
+      const ascending = launchState.phase === 'atmosphere' && state === 'playing';
+      const waitingForRoute =
+        launchState.phase === 'city' &&
+        elapsed >= ORBITAL_LAUNCH.armAfterSeconds &&
+        state === 'playing';
+      if (launchState.phase === 'boost' && beforeLaunch === 'city') {
+        // Refuel once at the launch checkpoint, including pilots who used
+        // their normal boost in the last city fight. Both modes spend it.
+        energy = 100;
+        boostNeedsRelease = false;
+      }
+      boostGuide.hidden = !(needsBoost || ascending || waitingForRoute);
+      if (!boostGuide.hidden) {
+        const title = $('launchBoostTitle');
+        const detail = $('launchBoostDetail');
+        const nextTitle = ascending
+          ? 'SUBIDA ORBITAL'
+          : launchState.assistActive
+            ? 'LANÇAMENTO ASSISTIDO'
+            : needsBoost
+              ? 'ROTA ORBITAL LIBERADA'
+              : 'PRÓXIMO OBJETIVO: ÓRBITA';
+        const nextDetail = ascending
+          ? `ÓRBITA EM ${Math.max(1, Math.ceil(ORBITAL_LAUNCH.atmosphericSeconds - launchState.atmosphereSeconds))}s · ${Math.floor(launchState.amount * 100)}%`
+          : launchState.assistActive
+            ? 'PROPULSORES EM IGNIÇÃO'
+            : needsBoost
+              ? `SEGURE SUPER BOOST · ASSISTÊNCIA EM ${Math.max(1, Math.ceil(ORBITAL_LAUNCH.assistAfterSeconds - launchState.boostWindowSeconds))}s`
+              : 'LIBERE A ROTA: ENFRENTE O SUBCHEFE';
+        if (title.textContent !== nextTitle) title.textContent = nextTitle;
+        if (detail.textContent !== nextDetail) detail.textContent = nextDetail;
+      }
       const boostButton = $('boostTouch');
       if (needsBoost) boostButton.classList.add('launch-required');
       else boostButton.classList.remove('launch-required');
@@ -4651,16 +4679,16 @@ export function createGame({
       if (boostButton.textContent !== nextLabel) boostButton.textContent = nextLabel;
       boostButton.setAttribute(
         'aria-label',
-        needsBoost ? 'Super Boost obrigatório para romper a atmosfera' : 'Ativar boost da nave',
+        needsBoost ? 'Super Boost para romper a atmosfera' : 'Ativar boost da nave',
       );
       if (needsBoost && boosting) document.body.classList.add('orbital-super-boost');
       else document.body.classList.remove('orbital-super-boost');
       if (launchState.phase !== beforeLaunch) {
         if (launchState.phase === 'orbit') cityOrbitReadyAt = elapsed;
         if (launchState.phase === 'boost')
-          message('FUGA ORBITAL · SEGURE SUPER BOOST ATÉ ESGOTAR A ENERGIA', 'jenifer');
+          message('ROTA ORBITAL LIBERADA · SEGURE SUPER BOOST OU AGUARDE A ASSISTÊNCIA', 'jenifer');
         else if (launchState.phase === 'atmosphere')
-          message('IMPULSO ESGOTADO · ATRAVESSANDO A ATMOSFERA', 'jenifer');
+          message('TRAVESSIA ATMOSFÉRICA · RUMO À ÓRBITA', 'jenifer');
         else if (launchState.phase === 'orbit') message('ÓRBITA ALCANÇADA · TERRA À VISTA', 'bob');
       }
     }
@@ -7934,7 +7962,7 @@ export function createGame({
                   solidCount: o.userData.solids.length,
                   safeLane: o.userData.safeLane,
                   angle: o.userData.nodes.pivot.rotation.z,
-                  laneGuidesVisible: o.userData.nodes.safe.visible,
+                  emergencyLightsVisible: o.userData.nodes.hazardLights.visible,
                   powerlineSparksVisible: o.userData.nodes.sparks?.visible ?? false,
                 })),
             }
