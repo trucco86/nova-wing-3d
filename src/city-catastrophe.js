@@ -80,10 +80,15 @@ function buildProp(group, beat, mats) {
     block(group, amber, 6.8, 0, -1.5, 0.4, 7, 0.35);
     for (let i = 0; i < 4; i++) block(group, cyan, -4.9 + i * 3.1, -1.5, -1.52, 1.4, 2.2, 0.12);
   } else if (beat.kind === 'car') {
-    block(group, armor, 0, 0, 0, 9.4, 4.4, 17, 'city-falling-hovercar-hull');
-    block(group, glass, 0, 2.1, -1.1, 7, 1.2, 10.5);
+    block(group, armor, 0, -0.5, 0, 9.4, 2.5, 15, 'city-falling-hovercar-hull');
+    block(group, glass, 0, 1.1, -1.1, 7, 1.65, 9.2, 'city-hovercar-cabin');
+    block(group, armor, 0, 2, -1.1, 6.5, 0.4, 6.5, 'city-hovercar-roof');
+    block(group, armor, 0, 0.05, 6.6, 7.8, 1.5, 3.8, 'city-hovercar-hood');
+    block(group, dark, 0, -1, 8.25, 8.6, 0.8, 0.5, 'city-hovercar-bumper');
     for (const side of [-1, 1]) {
-      block(group, cyan, side * 4.9, -0.65, 1, 0.36, 0.42, 12);
+      block(group, dark, side * 4.3, -1.15, 0, 0.8, 1.5, 11, 'city-hovercar-thruster-housing');
+      block(group, dark, side * 3.55, 1.1, -1.2, 0.2, 1.6, 0.4, 'city-hovercar-window-pillar');
+      block(group, cyan, side * 4.7, -0.65, 1, 0.36, 0.42, 12);
       block(group, amber, side * 3.0, -0.4, 8.6, 1.3, 1, 0.45);
     }
     block(group, red, 0, 0.6, -8.5, 6.4, 0.7, 0.3);
@@ -97,12 +102,28 @@ function buildProp(group, beat, mats) {
     block(group, red, 2, 10.2, -2.3, 8.5, 0.8, 0.24);
   } else if (beat.kind === 'train') {
     block(group, armor, 0, 0, 0, 13, 7, 43, 'city-broken-maglev-carriage');
-    block(group, glass, 0, 1.6, 0, 11.4, 2.9, 41.8);
+    block(group, glass, 0, 2.2, 0, 12.6, 2.2, 37, 'city-maglev-window-band');
+    block(group, dark, 0, -2.8, 0, 10.4, 1.4, 39, 'city-maglev-underbody');
+    block(group, glass, 0, 1.2, 21.55, 9.4, 2.2, 0.22, 'city-maglev-windscreen');
     for (const side of [-1, 1]) {
       block(group, cyan, side * 6.65, -2.1, 0, 0.25, 0.55, 43);
       block(group, amber, side * 6.65, 3.2, 0, 0.25, 0.35, 43);
       for (let i = 0; i < 5; i++)
-        block(group, dark, side * 6.76, 0.8, -15 + i * 7.5, 0.3, 4.2, 0.6);
+        block(
+          group,
+          glass,
+          side * 6.55,
+          1.25,
+          -15 + i * 7.5,
+          0.25,
+          2.1,
+          5.5,
+          'city-maglev-passenger-window',
+        );
+      for (const z of [-14, 14]) {
+        block(group, dark, side * 6.56, -0.25, z, 0.3, 4.3, 3.8, 'city-maglev-passenger-door');
+        block(group, amber, side * 6.6, -0.25, z, 0.14, 3, 0.3, 'city-maglev-door-light');
+      }
     }
     block(group, red, 0, -0.9, 21.65, 9, 1.1, 0.3);
     group.userData.hanging = true;

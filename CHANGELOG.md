@@ -1,5 +1,26 @@
 # Histórico
 
+## 1.27.188 — Legibilidade da fase 1 e lançamento assistido
+
+- Objetivo orbital persistente desde a resolução do combate urbano, lançamento assistido após sete segundos e travessia atmosférica de 22 segundos com progresso visível.
+- Elimina a seta fixa e indica o perigo diretamente no maglev avariado, preservando a passagem e os hitboxes.
+- Destroços com cabine, portas, faróis, propulsores, lajes e janelas proporcionais. Corrige transformação acumulada dos fragmentos da fachada.
+- Candidata sujeita a CI completa e homologação funcional/visual.
+
+## 1.27.187 — Candidata em preparação
+
+- Contagem real de bombas no controle de toque, dano dedicado contra chefes e subchefes com durabilidade preservada.
+- Plasma normal reforçado; carga web de dez segundos libera orbe elétrico teleguiado com reserva de dano própria.
+- Caças interceptam a altitude do piloto durante subida e órbita; anéis acompanham a faixa de voo com variedade. Janela orbital mínima preservada mesmo após BOOST tardio.
+- Candidata sujeita a CI completa e homologação funcional/visual.
+
+## 1.27.186 — Cidade futurista colorida e otimização urbana
+
+- Três distritos com néon arquitetônico ciano/jade, violeta/coral e âmbar/verde-água, pintura variada, céu de crepúsculo e sinalização luminosa no térreo.
+- Reutiliza faixas, materiais, instâncias e luzes existentes, sem novas geometrias nem passes. Medium e High preservam a cidade funcional.
+- Envia à GPU somente as matrizes dos pedestres animados, em vez de todo o lote de estruturas estáticas; preserva pausa e scroll.
+- Candidata sujeita a CI completa e homologação visual.
+
 ## 1.27.185 — Five Cats: progressão visível e equipamento antecipado
 
 - Primeiro pod no terceiro anel azul web; novos marcos no nono e décimo quinto.

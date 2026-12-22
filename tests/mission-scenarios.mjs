@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { SECTORS } from '../src/campaign.js';
+import { ORBITAL_LAUNCH } from '../src/orbital-launch.js';
 
 /**
  * Advance the actual playable launch with keyboard BOOST and elapsed simulation time.
@@ -28,7 +29,10 @@ export function completeFirstLaunch(h, { dt = 0.1 } = {}) {
     assert.ok(s.orbitalLaunch.exhaustedAt <= 5);
   }
   if (s.orbitalLaunch.phase === 'atmosphere') {
-    h.advance(Math.max(0, 38.2 - s.orbitalLaunch.atmosphereSeconds), dt);
+    h.advance(
+      Math.max(0, ORBITAL_LAUNCH.atmosphericSeconds + 0.2 - s.orbitalLaunch.atmosphereSeconds),
+      dt,
+    );
     s = h.game.snapshot();
   }
   assert.equal(s.orbitalLaunch.phase, 'orbit');

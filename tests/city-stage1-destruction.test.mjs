@@ -81,6 +81,15 @@ test('billboard, falling car, building façade and explosions animate only at au
   assert.ok(tower.getObjectByName('city-facade-fragment-window'));
   assert.ok(tower.getObjectByName('city-facade-fragment-floor-slab'));
   assert.ok(tower.getObjectByName('city-facade-fragment-exposed-rib'));
+  for (const fragment of fragments) {
+    assert.deepEqual(
+      fragment.scale.toArray(),
+      [1, 1, 1],
+      'rigid fragment details must not inherit a wall mesh scale',
+    );
+    const window = fragment.getObjectByName('city-facade-fragment-window');
+    assert.ok(window.getWorldScale(new T.Vector3()).x < 4, 'recognizable window dimensions');
+  }
   updateCityDestructionScene(root, 23.5);
   assert.equal(root.visible, false);
   assert.equal(updateCityDestructionScene(root, 6.5, false).seconds, 6.5);
@@ -145,7 +154,8 @@ test('hanging maglev warns from above, then blocks left/center but leaves real r
   assert.equal(wreck.userData.solids.length, 0, 'warning may not have invisible collider');
   assert.ok(wreck.getObjectByName('city-maglev-damaged-carriages'));
   assert.ok(wreck.getObjectByName('city-broken-guideway'));
-  assert.ok(wreck.getObjectByName('city-train-right-dodge-arrow'));
+  assert.equal(wreck.getObjectByName('city-train-right-dodge-arrow'), undefined);
+  assert.ok(wreck.getObjectByName('city-train-emergency-lamp'));
   const startY = wreck.getObjectByName('city-derailed-hanging-maglev').position.y;
   animateCityHangingTrainObstacle(wreck, 15.6);
   assert.equal(wreck.userData.solids.length, 0, 'the descent warns before any damage');
@@ -305,21 +315,17 @@ test('impact helpers stay deterministic over pause/seek and discard impossible t
   assert.equal(updateCityRoadImpact(impact, 7.4, 5, 10, -20), false);
 });
 
-test('train setpiece signals a real right-side route and shows electrical danger while hanging', () => {
+test('train communicates danger on the wreck itself without artificial direction indicators', () => {
   const wreck = createCityHangingTrainObstacle();
-  const safe = wreck.getObjectByName('city-train-safe-right-lane-indicator');
-  const edges = safe.children.filter((node) => node.name === 'city-train-safe-lane-edge');
-  assert.equal(edges.length, 2);
-  assert.ok(edges.every((edge) => edge.userData.visualOnly));
-  assert.ok(edges.every((edge) => edge.position.y > CITY_STREET_TOP_Y));
-  assert.deepEqual(
-    edges.map((edge) => edge.position.x),
-    [19, 35],
-  );
+  const lamps = wreck.getObjectByName('city-train-attached-emergency-lights');
+  assert.equal(lamps.parent.name, 'city-broken-guideway');
   assert.equal(
-    safe.children.filter((child) => child.name === 'city-train-right-lane-chevron').length,
-    3,
+    lamps.children.filter((node) => node.name === 'city-train-emergency-lamp').length,
+    4,
   );
+  assert.ok(lamps.children.every((node) => node.userData.visualOnly));
+  assert.equal(wreck.getObjectByName('city-train-safe-right-lane-indicator'), undefined);
+  assert.equal(wreck.getObjectByName('city-train-right-dodge-arrow'), undefined);
   animateCityHangingTrainObstacle(wreck, 15.3);
   const sparks = wreck.getObjectByName('city-train-torn-powerline-sparks');
   assert.ok(sparks.visible, 'sparks expose the broken power line before hitbox activates');
@@ -330,7 +336,7 @@ test('train setpiece signals a real right-side route and shows electrical danger
   assert.equal(wreck.userData.safeLane, 'right');
   animateCityHangingTrainObstacle(wreck, 22);
   assert.equal(sparks.visible, false, 'decorative sparks expire after encounter');
-  assert.equal(safe.visible, false, 'guides do not persist after the dodge section');
+  assert.equal(lamps.visible, false, 'emergency lamps expire after the wreck section');
 });
 
 test('stage-1 audio cues follow distinct events and radio only interrupts for actionable train dodge', () => {
@@ -361,9 +367,9 @@ test('stage-1 audio cues follow distinct events and radio only interrupts for ac
     ['trainWarning'],
     'no repeated radio text during noninteractive background demolition',
   );
-  assert.equal(cityWarningText('pt'), 'TREM AVARIADO · DESVIE À DIREITA');
-  assert.equal(cityWarningText('en'), 'DAMAGED TRAIN · DODGE RIGHT');
-  assert.equal(cityWarningText('es'), 'TREN AVERIADO · ESQUIVA A LA DERECHA');
+  assert.equal(cityWarningText('pt'), 'TREM AVARIADO · EVITE OS DESTROÇOS');
+  assert.equal(cityWarningText('en'), 'DAMAGED TRAIN · AVOID THE WRECKAGE');
+  assert.equal(cityWarningText('es'), 'TREN AVERIADO · EVITA LOS RESTOS');
   assert.equal(cityWarningText('unknown'), cityWarningText('pt'));
 });
 

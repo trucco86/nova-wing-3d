@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { CITY_NEON_DISTRICTS, CITY_NEON_ACCENTS, cityNeonDistrict } from './city-neon-palette.js';
 
 // City 3.2: all content is fictional, visual-only and deterministic.
 // Materials and textures are allocated once, never in the animation loop.
@@ -206,7 +207,7 @@ function facadeSigns(parent, buildings) {
       w: Math.min(b.w * 0.83, 15),
       h: 2.3,
       d: 0.35,
-      tint: palette[count % palette.length],
+      tint: count % 2 === 0 ? cityNeonDistrict(b.z).color : cityNeonDistrict(b.z).secondary,
     });
     signs.add(panel);
     count++;
@@ -240,11 +241,7 @@ function nearestCityFacade(buildings, side, targetZ) {
 // Every branded screen and neon storefront is tied to an actual building
 // facade: no advertising panels suspended at arbitrary XYZ coordinates.
 function districtIdentity(parent, buildings) {
-  const districts = [
-    { name: 'corporate', z: -280, color: '#b8c3bf', secondary: '#c7bfad', brands: [0, 9] },
-    { name: 'entertainment', z: -865, color: '#e3bb90', secondary: '#b7aca0', brands: [1, 7] },
-    { name: 'transport', z: -1450, color: '#e5c18b', secondary: '#b5c1aa', brands: [5, 6] },
-  ];
+  const districts = CITY_NEON_DISTRICTS;
   const bands = [];
   const stores = [];
   const vertical = [];
@@ -543,7 +540,7 @@ export function createCity32Skyline() {
           w: w * 0.82,
           h: 0.58,
           d: 0.4,
-          tint: palette[(i + 3 * y + tier) % palette.length],
+          tint: CITY_NEON_ACCENTS[(i + 3 * y + tier) % CITY_NEON_ACCENTS.length],
         });
       }
     }

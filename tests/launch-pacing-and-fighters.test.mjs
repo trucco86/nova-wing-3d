@@ -21,7 +21,7 @@ test('launch keeps the extended city mission and does not reveal orbit before BO
   assert.equal(launchOrbitReady(launch.snapshot().amount), false);
   assert.equal(routeAt(0, duration * 0.85, duration).ascent, 0);
   assert.ok(routeAt(0, duration * 0.85, duration, false, 0.85).ascent > 0.6);
-  assert.equal(ORBITAL_LAUNCH.atmosphericSeconds, 38);
+  assert.equal(ORBITAL_LAUNCH.atmosphericSeconds, 22);
 });
 
 test('enemy fighter archetypes have distinct detailed meshes', () => {

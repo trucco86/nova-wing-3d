@@ -44,7 +44,7 @@ test('stage 1 does not insert new combat during hanging train, mandatory Super B
   expect(climb.cityDestruction.pacing.canSpawnSubboss).toBe(false);
 
   const orbit = await page.evaluate(() => {
-    window.fixture.advance(38.1);
+    window.fixture.advance(22.1);
     return window.fixture.game.snapshot();
   });
   expect(orbit.orbitalLaunch.phase).toBe('orbit');

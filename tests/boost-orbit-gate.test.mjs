@@ -45,7 +45,7 @@ test('boost depletion is mandatory; elapsed time cannot skip the city', () => {
   }
   assert.equal(launch.snapshot().phase, 'atmosphere');
   assert.ok(launch.snapshot().amount < 0.3);
-  for (let i = 0; i < 200; i++)
+  for (let i = 0; i < 110; i++)
     launch.advance({
       seconds: 30 + i * 0.1,
       dt: 0.1,
@@ -54,7 +54,7 @@ test('boost depletion is mandatory; elapsed time cannot skip the city', () => {
       chargeAfter: 5,
     });
   assert.equal(launch.snapshot().complete, false, 'atmospheric climb needs time even after boost');
-  for (let i = 0; i < 180; i++)
+  for (let i = 0; i < 111; i++)
     launch.advance({
       seconds: 50 + i * 0.1,
       dt: 0.1,

@@ -97,7 +97,7 @@ test('QA122: empty ground between towers gains safe patterned parcels on both si
   assert.deepEqual(planCity122GroundCells(towers, district, courtyards), cells);
 });
 
-test('QA122: visible street fronts, sidewalks, service kiosks and amber signs are GPU-instanced with no ghost hitboxes', () => {
+test('QA122: visible street fronts, sidewalks, service kiosks and neon signs are GPU-instanced with no ghost hitboxes', () => {
   const anchors = Array.from({ length: 60 }, (_, i) => ({
     x: (i % 2 ? 1 : -1) * (145 + (i % 7) * 24),
     z: -25 - i * 29,
@@ -126,7 +126,18 @@ test('QA122: visible street fronts, sidewalks, service kiosks and amber signs ar
     assert.equal(mesh.receiveShadow, false);
     assert.equal(mesh.userData.hitbox, undefined);
     assert.equal(mesh.userData.collider, undefined);
-    assert.ok(mesh.material.isMeshStandardMaterial, 'real PBR material without a neon wash');
+    if (name === 'city122-subtle-amber-street-wayfinding') {
+      assert.ok(
+        mesh.material.isMeshBasicMaterial && !mesh.material.toneMapped,
+        'self-lit wayfinding',
+      );
+      assert.ok(mesh.instanceColor, 'individual signage colors');
+    } else {
+      assert.ok(
+        mesh.material.isMeshStandardMaterial,
+        'architecture retains physically shaded material',
+      );
+    }
   }
   const blocks = root.getObjectByName('city122-grounded-pedestrian-pavements');
   const positions = [];
@@ -279,7 +290,7 @@ test('QA122: fractured moon actually appears over Stage 1 city, disappears on as
   assert.equal(nearStreet.visible, true);
 });
 
-test('QA122: urban environmental lighting is neutral and warm while other planets keep their authored grade', () => {
+test('QA122: urban environmental lighting has cool twilight fill and warm rim while other planets keep their authored grade', () => {
   const scene = new T.Scene();
   const world = createWorld(scene, () => 0.5, true);
   world.setSector(SECTORS[0], 0);
@@ -299,16 +310,16 @@ test('QA122: urban environmental lighting is neutral and warm while other planet
     );
   };
   assert.ok(
-    directional.some((l) => closeTo(l.color, '#b4a99b')),
-    'missing warm fill: ' + directional.map((l) => l.color.getHexString()).join(', '),
+    directional.some((l) => closeTo(l.color, '#a5b4f3')),
+    'missing cool twilight fill: ' + directional.map((l) => l.color.getHexString()).join(', '),
   );
   assert.ok(
-    directional.some((l) => closeTo(l.color, '#cdb49a')),
-    'missing stone-color rim: ' + directional.map((l) => l.color.getHexString()).join(', '),
+    directional.some((l) => closeTo(l.color, '#f0ba85')),
+    'missing warm rim: ' + directional.map((l) => l.color.getHexString()).join(', '),
   );
   assert.ok(!directional.some((l) => closeTo(l.color, '#ff82dc')));
   const urbanColor = scene.fog.color.getHexString();
-  assert.equal(urbanColor, '737c7b');
+  assert.equal(urbanColor, '52677f');
   world.setSector(SECTORS[1], 1);
   assert.notEqual(
     scene.fog.color.getHexString(),

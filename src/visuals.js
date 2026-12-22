@@ -7,6 +7,7 @@ import { launchOrbitReady } from './flight.js';
 import { stageVisualAt } from './stage-variety.js';
 import { premiumWorldGrade } from './premium-world-grading.js';
 import { createCityDistricts } from './city-districts.js';
+import { cityNeonDistrict } from './city-neon-palette.js';
 import { createCityEvacuationFleet, syncCityEvacuationFleet } from './city-evacuation-batching.js';
 import {
   animateCity122StreetLife,
@@ -1103,7 +1104,7 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
     side: T.BackSide,
     vertexShader:
       'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform vec3 tint;uniform vec3 ambient;uniform float launchHaze;uniform float cityGlow;uniform float marsGlow;varying vec3 p;${noise}void main(){vec3 n=normalize(p);float cloud=fbm(n*6.);float band=exp(-pow((n.y-.2+n.x*.15)*3.,2.));vec3 c=vec3(.002,.004,.013);c+=vec3(.008,.07,.07)*pow(cloud,2.)*band;c+=vec3(.035,.015,.085)*pow(fbm(n*8.+10.),3.);c+=vec3(.008,.018,.022)*exp(-abs(n.y)*8.);float bandHaze=exp(-pow((n.y+.08)*5.,2.));vec3 haze=vec3(.04,.15,.25)*bandHaze+vec3(.012,.045,.07)*pow(fbm(n*16.+7.),2.);vec3 nightSky=c*tint*1.25+ambient*(.12+.18*band+.12*cloud)+launchHaze*haze;float horizon=1.-smoothstep(-.22,.55,n.y);vec3 citySky=mix(vec3(.09,.125,.15),vec3(.27,.275,.255),horizon);citySky+=vec3(.082,.064,.052)*pow(cloud,2.)*band+vec3(.028,.036,.041)*bandHaze;vec3 marsSky=mix(vec3(.93,.57,.34),vec3(.52,.24,.20),smoothstep(-.18,.6,n.y));marsSky+=vec3(.12,.075,.038)*pow(cloud,2.)*band;gl_FragColor=vec4(mix(mix(nightSky,citySky,cityGlow),marsSky,marsGlow),1.);}`,
+    fragmentShader: `uniform vec3 tint;uniform vec3 ambient;uniform float launchHaze;uniform float cityGlow;uniform float marsGlow;varying vec3 p;${noise}void main(){vec3 n=normalize(p);float cloud=fbm(n*6.);float band=exp(-pow((n.y-.2+n.x*.15)*3.,2.));vec3 c=vec3(.002,.004,.013);c+=vec3(.008,.07,.07)*pow(cloud,2.)*band;c+=vec3(.035,.015,.085)*pow(fbm(n*8.+10.),3.);c+=vec3(.008,.018,.022)*exp(-abs(n.y)*8.);float bandHaze=exp(-pow((n.y+.08)*5.,2.));vec3 haze=vec3(.04,.15,.25)*bandHaze+vec3(.012,.045,.07)*pow(fbm(n*16.+7.),2.);vec3 nightSky=c*tint*1.25+ambient*(.12+.18*band+.12*cloud)+launchHaze*haze;float horizon=1.-smoothstep(-.22,.55,n.y);vec3 citySky=mix(vec3(.055,.105,.20),vec3(.30,.235,.29),horizon);citySky+=vec3(.12,.072,.035)*pow(cloud,2.)*band+vec3(.037,.058,.083)*bandHaze;vec3 marsSky=mix(vec3(.93,.57,.34),vec3(.52,.24,.20),smoothstep(-.18,.6,n.y));marsSky+=vec3(.12,.075,.038)*pow(cloud,2.)*band;gl_FragColor=vec4(mix(mix(nightSky,citySky,cityGlow),marsSky,marsGlow),1.);}`,
   });
   const skyDome = new T.Mesh(new T.SphereGeometry(1900, 32, 20), skyMat);
   skyDome.name = 'launch-sky-dome';
@@ -1230,17 +1231,20 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
   const facadeSurface = new T.PlaneGeometry(1, 1).translate(0, 0, 0.5),
     bodies = new T.InstancedMesh(unit, bodyMat, 200),
     caps = new T.InstancedMesh(unit, roofMat, 200),
-    edges = new T.InstancedMesh(unit, cityNeon('#8dd6c7'), 400),
+    edges = new T.InstancedMesh(unit, cityNeon('#ffffff'), 400),
     windows = new T.InstancedMesh(facadeSurface, cityNeon('#cedee5'), 4800);
   bodies.name = 'city-base-building-bodies';
   caps.name = 'city-base-building-roofs';
   windows.name = 'city-base-facade-windows';
+  edges.name = 'city-base-facade-neon-edges';
+  edges.userData.visualOnly = true;
   // Rich high-quality architecture in three additional GPU-instanced draw calls.
   // Decoration stays outside the flight corridor and adds no collision volumes.
   const cityHighDetails = new T.Group();
   cityHighDetails.name = 'city-high-details';
   const facadeRibs = new T.InstancedMesh(unit, metal('#355363', 0.78, 0.34), 400);
-  const ledBands = new T.InstancedMesh(unit, cityNeon('#e8c48c'), 400);
+  const ledBands = new T.InstancedMesh(unit, cityNeon('#ffffff'), 400);
+  ledBands.name = 'city-base-facade-neon-bands';
   const antennas = new T.InstancedMesh(unit, metal('#668495', 0.82, 0.28), 200);
   // City 2.2: layered facade details. One instanced draw call per material
   // instead of thousands of independent meshes, only visible on High.
@@ -1297,7 +1301,8 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
     const parcel = placeCityBaseBuilding({ x, z, w, depth, h }, [...buildingAnchors, ...seam], s);
     x = parcel.x;
     buildingAnchors.push({ ...parcel, h });
-    const architecturePalette = ['#657984', '#8998a0', '#a7afb0', '#6d8290', '#aea9a3', '#6c7c87'];
+    const district = cityNeonDistrict(z);
+    const architecturePalette = district.walls;
     bodies.setColorAt(
       i,
       new T.Color(architecturePalette[(i + Math.floor(i / 11)) % architecturePalette.length]),
@@ -1308,8 +1313,16 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
     );
     inst(bodies, i, x, h / 2 - 7, z, w, h, depth);
     inst(caps, i, x, h - 5, z, w * 0.72, 4, depth * 0.75);
-    inst(edges, i * 2, x - w / 2, h / 2 - 7, z + depth / 2, 0.1, h, 0.12);
-    inst(edges, i * 2 + 1, x + w / 2, h / 2 - 7, z + depth / 2, 0.1, h, 0.12);
+    // Use the existing two edge strips rather than new lights or meshes.
+    // Shorten one strip to reveal the underlying building silhouette.
+    const primary = new T.Color(i % 3 === 1 ? district.secondary : district.color);
+    const secondary = new T.Color(i % 3 === 1 ? district.color : district.secondary);
+    inst(edges, i * 2, x - w / 2, h * 0.51 - 7, z + depth / 2 + 0.12, 0.52, h * 0.8, 0.24);
+    inst(edges, i * 2 + 1, x + w / 2, h * 0.65 - 7, z + depth / 2 + 0.12, 0.42, h * 0.55, 0.24);
+    edges.setColorAt(i * 2, primary);
+    edges.setColorAt(i * 2 + 1, secondary);
+    ledBands.setColorAt(i * 2, secondary);
+    ledBands.setColorAt(i * 2 + 1, primary);
     // Facade ribs, illuminated ledges and aerial mast silhouettes.
     inst(facadeRibs, i * 2, x - w * 0.36, h / 2 - 7, z + depth / 2 + 0.19, 0.35, h * 0.88, 0.33);
     inst(
@@ -1322,8 +1335,8 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
       h * 0.88,
       0.33,
     );
-    inst(ledBands, i * 2, x, h * 0.33 - 7, z + depth / 2 + 0.25, w * 0.85, 0.24, 0.28);
-    inst(ledBands, i * 2 + 1, x, h * 0.68 - 7, z + depth / 2 + 0.25, w * 0.85, 0.24, 0.28);
+    inst(ledBands, i * 2, x, h * 0.33 - 7, z + depth / 2 + 0.25, w * 0.85, 0.42, 0.28);
+    inst(ledBands, i * 2 + 1, x, h * 0.68 - 7, z + depth / 2 + 0.25, w * 0.85, 0.42, 0.28);
     inst(antennas, i, x + ((i % 3) - 1) * w * 0.22, h + 1, z, 0.4, 13 + (i % 4) * 3, 0.4);
     for (let j = 0; j < 14; j++) {
       let row = Math.floor(j / 2),
@@ -1414,6 +1427,8 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
   }
   bodies.instanceColor.needsUpdate = true;
   caps.instanceColor.needsUpdate = true;
+  edges.instanceColor.needsUpdate = true;
+  ledBands.instanceColor.needsUpdate = true;
   windows.count = wi;
   facadeWindowsCool.count = coolWindows;
   facadeWindowsAmber.count = amberWindows;
@@ -2356,33 +2371,33 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
       // mode on mobile without any bloom or additional geometry.
       const illuminatedCity = sceneryTheme === 'city';
       hemisphere.color.set(
-        sceneryTheme === 'mars' ? '#ffdfb5' : illuminatedCity ? '#efe6d8' : '#9fcdec',
+        sceneryTheme === 'mars' ? '#ffdfb5' : illuminatedCity ? '#d0e2f6' : '#9fcdec',
       );
       hemisphere.groundColor.set(
-        sceneryTheme === 'mars' ? '#995f49' : illuminatedCity ? '#77776f' : '#09293a',
+        sceneryTheme === 'mars' ? '#995f49' : illuminatedCity ? '#60758a' : '#09293a',
       );
       hemisphere.intensity = sceneryTheme === 'mars' ? 2.35 : illuminatedCity ? 2.6 : 1.6;
-      rim.color.set(illuminatedCity ? '#cdb49a' : sector.accent);
+      rim.color.set(illuminatedCity ? '#f0ba85' : sector.accent);
       rim.intensity = illuminatedCity ? 1.85 : 3;
       key.color.set(
         illuminatedCity
-          ? '#f5e5cd'
+          ? '#f5e5d3'
           : ['mars', 'sun'].includes(sector.theme)
             ? '#ffdcaa'
             : '#e3eeff',
       );
       key.intensity = sceneryTheme === 'mars' ? 3.7 : illuminatedCity ? 3.45 : 3.2;
       purple.color.set(
-        illuminatedCity ? '#b4a99b' : sector.theme === 'nebula' ? '#ff8be5' : '#a5a3ff',
+        illuminatedCity ? '#a5b4f3' : sector.theme === 'nebula' ? '#ff8be5' : '#a5a3ff',
       );
       purple.intensity = illuminatedCity ? 0.68 : 0.75;
       scene.background.set(sector.sky);
-      skyMat.uniforms.ambient.value.set(illuminatedCity ? '#737c7b' : sector.sky);
-      scene.fog.color.set(illuminatedCity ? '#737c7b' : sector.sky);
+      skyMat.uniforms.ambient.value.set(illuminatedCity ? '#52677f' : sector.sky);
+      scene.fog.color.set(illuminatedCity ? '#52677f' : sector.sky);
       scene.fog.density =
         sceneryTheme === 'mars' ? 0.00095 : illuminatedCity ? 0.00055 : land ? 0.0014 : 0.00045;
       // A different physical daylight / bounce / haze signature per planet.
-      // Retain the approved city lighting and all existing combat colour cues.
+      // Retain the city twilight grading and all existing combat colour cues.
       const premiumGrade =
         dynamicFlight && !illuminatedCity ? premiumWorldGrade(sceneryTheme) : null;
       if (premiumGrade) {
@@ -2400,7 +2415,7 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
         skyMat.uniforms.ambient.value.set(premiumGrade.fog);
       }
       skyMat.uniforms.tint.value
-        .set(illuminatedCity ? '#d7c6ac' : sector.accent)
+        .set(illuminatedCity ? '#a8c7e4' : sector.accent)
         .multiplyScalar(illuminatedCity ? 1 : 1.4);
       launchSkyTint.copy(skyMat.uniforms.tint.value);
       dust.material.color.set(sector.accent);

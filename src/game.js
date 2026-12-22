@@ -67,7 +67,7 @@ import {
 } from './flight.js';
 import { resolveCitySolidContact } from './city-collision.js';
 import { createObstacleShipResolver } from './obstacle-ship-contact.js';
-import { createOrbitalLaunch } from './orbital-launch.js';
+import { createOrbitalLaunch, ORBITAL_LAUNCH } from './orbital-launch.js';
 import { initialJourney, advanceJourney, journeyPhaseAt } from './stage-journey.js';
 import { saturnObstacleKindAt } from './saturn-ring-passage.js';
 import { advanceOmegaRearResponse, chaseOmegaOffset } from './omega-hunt.js';
@@ -785,7 +785,6 @@ export function createGame({
     dashSide = 1,
     boosting = false,
     boostNeedsRelease = false,
-    orbitalAlertElapsed = 0,
     bossHp = 200,
     bossCd = 0,
     msgTime = 0,
@@ -805,6 +804,7 @@ export function createGame({
     podCount = 0,
     blueRings = 0,
     charge = 0,
+    chargeHeldSeconds = 0,
     chargeLatch = false,
     podsDetached = false,
     podCd = 0,
@@ -1483,6 +1483,7 @@ export function createGame({
     keys.clear();
     touchFire = touchBoost = false;
     charge = 0;
+    chargeHeldSeconds = 0;
     music?.start(sectorIndex, 'victory');
     $('bossHUD').hidden = true;
     $('shop').hidden = false;
@@ -1636,7 +1637,6 @@ export function createGame({
     setIntermissionUI(false);
     document.body.classList.remove('ranking-intermission');
     orbitalLaunchSequence.reset();
-    orbitalAlertElapsed = 0;
     reflexBoost.reset();
     heroEffects.reset();
     $('launchBoostNotice').hidden = true;
@@ -1750,6 +1750,7 @@ export function createGame({
     bossHp = 1400 + sectorIndex * 170;
     shotCd = 0;
     charge = 0;
+    chargeHeldSeconds = 0;
     chargeLatch = false;
     invuln = 3;
     spawnVisibilityGrace = 3;
@@ -2067,6 +2068,7 @@ export function createGame({
         keys.clear();
         touchFire = touchBoost = false;
         charge = 0;
+        chargeHeldSeconds = 0;
         music?.pause();
         message(
           'NAVE AVARIADA · ' +
@@ -2139,14 +2141,20 @@ export function createGame({
     sound(230, 0.25, 'sine');
     return true;
   }
+  function syncBombHud() {
+    hud.text('bombs', '◆ '.repeat(bombs) || '—');
+    hud.text('bombTouchCount', String(bombs));
+    const touch = $('bombTouch');
+    if (String(touch.getAttribute?.('data-count') ?? touch['data-count']) !== String(bombs))
+      touch.setAttribute('data-count', bombs);
+  }
   function bomb() {
     if (state !== 'playing' || bombs <= 0) return;
     bombs--;
     // HUD acknowledgement must not wait for the next expensive WebGL frame.
     // Under mobile GPU pressure, gameplay input may be received seconds before
     // the render loop next paints, so reflect the actual consumable immediately.
-    $('bombs').textContent = '◆ '.repeat(bombs) || '—';
-    $('bombTouch').setAttribute?.('data-count', bombs);
+    syncBombHud();
     if (stagePerformance) {
       stagePerformance.bombsUsed = true;
       if (boss) stagePerformance.primaryOnly = false;
@@ -2155,7 +2163,11 @@ export function createGame({
     for (let e of enemies)
       if (!e.dead) {
         if (e.kind === 'subboss') {
-          damageEnemy(e, 90 * bombPower, 'kinetic');
+          damageEnemy(
+            e,
+            (dynamicFlight ? 150 : 90) * bombPower,
+            dynamicFlight ? 'plasma-bomb' : 'kinetic',
+          );
           explode(e.o.position, 20);
           if (e.life <= 0) kill(e);
         } else kill(e);
@@ -2164,7 +2176,14 @@ export function createGame({
     hostile = [];
     if (boss) {
       explode(boss.position, 40);
-      damageBoss(35 * bombPower);
+      damageBoss(
+        dynamicFlight ? 175 * bombPower : 35,
+        null,
+        'kinetic',
+        false,
+        'weak',
+        dynamicFlight ? 'plasma-bomb' : 'weapon',
+      );
     }
     $('flash').style.background = '#baffff';
     $('flash').style.opacity = '.35';
@@ -2209,6 +2228,31 @@ export function createGame({
           : stage() >= 4
             ? upgradedShotMaterials[0]
             : shotMaterials[strategy.arsenal];
+  const plasmaArcGeometry = new T.BufferGeometry();
+  const arcVertices = [];
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    const point = (radius, twist, z) => [
+      Math.cos(a + twist) * radius,
+      Math.sin(a + twist) * radius,
+      z,
+    ];
+    const vertices = [
+      point(0.35, 0, 0),
+      point(1.1, 0.25, 0.3),
+      point(0.85, -0.35, -0.3),
+      point(1.6, 0.15, 0.15),
+    ];
+    for (let j = 1; j < vertices.length; j++) arcVertices.push(...vertices[j - 1], ...vertices[j]);
+  }
+  plasmaArcGeometry.setAttribute('position', new T.Float32BufferAttribute(arcVertices, 3));
+  const plasmaArcMaterial = new T.LineBasicMaterial({
+    color: '#bdfaff',
+    transparent: true,
+    opacity: 0.95,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+  });
   const scatterShotMaterial = glowMaterial('#ffba70', 3);
   function impact(position, dealt = 1, { bossHit = false, weak = false, heavy = false } = {}) {
     if (!dynamicFlight) return;
@@ -2543,8 +2587,9 @@ export function createGame({
       dynamicFlight &&
       sectorIndex === 0 &&
       enableCitySetpieces &&
-      orbitalLaunchSequence.snapshot().phase === 'city' &&
-      (tacticalFighter || kind === 'subboss');
+      (tacticalFighter ||
+        kind === 'subboss' ||
+        (orbitalLaunchSequence.snapshot().phase === 'orbit' && ['rival', 'base'].includes(kind)));
     const cityAnchor = urbanContact ? new T.Vector2(player.position.x, player.position.y) : null;
     o.position.set(
       urbanContact
@@ -2927,8 +2972,13 @@ export function createGame({
     boss.updateMatrixWorld(true);
     const parts = boss.userData.parts.filter((p) => p.hp > 0);
     const squadSuper = source === 'squad-plasma' || source === 'squad-overdrive';
-    const spendDamage = (value, chargedShot) =>
-      squadSuper ? bossCombat.spendSquadSpecial(value) : bossCombat.spend(value, chargedShot);
+    const spendDamage = (value, chargedShot) => {
+      if (source === 'plasma-bomb') return bossCombat.spendBomb(value);
+      if (source.endsWith('overcharge')) return bossCombat.spendOvercharge(value);
+      return squadSuper
+        ? bossCombat.spendSquadSpecial(value)
+        : bossCombat.spend(value, chargedShot);
+    };
     if (hitZone === 'hull' && boss.userData.sabotage) return 0;
     if (hitZone === 'hull' && dynamicFlight) {
       // Hull plating absorbs most damage but does not make ordinary hits meaningless.
@@ -4401,7 +4451,10 @@ export function createGame({
     keys.clear();
     touchFire = touchBoost = false;
     charge = 0;
+    chargeHeldSeconds = 0;
     chargeLatch = false;
+    hud.attribute('fireTouch', 'data-overcharge', false);
+    hud.attribute('chargeBar', 'data-overcharge', false);
     stick.x = stick.y = 0;
     stickId = null;
     heldPointers.clear();
@@ -4529,7 +4582,10 @@ export function createGame({
         stick.y;
     rollHeld =
       !robotMode && (rollPointerId !== null || [...rollKeys].some((code) => keys.has(code)));
-    const boostHeld = boostRequested();
+    const orbitalAssist =
+      dynamicFlight && sectorIndex === 0 && orbitalLaunchSequence.snapshot().assistActive;
+    const boostHeld = boostRequested() || orbitalAssist;
+    if (orbitalAssist && energy > 5) boostNeedsRelease = false;
     if (!boostHeld) boostNeedsRelease = false;
     if (boostHeld && energy <= 5 && !boostNeedsRelease) {
       boostNeedsRelease = true;
@@ -4584,11 +4640,38 @@ export function createGame({
       });
       const boostGuide = $('launchBoostNotice');
       const needsBoost = launchState.phase === 'boost' && state === 'playing';
-      if (launchState.phase !== beforeLaunch && needsBoost) orbitalAlertElapsed = 0;
-      if (needsBoost) orbitalAlertElapsed += dt;
-      // The mandatory BOOST stays on the button; the huge stage notice is
-      // merely a short heads-up, never a persistent gameplay obstruction.
-      boostGuide.hidden = !needsBoost || orbitalAlertElapsed > 2.6;
+      const ascending = launchState.phase === 'atmosphere' && state === 'playing';
+      const waitingForRoute =
+        launchState.phase === 'city' &&
+        elapsed >= ORBITAL_LAUNCH.armAfterSeconds &&
+        state === 'playing';
+      if (launchState.phase === 'boost' && beforeLaunch === 'city') {
+        // Refuel once at the launch checkpoint, including pilots who used
+        // their normal boost in the last city fight. Both modes spend it.
+        energy = 100;
+        boostNeedsRelease = false;
+      }
+      boostGuide.hidden = !(needsBoost || ascending || waitingForRoute);
+      if (!boostGuide.hidden) {
+        const title = $('launchBoostTitle');
+        const detail = $('launchBoostDetail');
+        const nextTitle = ascending
+          ? 'SUBIDA ORBITAL'
+          : launchState.assistActive
+            ? 'LANÇAMENTO ASSISTIDO'
+            : needsBoost
+              ? 'ROTA ORBITAL LIBERADA'
+              : 'PRÓXIMO OBJETIVO: ÓRBITA';
+        const nextDetail = ascending
+          ? `ÓRBITA EM ${Math.max(1, Math.ceil(ORBITAL_LAUNCH.atmosphericSeconds - launchState.atmosphereSeconds))}s · ${Math.floor(launchState.amount * 100)}%`
+          : launchState.assistActive
+            ? 'PROPULSORES EM IGNIÇÃO'
+            : needsBoost
+              ? `SEGURE SUPER BOOST · ASSISTÊNCIA EM ${Math.max(1, Math.ceil(ORBITAL_LAUNCH.assistAfterSeconds - launchState.boostWindowSeconds))}s`
+              : 'LIBERE A ROTA: ENFRENTE O SUBCHEFE';
+        if (title.textContent !== nextTitle) title.textContent = nextTitle;
+        if (detail.textContent !== nextDetail) detail.textContent = nextDetail;
+      }
       const boostButton = $('boostTouch');
       if (needsBoost) boostButton.classList.add('launch-required');
       else boostButton.classList.remove('launch-required');
@@ -4596,16 +4679,16 @@ export function createGame({
       if (boostButton.textContent !== nextLabel) boostButton.textContent = nextLabel;
       boostButton.setAttribute(
         'aria-label',
-        needsBoost ? 'Super Boost obrigatório para romper a atmosfera' : 'Ativar boost da nave',
+        needsBoost ? 'Super Boost para romper a atmosfera' : 'Ativar boost da nave',
       );
       if (needsBoost && boosting) document.body.classList.add('orbital-super-boost');
       else document.body.classList.remove('orbital-super-boost');
       if (launchState.phase !== beforeLaunch) {
         if (launchState.phase === 'orbit') cityOrbitReadyAt = elapsed;
         if (launchState.phase === 'boost')
-          message('FUGA ORBITAL · SEGURE SUPER BOOST ATÉ ESGOTAR A ENERGIA', 'jenifer');
+          message('ROTA ORBITAL LIBERADA · SEGURE SUPER BOOST OU AGUARDE A ASSISTÊNCIA', 'jenifer');
         else if (launchState.phase === 'atmosphere')
-          message('IMPULSO ESGOTADO · ATRAVESSANDO A ATMOSFERA', 'jenifer');
+          message('TRAVESSIA ATMOSFÉRICA · RUMO À ÓRBITA', 'jenifer');
         else if (launchState.phase === 'orbit') message('ÓRBITA ALCANÇADA · TERRA À VISTA', 'bob');
       }
     }
@@ -4627,6 +4710,7 @@ export function createGame({
     lastFlightSpeed = speed;
     const holding = keys.has('Space') || touchFire;
     if (holding && marsCleanse === 0) {
+      chargeHeldSeconds = Math.min(10, chargeHeldSeconds + dt);
       charge = Math.min(1.5, charge + dt);
       if (dynamicFlight && charge > 0.15 && charge - dt <= 0.15) cue('plasmaCharge');
       chargeLatch = true;
@@ -4638,12 +4722,13 @@ export function createGame({
         const chargedMuzzle = robotMode
           ? robot.userData.mecha.arms.right.muzzle.getWorldPosition(new T.Vector3())
           : null;
+        const overcharged = dynamicFlight && chargeHeldSeconds >= 10 - 1e-6;
         launchShot(
           0,
           mechaShotDamage((20 + weapon * 12) * weaponPower(), {
             robot: robotMode,
             kind: 'charged',
-          }) * (dynamicFlight ? 1 + charge / 1.5 : 1),
+          }) * (dynamicFlight ? (1 + charge / 1.5) * (overcharged ? 3 : 1.4) : 1),
           true,
           chargedMuzzle,
         );
@@ -4652,14 +4737,29 @@ export function createGame({
           shots.at(-1).o.scale.multiplyScalar(1.3);
           robotFireKick = 0.4;
         }
+        if (overcharged) {
+          const shot = shots.at(-1);
+          shot.source = robotMode ? 'mecha-overcharge' : 'plasma-overcharge';
+          shot.overcharged = true;
+          shot.life = 4;
+          shot.o.scale.multiplyScalar(1.4);
+          const arcs = new T.LineSegments(plasmaArcGeometry, plasmaArcMaterial);
+          arcs.name = 'plasma-overcharge-arcs';
+          shot.o.add(arcs);
+          shot.arcs = arcs;
+        }
         cockpit?.fire();
         heroEffects.pulse({ robot: robotMode, charged: true, color: selectedWeapon().color });
         if (dynamicFlight) cue(robotMode ? 'mechaChargeRelease' : 'plasmaRelease');
         else sound(160, 0.4, 'sawtooth', 0.06);
       }
       charge = 0;
+      chargeHeldSeconds = 0;
       chargeLatch = false;
     }
+    const overchargeReady = dynamicFlight && chargeHeldSeconds >= 10 - 1e-6;
+    hud.attribute('fireTouch', 'data-overcharge', overchargeReady);
+    hud.attribute('chargeBar', 'data-overcharge', overchargeReady);
     const chargePercent = (charge / 1.5) * 100;
     $('chargeBar').style.width = chargePercent + '%';
     $('fireTouch').style.setProperty?.('--meter', chargePercent + '%');
@@ -4918,6 +5018,7 @@ export function createGame({
         marsCleanse = 3;
         marsPendingRoll = false;
         charge = 0;
+        chargeHeldSeconds = 0;
         chargeLatch = false;
         $('attackWarning').setAttribute?.('data-severity', 'warning');
         $('attackWarning').textContent = robotMode
@@ -5245,6 +5346,15 @@ export function createGame({
       dynamicFlight && sectorIndex === 0 && enableCitySetpieces,
       sectorIndex === 0 ? orbitalLaunchSequence.snapshot().atmosphereSeconds : 0,
     );
+    const combatDeadline =
+      spawnEncounters && scriptedUrbanSubboss && cityOrbitReadyAt !== null
+        ? Math.max(current().duration, cityOrbitReadyAt + 39)
+        : current().duration;
+    const cityAerialCombat =
+      scriptedUrbanSubboss && (cityPacing.ascentScout || cityPacing.ascentCombat);
+    const encounterWindow = scriptedUrbanSubboss
+      ? !boss && !bossWarned && (elapsed < combatDeadline || cityAerialCombat)
+      : elapsed < current().duration;
     const quietFirstSubboss =
       (!enableCitySetpieces &&
         !cityPacing.ascentCombat &&
@@ -5257,7 +5367,7 @@ export function createGame({
       spawnEncounters &&
       fighterAllowedDuringArrival(sectorIndex, elapsed, arrivalTransit) &&
       !europaTunnelCrossing &&
-      elapsed < current().duration &&
+      encounterWindow &&
       spawnCd <= 0 &&
       !quietFirstSubboss &&
       (!quietCityWreck ||
@@ -5406,7 +5516,7 @@ export function createGame({
       orbitalLaunch &&
       !quietCityWreck &&
       !quietFirstSubboss &&
-      elapsed < current().duration * 0.97 &&
+      (scriptedUrbanSubboss ? encounterWindow : elapsed < current().duration * 0.97) &&
       groundCd <= 0
     ) {
       // Orbital patrols share the same GPU-safe active-fighter budget as the
@@ -5541,12 +5651,12 @@ export function createGame({
       (sectorIndex !== 0 || !dynamicFlight || orbitalLaunchSequence.snapshot().complete) &&
       (shouldWarnBoss({
         elapsed,
-        duration: current().duration,
+        duration: combatDeadline,
         warned: bossWarned,
         boss: !!boss,
         blocked: bossBlocked,
       }) ||
-        (elapsed >= current().duration && !bossWarned && !boss))
+        (elapsed >= combatDeadline && !bossWarned && !boss))
     ) {
       bossWarned = true;
       bossWarningTime = 3.5;
@@ -5559,13 +5669,7 @@ export function createGame({
       bossWarningTime = Math.max(0, bossWarningTime - dt);
       if (bossWarningTime === 0) $('bossIncoming').hidden = true;
     }
-    if (
-      elapsed >= current().duration &&
-      !boss &&
-      bossSeparated &&
-      bossWarned &&
-      bossWarningTime === 0
-    )
+    if (elapsed >= combatDeadline && !boss && bossSeparated && bossWarned && bossWarningTime === 0)
       makeBoss();
     const phase = boss
       ? 3
@@ -5708,17 +5812,29 @@ export function createGame({
               ? -1
               : e.y + Math.sin(elapsed + e.phase) * 2;
       }
+      if (urbanContact && !e.role && !e.subbossTactic) {
+        e.o.position.x = clamp(
+          e.cityAnchor.x + clamp(e.o.position.x, -20, 20),
+          -flightLimit(),
+          flightLimit(),
+        );
+        e.o.position.y = clamp(
+          e.cityAnchor.y + (e.kind === 'base' ? -6 : 6 + Math.sin(e.age * 2) * 4),
+          2,
+          verticalFlightLimit(),
+        );
+      }
       if (e.vehicle) {
         const pose = urbanVehiclePose(e.kind, e.x, e.age);
         e.o.position.x = pose.x;
         e.o.rotation.z = pose.bank;
       }
       if (e.airborneRobot) {
-        if (sectorIndex === 0 && cityPacing.ascentCombat)
+        if (sectorIndex === 0 && (cityPacing.ascentCombat || cityPacing.orbitAge !== null))
           e.y = T.MathUtils.damp(
             e.y,
             Math.max(12, Math.min(verticalFlightLimit() - 6, player.position.y + 5)),
-            1.4,
+            3.2,
             hostileDt,
           );
         e.o.rotation.z = Math.sin(e.age * 0.85 + e.phase) * 0.12;
@@ -6437,7 +6553,36 @@ export function createGame({
       const previousShot = b.o.position.clone();
       b.previousPosition = previousShot;
       const prev = b.o.position.z;
-      if (b.homing) {
+      if (b.overcharged) {
+        let target = null;
+        let nearest = Infinity;
+        const consider = (point) => {
+          if (point.z >= previousShot.z) return;
+          const distance = point.distanceToSquared(previousShot);
+          if (distance < nearest) {
+            nearest = distance;
+            target = point;
+          }
+        };
+        if (boss) {
+          boss.updateMatrixWorld(true);
+          const parts = boss.userData.parts;
+          if (parts.some((p) => p.hp > 0)) {
+            parts.forEach((p, i) => {
+              if (p.hp > 0 && bossTargetOpen(i)) consider(p.mesh.getWorldPosition(new T.Vector3()));
+            });
+          } else if (bossCoreOpen()) consider(boss.userData.core.getWorldPosition(new T.Vector3()));
+        } else
+          for (const e of enemies)
+            if (!e.dead) consider(e.o.position.clone().add(new T.Vector3(0, e.hitY, 0)));
+        if (!b.v) b.v = new T.Vector3(0, 0, -190);
+        if (target)
+          b.v
+            .lerp(target.sub(previousShot).normalize().multiplyScalar(190), 1 - Math.exp(-7 * dt))
+            .normalize()
+            .multiplyScalar(190);
+        b.arcs.rotation.z += dt * 12;
+      } else if (b.homing) {
         const enemy = boss ? null : enemies.find((e) => !e.dead);
         const weakPart = boss?.userData.parts.find(
           (p, i) => p.hp > 0 && (!dynamicFlight || bossTargetOpen(i)),
@@ -6662,7 +6807,9 @@ export function createGame({
       }
     }
     ringCd -= dt;
-    if (spawnEncounters && !arrivalTransit && ringCd < 0 && elapsed < current().duration) {
+    const stageOnePickup = dynamicFlight && sectorIndex === 0;
+    const pickupCeiling = stageOnePickup ? verticalFlightLimit() - 2 : 42;
+    if (spawnEncounters && !arrivalTransit && ringCd < 0 && encounterWindow) {
       const kind = ringWave++ % 2 === 0 ? 'blue' : 'shield';
       const o = createPickup(kind);
       const extent = Math.max(0, flightLimit() - 2);
@@ -6671,14 +6818,21 @@ export function createGame({
         dynamicFlight
           ? clamp(player.position.x + rnd(-spread, spread), -extent, extent)
           : rnd(-extent, extent),
-        dynamicFlight ? clamp(player.position.y + rnd(-8, 8), 2, 42) : rnd(2, 18),
+        dynamicFlight ? clamp(player.position.y + rnd(-8, 8), 2, pickupCeiling) : rnd(2, 18),
         -170,
       );
       scene.add(o);
-      rings.push({ o, life: 10, kind });
+      rings.push({
+        o,
+        life: 10,
+        kind,
+        flightOffset: stageOnePickup
+          ? new T.Vector2(o.position.x - player.position.x, o.position.y - player.position.y)
+          : null,
+      });
       ringCd = 6;
     }
-    if (dynamicFlight && spawnEncounters && !arrivalTransit && elapsed < current().duration) {
+    if (dynamicFlight && spawnEncounters && !arrivalTransit && encounterWindow) {
       petCd -= dt;
       if (petCd <= 0) {
         const id = PET_ITEMS[petWave++ % PET_ITEMS.length].id;
@@ -6687,16 +6841,41 @@ export function createGame({
         const spread = Math.min(16, camera.aspect * 17 - 2);
         o.position.set(
           clamp(player.position.x + rnd(-spread, spread), -extent, extent),
-          clamp(player.position.y + rnd(-7, 7), 2, 42),
+          clamp(player.position.y + rnd(-7, 7), 2, pickupCeiling),
           -160,
         );
         scene.add(o);
-        rings.push({ o, life: 12, kind: 'pet:' + id });
+        rings.push({
+          o,
+          life: 12,
+          kind: 'pet:' + id,
+          flightOffset: stageOnePickup
+            ? new T.Vector2(o.position.x - player.position.x, o.position.y - player.position.y)
+            : null,
+        });
         petCd = 9;
       }
     }
     for (let r of rings) {
       const extent = Math.max(0, flightLimit() - 2);
+      if (
+        r.flightOffset &&
+        orbitalLaunchSequence.snapshot().phase !== 'city' &&
+        r.o.position.z < player.position.z - 38
+      ) {
+        r.o.position.x = T.MathUtils.damp(
+          r.o.position.x,
+          clamp(player.position.x + r.flightOffset.x, -extent, extent),
+          2.8,
+          dt,
+        );
+        r.o.position.y = T.MathUtils.damp(
+          r.o.position.y,
+          clamp(player.position.y + r.flightOffset.y, 2, pickupCeiling),
+          2.8,
+          dt,
+        );
+      }
       r.o.position.x = clamp(r.o.position.x, -extent, extent);
       const result = pickupStep({
         position: r.o.position,
@@ -6894,10 +7073,9 @@ export function createGame({
     );
     hud.text('score', String(score).padStart(3, '0'));
     hud.text('stageClock', stageClock(elapsed) + ' · COMBO ×' + (stagePerformance?.combo ?? 0));
-    hud.text('bombs', '◆ '.repeat(bombs) || '—');
+    syncBombHud();
     hud.style('energy', 'width', energy + '%');
     hud.cssVar('boostTouch', '--meter', energy + '%');
-    hud.attribute('bombTouch', 'data-count', bombs);
     hud.style('progress', 'width', Math.min(100, (elapsed / current().duration) * 100) + '%');
     const integrity = boss
       ? bossIntegrityRatio(boss.userData.parts, bossHp, bossCombat?.max ?? 1400)
@@ -7429,6 +7607,8 @@ export function createGame({
       coreAngle: dynamicFlight && boss ? tactics().heading : 0,
       shotPower: shots[0]?.damage ?? 0,
       chargedPower: shots.find((s) => s.charged)?.damage ?? 0,
+      overchargedShots: shots.filter((s) => s.overcharged).length,
+      chargeHeldSeconds,
       shotDirections: shots.filter((b) => b.v).map((b) => b.v.toArray()),
       hostilePositions: hostile
         .map((b) => b.o.position.toArray())
@@ -7782,7 +7962,7 @@ export function createGame({
                   solidCount: o.userData.solids.length,
                   safeLane: o.userData.safeLane,
                   angle: o.userData.nodes.pivot.rotation.z,
-                  laneGuidesVisible: o.userData.nodes.safe.visible,
+                  emergencyLightsVisible: o.userData.nodes.hazardLights.visible,
                   powerlineSparksVisible: o.userData.nodes.sparks?.visible ?? false,
                 })),
             }
@@ -7826,6 +8006,8 @@ export function createGame({
       particlePool.clear();
       player.userData.flames.forEach((f) => f.material.dispose());
       cockpit?.destroy();
+      plasmaArcGeometry.dispose();
+      plasmaArcMaterial.dispose();
       shotMaterials.forEach((m) => m.dispose());
       upgradedShotMaterials.forEach((m) => m.dispose());
       squad?.destroy();

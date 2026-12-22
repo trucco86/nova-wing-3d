@@ -385,7 +385,7 @@ export function createCityPremiumInfrastructure() {
       at(roadGlow, 'lights', x, -6.72, z, 0.45, 0.06, 17.4);
       roadGlow.setColorAt(
         counts.lights - 1,
-        new T.Color(x < 0 ? '#d9c6a5' : segment % 3 === 0 ? '#e5b978' : '#aab7ae'),
+        new T.Color(Math.abs(x) === 28 ? '#6bcabf' : segment % 3 === 0 ? '#f2ba70' : '#d3d9cb'),
       );
     }
   }

@@ -96,7 +96,7 @@ test('real stage-1 gameplay waits for actual BOOST exhaustion then grants orbit 
   state = h.game.snapshot();
   assert.equal(state.orbitalLaunch.phase, 'atmosphere');
   assert.equal(state.cityDestruction.pacing.exclusiveTransit, true);
-  h.advance(38.2);
+  h.advance(22.2);
   state = h.game.snapshot();
   assert.equal(state.orbitalLaunch.phase, 'orbit');
   assert.ok(state.cityDestruction.pacing.orbitAge >= 0);
@@ -127,9 +127,9 @@ test('ascent opens combat between the protected launch and orbital approach', ()
   assert.equal(stageOneEncounterWindows(60, 'atmosphere', null, false, 5).ascentScout, false);
   assert.equal(at(7.99).ascentCombat, false);
   assert.equal(at(8).ascentCombat, true);
-  assert.equal(at(20).ascentCombat, true);
-  assert.equal(at(34.99).ascentCombat, true);
-  assert.equal(at(35).ascentCombat, false);
+  assert.equal(at(18).ascentCombat, true);
+  assert.equal(at(18.99).ascentCombat, true);
+  assert.equal(at(19).ascentCombat, false);
   assert.equal(stageOneEncounterWindows(60, 'boost', null, true, 20).ascentCombat, false);
   assert.equal(at(20).canSpawnSubboss, false);
   assert.equal(at(20).canSpawnGround, false);
@@ -198,7 +198,7 @@ test('the normal urban subboss enters near the player and gates orbital launch',
   advance(2);
   h.key('ShiftLeft', false);
   assert.equal(h.game.snapshot().orbitalLaunch.phase, 'city');
-  advance(29);
+  for (let i = 0; i < 29 && h.game.snapshot().orbitalLaunch.phase === 'city'; i++) advance(1);
   assert.equal(h.game.snapshot().orbitalLaunch.phase, 'boost');
   assert.equal(
     h.game.snapshot().targets.some((t) => t.kind === 'subboss'),

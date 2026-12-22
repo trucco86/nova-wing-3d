@@ -1,13 +1,14 @@
 /**
- * Sector-one launch is a player-controlled sequence, not a timed cutscene.
- * The pilot must hold BOOST until its charge actually runs out. Exhaustion
- * unlocks a longer, frame-rate-independent atmospheric transition.
+ * Sector-one launch offers manual BOOST first, then assisted ignition.
+ * The game consumes actual boost energy in both cases; the clock only
+ * requests assistance, never skips the encounter or the exhaustion gate.
  */
 export const ORBITAL_LAUNCH = Object.freeze({
   armAfterSeconds: 22,
   minimumBoostSeconds: 1.8,
   boostClimbSeconds: 3.4,
-  atmosphericSeconds: 38,
+  assistAfterSeconds: 7,
+  atmosphericSeconds: 22,
   boostClimbFraction: 0.24,
 });
 const smooth = (x) => {
@@ -17,6 +18,7 @@ const smooth = (x) => {
 export function createOrbitalLaunch() {
   let phase = 'city';
   let boostSeconds = 0;
+  let boostWindowSeconds = 0;
   let atmosphereSeconds = 0;
   let amount = 0;
   let exhaustedAt = null;
@@ -25,6 +27,8 @@ export function createOrbitalLaunch() {
     amount,
     exhaustedAt,
     boostSeconds,
+    boostWindowSeconds,
+    assistActive: phase === 'boost' && boostWindowSeconds >= ORBITAL_LAUNCH.assistAfterSeconds,
     atmosphereSeconds,
     complete: phase === 'orbit',
     prompted: phase !== 'city',
@@ -33,6 +37,7 @@ export function createOrbitalLaunch() {
     reset() {
       phase = 'city';
       boostSeconds = 0;
+      boostWindowSeconds = 0;
       atmosphereSeconds = 0;
       amount = 0;
       exhaustedAt = null;
@@ -44,12 +49,13 @@ export function createOrbitalLaunch() {
       if (phase === 'city' && cityEncounterReady && seconds >= ORBITAL_LAUNCH.armAfterSeconds)
         phase = 'boost';
       if (phase === 'boost') {
+        boostWindowSeconds += dt;
         if (boosting) boostSeconds += dt;
         amount =
           ORBITAL_LAUNCH.boostClimbFraction *
           smooth(boostSeconds / ORBITAL_LAUNCH.boostClimbSeconds);
         // Only a real transition from charged boost to an exhausted charge
-        // may unlock orbit. Tapping BOOST or waiting never advances it.
+        // may unlock orbit. Assistance requests the same real propulsion.
         if (
           boosting &&
           chargeBefore > 5 &&
