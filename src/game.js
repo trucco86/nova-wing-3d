@@ -6222,13 +6222,18 @@ export function createGame({
           (bossIntent ? (bossIntent.targetX - launchPose.x) * (meleePose.track ?? 0) : 0);
         const orbitalPose =
           sectorIndex === 0 && orbitalLaunchSequence.snapshot().phase === 'orbit'
-            ? orbitalBossPosition(launchPose, { x: tacticalX, y: tacticalY }, player.position, bossCombat.age)
+            ? orbitalBossPosition(
+                launchPose,
+                { x: tacticalX, y: tacticalY },
+                player.position,
+                bossCombat.age,
+              )
             : null;
         boss.position.set(
           orbitalPose?.x ?? tacticalX,
           sectorIndex === 5
             ? europaBossArenaHeight(launchPose.y, boss.userData.europaMinimumCenterY)
-            : orbitalPose?.y ?? tacticalY,
+            : (orbitalPose?.y ?? tacticalY),
           sectorIndex === 5 ? europaBossArenaDepth(launchPose.z) : launchPose.z + meleePose.lunge,
         );
         // Use the same center for both inverse world frame and final camera
