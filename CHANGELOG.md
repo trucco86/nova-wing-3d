@@ -1,5 +1,9 @@
 # Histórico
 
+## 1.27.192 — Candidata em preparação
+
+- Candidata não homologada; preencher entregas e evidências antes da publicação.
+
 ## 1.27.191 — Combate no plano orbital do piloto
 
 - Rok emerge do hangar e intercepta o corredor de voo do piloto, sem exigir uma descida para alcançar o chefe.
