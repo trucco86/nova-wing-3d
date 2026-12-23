@@ -35,6 +35,7 @@ on:
       - feat/gameplay-campaign-pilot
       - feat/campaign-pilot-stacked
       - integration/campaign-pilot-mainline-20261128
+      - fix/stage1-boss-flight-plane
 permissions:
   contents: write
   actions: write
@@ -102,6 +103,9 @@ jobs:
       - name: Prepare QA180 focused stage-one launch candidate
         if: github.ref_name == 'fix/qa180-stage1-clean-launch-main-20261123'
         run: npm run release:prepare -- 1.27.161
+      - name: Prepare orbital boss release metadata
+        if: github.ref_name == 'fix/stage1-boss-flight-plane'
+        run: npm run release:prepare -- 1.27.191
       - run: npm run format
       - run: npm run build
       - name: Validate non-QA180 candidates before sync
@@ -225,6 +229,10 @@ jobs:
           if [ "${GITHUB_REF_NAME}" = "feat/campaign-pilot-stacked" ]; then
             git add -u
             git add -- releases/v1.27.162.md
+          fi
+          if [ "${GITHUB_REF_NAME}" = "fix/stage1-boss-flight-plane" ]; then
+            git add -- src/game.js src/boss-departure.js tests/orbital-boss-altitude.test.mjs
+            git add -- package.json package-lock.json CHANGELOG.md ios/App/App.xcodeproj/project.pbxproj releases/v1.27.191.md
           fi
           if git diff --cached --quiet; then
             echo 'Generated web and scoped QA sources already synchronized.'
