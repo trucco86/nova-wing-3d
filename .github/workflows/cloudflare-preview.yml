@@ -2,6 +2,8 @@ name: Deploy isolated web environments (Cloudflare Pages)
 # Keep reproducible build and fast feedback as strict, approval-free QA preview gates.
 
 on:
+  push:
+    branches: [hml]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
