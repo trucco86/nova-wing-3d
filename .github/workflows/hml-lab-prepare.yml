@@ -1,0 +1,82 @@
+name: Prepare HML laboratory candidate
+on:
+  push:
+    branches: [reconcile/hml-clean-v127191]
+    paths: [.github/workflows/hml-lab-prepare.yml]
+permissions:
+  contents: write
+concurrency:
+  group: hml-lab-prepare
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'trucco86/nova-wing-3d' && github.ref == 'refs/heads/reconcile/hml-clean-v127191'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Context and release preparation before source changes
+        run: |
+          npm run agent:context -- --mapa
+          npm run release:prepare -- 1.27.192
+      - name: Apply narrowly scoped HML access and regression cases
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          def replace_once(path, old, new):
+              p = Path(path)
+              text = p.read_text()
+              assert text.count(old) == 1, (path, old)
+              p.write_text(text.replace(old, new))
+          p = 'src/developer-mode.js'
+          replace_once(p, '// Excluded from production and HML by an exact hostname allowlist.', '// Excluded from production and native by an exact hostname allowlist.')
+          replace_once(p, "host === 'dev.nova-wing-preview.pages.dev' ||", "host === 'dev.nova-wing-preview.pages.dev' ||\n    host === 'hml.nova-wing-preview.pages.dev' ||")
+          replace_once(p, 'never enable HML or PROD.', 'never enable PROD.')
+          replace_once(p, 'production and HML remain blocked.', 'production remains blocked.')
+          p = 'tests/developer-mode.test.mjs'
+          replace_once(p, 'isolated DEV/PR and local browser hosts', 'isolated DEV/HML/PR and local browser hosts')
+          replace_once(p, "    'hml.nova-wing-preview.pages.dev',", "    'hml.nova-wing-preview.pages.dev.evil.com',\n    'trucco86.github.io',")
+          replace_once(p, "    'dev.nova-wing-preview.pages.dev',", "    'dev.nova-wing-preview.pages.dev',\n    'hml.nova-wing-preview.pages.dev',")
+          replace_once(p, "  assert.equal(developerToolsAllowed('dev.nova-wing-preview.pages.dev', true), false);", "  assert.equal(developerToolsAllowed('dev.nova-wing-preview.pages.dev', true), false);\n  assert.equal(developerToolsAllowed('hml.nova-wing-preview.pages.dev', true), false);")
+          p = 'tests/developer-scenarios.test.mjs'
+          replace_once(p, 'public and HML hosts refuse QA navigation', 'production hosts refuse QA navigation')
+          replace_once(p, "hostname: 'hml.nova-wing-preview.pages.dev'", "hostname: 'trucco86.github.io'")
+          replace_once(p, 'DEV QA jumps to a sector boss without saving or posting ranking events', 'published HML QA jumps to a sector boss without saving or posting ranking events')
+          replace_once(p, "    hostname: 'dev.nova-wing-preview.pages.dev',\n    storage,", "    hostname: 'hml.nova-wing-preview.pages.dev',\n    storage,")
+          replace_once(p, "  assert.equal(h.elements.get('developerPanel').hidden, false);", "  assert.equal(h.elements.get('menuQA').hidden, false);\n  assert.equal(h.elements.get('developerPanel').hidden, false);")
+          PY
+          cat > releases/v1.27.192.md <<'EOF'
+          ## Nova Wing 3D v1.27.192
+
+          - Candidata exclusiva de homologação: laboratório QA disponível no hostname fixo HML.
+          - Preserva a versão integrada v1.27.191 como base e o histórico divergente de HML.
+          - Regressões e smoke de publicação exigem verificação de SHA, menu, encontros e RPG.
+          - Produção continua na versão homologada; nenhuma mudança de combate nesta candidata.
+          EOF
+      - name: Format, build and validate actual source
+        run: |
+          npm run format
+          npm run build
+          npm run validate
+          git diff --check
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: hml-preparation-evidence
+          path: artifacts/
+      - name: Commit verified candidate to isolated branch
+        run: |
+          git add -u
+          git add releases/v1.27.192.md
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'fix(hml): enable exact hostname and prepare QA lab candidate v1.27.192'
+          git push origin HEAD:refs/heads/reconcile/hml-clean-v127191
