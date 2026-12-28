@@ -70,7 +70,7 @@ try {
       await page.locator('#developerArsenal').selectOption('2');
       await page.locator('#developerSpecial').selectOption('3');
       if (encounter === 'stage') await page.screenshot({ path: dir + '/' + device + '-setup.png' });
-      await page.locator('#developerLaunch').click();
+      await page.locator(encounter === 'boss' ? '#developerBerserkLaunch' : '#developerLaunch').click();
       await expect(page.locator('#menu')).toBeHidden();
       await expect(page.locator('#developerSessionTag')).toContainText('SEM RANK');
       await expect(page.locator('#developerSessionTag')).toContainText(sector === '1' ? 'SETOR 02' : 'SETOR 01');
