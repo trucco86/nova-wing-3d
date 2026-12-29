@@ -28,7 +28,12 @@ import { createCockpit } from './cockpit.js';
 import { createPilotRelay } from './pilot-relay.js';
 import { routeAt, createRouteRenderer } from './route.js';
 import { stagePerspectiveAt } from './stage-variety.js';
-import { chooseBossIntent, bossMeleeHit, bossMeleePose } from './boss-combat-ai.js';
+import {
+  chooseBossIntent,
+  bossMeleeHit,
+  bossMeleePose,
+  bossMeleeHardwareAvailable,
+} from './boss-combat-ai.js';
 import { createPilotPatternReader, adaptiveFighterRole } from './pilot-pattern.js';
 import { hostileShotHitsShip } from './hostile-hit.js';
 import { bossRadarPlan, renderBossRadar } from './boss-radar.js';
@@ -881,6 +886,7 @@ export function createGame({
     lastFighterWave = null,
     bossMeleeResolved = false,
     bossIntent = null,
+    bossLastPhysicalKind = null,
     reactorGridSeconds = 0,
     reactorGridCompleted = false,
     reactorGridWave = 0,
@@ -1726,6 +1732,7 @@ export function createGame({
     lastRangedCycle = bossIntentCycle = -1;
     bossMeleeResolved = false;
     bossIntent = null;
+    bossLastPhysicalKind = null;
     bossCounterTime = 0;
     pilotPatternReader.reset();
     renderBossRadar(document, null);
@@ -2916,6 +2923,7 @@ export function createGame({
     lastRangedCycle = bossIntentCycle = -1;
     bossMeleeResolved = false;
     bossIntent = null;
+    bossLastPhysicalKind = null;
     reactorGridSeconds = 0;
     bossHp = bossCombat.max;
     // Preserve the already warmed GPU model; rebuilding on boss arrival
@@ -6192,8 +6200,10 @@ export function createGame({
             generators: boss.userData.parts.map((part) => part.hp > 0),
             pilotPattern: pilotPatternReader.snapshot(),
             previousKind: bossIntent?.kind ?? null,
+            previousPhysicalKind: bossLastPhysicalKind,
             flightCeiling: orbitalBossFlight ? verticalFlightLimit() : undefined,
           });
+          if (bossIntent.kind !== 'barrage') bossLastPhysicalKind = bossIntent.kind;
           bossIntentCycle = t.cycle;
           bossMeleeResolved = false;
         }
@@ -6267,8 +6277,11 @@ export function createGame({
           attackAge >= 2.72
         ) {
           bossMeleeResolved = true;
+          const generators = boss.userData.parts.map((p) => p.hp > 0);
+          const attackOperational = bossMeleeHardwareAvailable(bossIntent, generators);
           if (
-            !bossBatteryPlan(boss.userData.parts.map((p) => p.hp > 0)).suppressMelee &&
+            attackOperational &&
+            !bossBatteryPlan(generators).suppressMelee &&
             (bossIntent.kind !== 'reactor-vent' ||
               boss.userData.parts[bossIntent.ventSide < 0 ? 0 : 1]?.hp > 0) &&
             // A destroyed Hydra head immediately cancels its paired beam,
@@ -6285,15 +6298,18 @@ export function createGame({
             explode(player.position.clone(), 8, 0xff8060);
             cue('armorHit');
           } else {
-            const disarmed = boss.userData.parts.every((part) => part.hp === 0);
+            const disarmed =
+              !attackOperational || boss.userData.parts.every((part) => part.hp === 0);
             if (!disarmed) {
-              bossCounterTime = 4.5;
+              bossCounterTime = sectorIndex < 2 ? [4.5, 4, 3.5][combatPhase - 1] : 4.5;
               tacticEnergy = Math.min(3, tacticEnergy + 0.5);
             }
             message(
               disarmed
                 ? 'ARMAS DESTRUÍDAS · ATAQUE CANCELADO'
-                : 'ESQUIVA PERFEITA · CONTRA-ATAQUE 4s · DANO +35%',
+                : 'ESQUIVA PERFEITA · CONTRA-ATAQUE ' +
+                    Math.floor(bossCounterTime) +
+                    's · DANO +35%',
             );
           }
         }
@@ -6452,7 +6468,7 @@ export function createGame({
           tactics().state,
           bossIntent?.kind,
           melee,
-          sectorIndex === 5 ? bossIntent : null,
+          [0, 1, 5].includes(sectorIndex) ? bossIntent : null,
           europaTarget,
         );
       }
