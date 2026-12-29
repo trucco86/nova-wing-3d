@@ -8,7 +8,8 @@ if (
   base.protocol !== 'https:' ||
   (base.hostname !== 'hml.nova-wing-preview.pages.dev' &&
     !/^pr-[0-9]+\.nova-wing-preview\.pages\.dev$/.test(base.hostname))
-) throw new Error('QA host not allowed');
+)
+  throw new Error('QA host not allowed');
 const sha = process.env.GITHUB_SHA;
 const ref = process.env.GITHUB_REF;
 if (!/^[a-f0-9]{40}$/.test(sha || '') || !ref) throw new Error('Missing expected SHA/ref');
@@ -41,7 +42,12 @@ try {
   for (const mobile of [false, true]) {
     const context = await browser.newContext(
       mobile
-        ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
+        ? {
+            viewport: { width: 390, height: 844 },
+            isMobile: true,
+            hasTouch: true,
+            deviceScaleFactor: 2,
+          }
         : { viewport: { width: 1366, height: 768 } },
     );
     const page = await context.newPage();
@@ -70,10 +76,14 @@ try {
       await page.locator('#developerArsenal').selectOption('2');
       await page.locator('#developerSpecial').selectOption('3');
       if (encounter === 'stage') await page.screenshot({ path: dir + '/' + device + '-setup.png' });
-      await page.locator(encounter === 'boss' ? '#developerBerserkLaunch' : '#developerLaunch').click();
+      await page
+        .locator(encounter === 'boss' ? '#developerBerserkLaunch' : '#developerLaunch')
+        .click();
       await expect(page.locator('#menu')).toBeHidden();
       await expect(page.locator('#developerSessionTag')).toContainText('SEM RANK');
-      await expect(page.locator('#developerSessionTag')).toContainText(sector === '1' ? 'SETOR 02' : 'SETOR 01');
+      await expect(page.locator('#developerSessionTag')).toContainText(
+        sector === '1' ? 'SETOR 02' : 'SETOR 01',
+      );
       if (encounter === 'boss') {
         await expect(page.locator('#bossHUD')).toBeVisible();
         const drawer = page.locator('#strategyDrawer');
