@@ -25,7 +25,7 @@ function direction(dx, dy) {
   return vertical + horizontal || '•';
 }
 
-function findSafePoint(intent, x, y, orbit) {
+function findSafePoint(intent, x, y, orbit, flightCeiling) {
   if (pointSafe(intent, x, y, orbit)) return { x, y };
   let chosen = null;
   let cost = Infinity;
@@ -35,7 +35,7 @@ function findSafePoint(intent, x, y, orbit) {
     for (let step = 0; step < 32; step++) {
       const angle = (step * Math.PI * 2) / 32;
       const px = clamp(x + Math.cos(angle) * radius, MIN_X, MAX_X);
-      const py = clamp(y + Math.sin(angle) * radius, MIN_Y, MAX_Y);
+      const py = clamp(y + Math.sin(angle) * radius, MIN_Y, flightCeiling);
       if (!pointSafe(intent, px, py, orbit)) continue;
       const dx = px - x;
       const dy = py - y;
@@ -51,14 +51,22 @@ function findSafePoint(intent, x, y, orbit) {
   return chosen;
 }
 
-export function bossRadarPlan(intent, { x, y, orbit = 0, originX = 0, originY = 12 }) {
+export function bossRadarPlan(
+  intent,
+  { x, y, orbit = 0, originX = 0, originY = 12, flightCeiling = MAX_Y },
+) {
   if (!intent || intent.kind === 'barrage') return null;
   const centerX = clamp(intent.targetX, MIN_X + 40, MAX_X - 40);
   const left = centerX - 40;
   const right = centerX + 40;
+  // Keep a local 47-unit window: orbital altitude must not compress the
+  // threat into a tiny marker or clamp the pilot to the old ground ceiling.
+  const verticalSpan = Math.min(MAX_Y - MIN_Y, flightCeiling - MIN_Y);
+  const bottom = clamp(intent.targetY - verticalSpan / 2, MIN_Y, flightCeiling - verticalSpan);
+  const top = bottom + verticalSpan;
   const project = (px, py) => ({
     x: INSET + ((clamp(px, left, right) - left) / (right - left)) * (100 - INSET * 2),
-    y: INSET + ((MAX_Y - clamp(py, MIN_Y, MAX_Y)) / (MAX_Y - MIN_Y)) * (100 - INSET * 2),
+    y: INSET + ((top - clamp(py, bottom, top)) / verticalSpan) * (100 - INSET * 2),
   });
   const r = intent.dodgeRadius;
   const special = bossExclusiveFootprint(intent.kind);
@@ -108,7 +116,7 @@ export function bossRadarPlan(intent, { x, y, orbit = 0, originX = 0, originY = 
     orbit,
   });
   const threatened = bossMeleeHit(intent, { x, y, orbit });
-  const safe = findSafePoint(intent, x, y, orbit);
+  const safe = findSafePoint(intent, x, y, orbit, flightCeiling);
   const center = project(intent.targetX, intent.targetY);
   const player = project(x, y);
   const origin = project(originX, originY);
@@ -124,7 +132,7 @@ export function bossRadarPlan(intent, { x, y, orbit = 0, originX = 0, originY = 
       type: rect ? 'rect' : 'ellipse',
       center,
       rx: (halfX / (right - left)) * (100 - INSET * 2),
-      ry: (halfY / (MAX_Y - MIN_Y)) * (100 - INSET * 2),
+      ry: (halfY / verticalSpan) * (100 - INSET * 2),
     },
     origin,
     player,

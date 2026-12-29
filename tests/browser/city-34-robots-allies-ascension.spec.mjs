@@ -18,7 +18,7 @@ test('Five Cats formation uses world-space ally identifiers and City 3.4 keeps g
   expect(pageErrors).toEqual([]);
 });
 
-test('orbital warning is compact and disappears without removing mandatory SUPER BOOST', async ({
+test('orbital objective remains compact and assistance prevents an indefinite wait', async ({
   page,
 }, info) => {
   test.setTimeout(120000);
@@ -33,8 +33,15 @@ test('orbital warning is compact and disappears without removing mandatory SUPER
   expect(notice.height).toBeLessThan(65);
   expect(notice.width).toBeLessThanOrEqual(page.viewportSize().width - 16);
   await page.evaluate(() => window.fixture.advance(3.1));
-  await expect(page.locator('#launchBoostNotice')).toBeHidden();
+  await expect(page.locator('#launchBoostNotice')).toBeVisible();
   await expect(page.locator('#boostTouch')).toHaveText('SUPER BOOST');
   await expect(page.locator('#boostTouch')).toHaveClass(/launch-required/);
-  await page.screenshot({ path: info.outputPath('city34-03-boost-alert-dismissed.png') });
+  await page.screenshot({ path: info.outputPath('city34-03-persistent-orbit-objective.png') });
+  await page.evaluate(() => window.fixture.advance(3.6));
+  await expect(page.locator('#launchBoostNotice')).toContainText('LANÇAMENTO ASSISTIDO');
+  await page.evaluate(() => window.fixture.advance(3.6));
+  await expect(page.locator('#launchBoostNotice')).toContainText('ÓRBITA EM');
+  await page.screenshot({ path: info.outputPath('city34-04-assisted-climb.png') });
+  await page.evaluate(() => window.fixture.advance(22.1));
+  await expect(page.locator('#launchBoostNotice')).toBeHidden();
 });

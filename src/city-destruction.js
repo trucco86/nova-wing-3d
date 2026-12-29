@@ -10,7 +10,7 @@ export const CITY_DESTRUCTION_BEATS = Object.freeze([
   { id: 'facade', at: 11.1, message: null },
   { id: 'facadeImpact', at: 12.0, message: null },
   { id: 'facadeDebrisImpact', at: 12.95, message: null },
-  { id: 'trainWarning', at: 13.3, message: 'TREM AVARIADO · DESVIE À DIREITA' },
+  { id: 'trainWarning', at: 13.3, message: 'TREM AVARIADO · EVITE OS DESTROÇOS' },
   { id: 'trainSpawn', at: 14.2, message: null },
   { id: 'trainImpact', at: 16.2, message: null },
 ]);
@@ -28,9 +28,9 @@ export const CITY_STAGE_AUDIO = Object.freeze({
 });
 
 const CITY_WARNING = Object.freeze({
-  pt: 'TREM AVARIADO · DESVIE À DIREITA',
-  en: 'DAMAGED TRAIN · DODGE RIGHT',
-  es: 'TREN AVERIADO · ESQUIVA A LA DERECHA',
+  pt: 'TREM AVARIADO · EVITE OS DESTROÇOS',
+  en: 'DAMAGED TRAIN · AVOID THE WRECKAGE',
+  es: 'TREN AVERIADO · EVITA LOS RESTOS',
 });
 export function cityWarningText(language = 'pt') {
   return CITY_WARNING[language] ?? CITY_WARNING.pt;
@@ -137,7 +137,7 @@ export function createCityRoadImpact(name, tint = '#d7b9a4') {
   const ring = new T.Mesh(
     new T.RingGeometry(0.87, 1, 24),
     new T.MeshBasicMaterial({
-      color: '#b7eaff',
+      color: '#f3c197',
       transparent: true,
       opacity: 0,
       depthWrite: false,
@@ -151,11 +151,11 @@ export function createCityRoadImpact(name, tint = '#d7b9a4') {
   root.add(ring);
   const cloudGeometry = new T.IcosahedronGeometry(1, 0);
   const dust = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     const cloud = new T.Mesh(
       cloudGeometry,
       new T.MeshBasicMaterial({
-        color: tint,
+        color: i === 3 ? '#343d3c' : tint,
         transparent: true,
         opacity: 0,
         depthWrite: false,
@@ -167,11 +167,11 @@ export function createCityRoadImpact(name, tint = '#d7b9a4') {
     dust.push(cloud);
   }
   const vertices = [];
-  for (let i = 0; i < 10; i++) {
-    const angle = (i / 10) * Math.PI * 2;
+  for (let i = 0; i < 20; i++) {
+    const angle = (i / 20) * Math.PI * 2;
     vertices.push(
       Math.cos(angle) * (1.5 + (i % 3)),
-      1 + i * 0.45,
+      1 + (i % 10) * 0.45,
       Math.sin(angle) * (1.5 + (i % 3)),
     );
   }
@@ -191,38 +191,112 @@ export function createCityRoadImpact(name, tint = '#d7b9a4') {
   sparks.name = 'city-ground-impact-sparks';
   sparks.userData.visualOnly = true;
   root.add(sparks);
-  root.userData.nodes = { ring, dust, sparks };
+  // Short thermal bloom, fading scorched pavement and one instanced batch
+  // of shards. Constructed once for each authored impact, not every frame.
+  const core = new T.Mesh(
+    new T.IcosahedronGeometry(1, 1),
+    new T.MeshBasicMaterial({
+      color: '#ffbb71',
+      transparent: true,
+      opacity: 0,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+  core.name = 'city-impact-thermal-core';
+  core.userData.visualOnly = true;
+  root.add(core);
+  const scorch = new T.Mesh(
+    new T.RingGeometry(0.6, 1, 22),
+    new T.MeshBasicMaterial({
+      color: '#29231e',
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: T.DoubleSide,
+    }),
+  );
+  scorch.name = 'city-impact-ground-scorch';
+  scorch.rotation.x = -Math.PI / 2;
+  scorch.position.y = CITY_STREET_TOP_Y + 0.06;
+  scorch.userData.visualOnly = true;
+  root.add(scorch);
+  const fragments = new T.InstancedMesh(
+    new T.TetrahedronGeometry(1, 0),
+    new T.MeshStandardMaterial({ color: '#5e5951', roughness: 0.82, metalness: 0.28 }),
+    12,
+  );
+  fragments.name = 'city-impact-batched-debris';
+  fragments.userData.visualOnly = true;
+  fragments.frustumCulled = false;
+  fragments.castShadow = false;
+  fragments.receiveShadow = false;
+  const transform = new T.Object3D();
+  for (let i = 0; i < fragments.count; i++) {
+    transform.position.set(0, CITY_STREET_TOP_Y + 0.5, 0);
+    transform.rotation.set(0, 0, 0);
+    transform.scale.setScalar(0.05);
+    transform.updateMatrix();
+    fragments.setMatrixAt(i, transform.matrix);
+  }
+  fragments.instanceMatrix.needsUpdate = true;
+  root.add(fragments);
+  root.userData.nodes = { ring, dust, sparks, core, scorch, fragments, transform };
   return root;
 }
 
 export function updateCityRoadImpact(root, time, started, x, z, strength = 1) {
   if (!root?.userData?.nodes) return false;
   const age = time - started;
-  const active = age >= 0 && age < 1.15;
+  const active = age >= 0 && age < 2.25;
   root.visible = active;
   root.userData.active = active;
   if (!active) return false;
-  const phase = clamp01(age / 1.15);
+  const phase = clamp01(age / 2.25);
+  const blastPhase = clamp01(age / 0.94);
   const fade = (1 - phase) ** 2;
+  const blastFade = (1 - blastPhase) ** 2;
   root.position.set(x, 0, z);
-  const { ring, dust, sparks } = root.userData.nodes;
-  ring.scale.setScalar(strength * (2 + 15 * smooth(phase)));
-  ring.material.opacity = 0.76 * fade;
+  const { ring, dust, sparks, core, scorch, fragments, transform } = root.userData.nodes;
+  ring.scale.setScalar(strength * (2 + 17 * smooth(blastPhase)));
+  ring.material.opacity = 0.7 * blastFade;
   for (let i = 0; i < dust.length; i++) {
     const cloud = dust[i];
-    const radius = strength * (1.6 + phase * (2.5 + i * 0.65));
+    const radius = strength * (1.6 + phase * (3.2 + i * 0.65));
     const spread = phase * (3.3 + strength * 2);
     cloud.position.set(
-      (i - 1) * spread,
-      CITY_STREET_TOP_Y + radius * 0.75 + phase * (4 + i),
-      (i - 1) * spread * 0.42,
+      (i - 1.5) * spread,
+      CITY_STREET_TOP_Y + radius * 0.82 + phase * (4 + i),
+      (i - 1.5) * spread * 0.42,
     );
-    cloud.scale.set(radius, radius * 0.72, radius * 1.15);
-    cloud.material.opacity = 0.39 * fade;
+    cloud.scale.set(radius, radius * 0.82, radius * 1.15);
+    cloud.material.opacity = (i === 3 ? 0.26 : 0.35) * fade;
   }
-  sparks.position.y = CITY_STREET_TOP_Y + 0.4 + 7 * phase;
-  sparks.scale.setScalar(strength * (0.85 + 1.4 * phase));
-  sparks.material.opacity = fade;
+  sparks.position.y = CITY_STREET_TOP_Y + 0.4 + 8 * blastPhase;
+  sparks.scale.setScalar(strength * (0.85 + 1.4 * blastPhase));
+  sparks.material.opacity = blastFade;
+  const heat = clamp01(age / 0.52);
+  core.position.set(0, CITY_STREET_TOP_Y + 3.3 * strength, 0);
+  core.scale.setScalar(strength * (2.2 + 6.5 * smooth(heat)));
+  core.material.opacity = 0.9 * (1 - heat) ** 2;
+  scorch.scale.setScalar(strength * (3 + 7 * smooth(phase)));
+  scorch.material.opacity = 0.22 * fade;
+  for (let i = 0; i < fragments.count; i++) {
+    const angle = (i / fragments.count) * Math.PI * 2;
+    const reach = strength * (1.3 + (i % 4) * 1.2) * Math.min(1, age * 2.1);
+    const height = Math.max(0.65, 3 + (i % 3) * 2.5 + age * (5 - 12 * age));
+    transform.position.set(
+      Math.cos(angle) * reach,
+      CITY_STREET_TOP_Y + height,
+      Math.sin(angle) * reach,
+    );
+    transform.rotation.set(age * (2 + i * 0.1), angle, age * (3 + i * 0.12));
+    transform.scale.setScalar(strength * (0.7 + (i % 3) * 0.2) * (1 - 0.58 * phase));
+    transform.updateMatrix();
+    fragments.setMatrixAt(i, transform.matrix);
+  }
+  fragments.instanceMatrix.needsUpdate = true;
   return true;
 }
 
@@ -234,27 +308,126 @@ export function createCityDestructionScene() {
   const armor = steel(),
     dark = char(),
     lit = glow('#69efff'),
-    orange = glow('#ffb367');
+    orange = glow('#ffb367'),
+    windowMat = glass(),
+    porcelain = new T.MeshStandardMaterial({ color: '#c4c9bd', metalness: 0.42, roughness: 0.34 }),
+    vehiclePaint = new T.MeshStandardMaterial({
+      color: '#b95825',
+      metalness: 0.62,
+      roughness: 0.34,
+    }),
+    tailLight = glow('#ff492f');
 
   const billboard = new T.Group();
   billboard.name = 'city-falling-advertisement';
   block(billboard, armor, 'city-sign-frame', 0, 0, 0, 26, 13, 1.7);
   block(billboard, dark, 'city-sign-panel', 0, 0, 1.1, 23, 10.2, 0.3);
-  block(billboard, lit, 'city-sign-logo', 0, 1.5, 1.45, 19, 2.3, 0.12);
+  // Modular display panels and the broken mounting truss remain readable
+  // when the advertising face rotates away from the flight camera.
+  for (const side of [-1, 1]) {
+    block(billboard, porcelain, 'city-sign-side-frame', side * 12.3, 0, 0.3, 0.7, 12.5, 2.1);
+    block(billboard, armor, 'city-sign-mounting-bracket', side * 8.5, -7, -0.8, 2, 3, 2.1);
+    const brace = block(
+      billboard,
+      dark,
+      'city-sign-back-truss',
+      side * 5.8,
+      0,
+      -1.1,
+      0.65,
+      12,
+      0.75,
+    );
+    brace.rotation.z = side * 0.8;
+  }
+  for (let i = 0; i < 6; i++) {
+    block(
+      billboard,
+      i % 2 ? lit : orange,
+      'city-sign-display-module',
+      -8.5 + i * 3.4,
+      1.5,
+      1.45,
+      2.7,
+      3.2,
+      0.12,
+    );
+  }
   block(billboard, orange, 'city-sign-lower-illumination', 0, -3.5, 1.42, 16, 0.7, 0.14);
   const signRoot = new T.Group();
   signRoot.name = 'city-sign-structure';
   signRoot.add(billboard);
   root.add(signRoot);
 
+  // A recognizable section of elevated maglev guideway falls alongside the
+  // billboard: paired rails, sleepers, deck beam, torn support and cable.
+  // Shared box geometry keeps this set piece cheap on mobile GPUs.
+  const guideway = new T.Group();
+  guideway.name = 'city-falling-guideway';
+  block(guideway, armor, 'city-guideway-deck-beam', 0, 0, 0, 18, 3.2, 34);
+  for (const side of [-1, 1]) {
+    block(guideway, orange, 'city-guideway-running-rail', side * 6.2, 2.1, 0, 0.85, 1.05, 34);
+    block(guideway, dark, 'city-guideway-power-rail', side * 8.1, 1.3, 0, 0.55, 0.7, 34);
+  }
+  for (let i = 0; i < 9; i++) {
+    block(
+      guideway,
+      armor,
+      'city-guideway-cross-sleeper',
+      0,
+      1.55,
+      -15 + i * 3.75,
+      17.5,
+      0.65,
+      1.15,
+    );
+  }
+  for (const side of [-1, 1]) {
+    const cable = block(
+      guideway,
+      orange,
+      'city-guideway-torn-power-cable',
+      side * 8.8,
+      3.8,
+      3,
+      0.28,
+      0.28,
+      14,
+    );
+    cable.rotation.x = side * 0.18;
+  }
+  guideway.userData.visualOnly = true;
+  root.add(guideway);
+
   const car = new T.Group();
   car.name = 'city-falling-hovercar';
-  block(car, armor, 'city-hovercar-hull', 0, 0, 0, 12, 3.3, 21);
-  block(car, glass(), 'city-hovercar-canopy', 0, 2.15, -1.2, 9.2, 2.5, 12);
+  block(car, vehiclePaint, 'city-hovercar-hull', 0, 0, 0, 10.5, 2.8, 18);
+  block(car, porcelain, 'city-hovercar-front-hood', 0, 0.5, 7.5, 8.8, 1.9, 5.8);
+  block(car, windowMat, 'city-hovercar-canopy', 0, 2.15, -1.2, 8.2, 2.5, 10.3);
+  block(car, porcelain, 'city-hovercar-roof', 0, 3.55, -1.2, 7.8, 0.42, 7.3);
+  block(car, dark, 'city-hovercar-front-bumper', 0, -0.75, 10.5, 9.6, 0.8, 1.1);
+  block(car, dark, 'city-hovercar-rear-bumper', 0, -0.75, -9.4, 9.7, 0.75, 1.05);
   for (const side of [-1, 1]) {
+    block(car, armor, 'city-hovercar-levitation-housing', side * 4.65, -1.45, 0.5, 2.9, 1.35, 14);
     block(car, lit, 'city-hovercar-thruster', side * 5.5, -1.9, 4, 1.2, 0.9, 5);
-    block(car, orange, 'city-hovercar-warning-light', side * 5, 0.3, 10.5, 1.1, 0.8, 0.3);
+    block(car, porcelain, 'city-hovercar-door', side * 5.4, 0.25, -1.5, 0.42, 2.55, 7.2);
+    block(car, dark, 'city-hovercar-window-pillar', side * 4.15, 2.1, -1.4, 0.42, 2.65, 0.45);
+    block(car, dark, 'city-hovercar-side-intake', side * 5.5, 0.3, -6.5, 0.4, 1.05, 2.8);
+    block(car, lit, 'city-hovercar-headlight', side * 3.2, 0.6, 10.4, 2.2, 0.72, 0.3);
+    block(car, tailLight, 'city-hovercar-warning-light', side * 3.8, 0.3, -9.9, 1.75, 0.7, 0.3);
   }
+  const damagedPanel = block(
+    car,
+    vehiclePaint,
+    'city-hovercar-torn-panel',
+    -5.2,
+    0.45,
+    -5.5,
+    0.5,
+    2.25,
+    5.2,
+  );
+  damagedPanel.rotation.z = -0.26;
   const carBurst = new T.Mesh(
     new T.IcosahedronGeometry(6, 1),
     new T.MeshBasicMaterial({
@@ -280,16 +453,29 @@ export function createCityDestructionScene() {
   const collapse = new T.Group();
   collapse.name = 'city-tower-damaged-crown';
   for (let i = 0; i < 7; i++) {
-    const piece = block(
-      collapse,
-      i % 2 ? armor : dark,
-      'city-tower-falling-facade-fragment',
-      ((i % 3) - 1) * 9,
-      70 + Math.floor(i / 3) * 10,
-      17.5 + (i % 2) * 2,
-      7.5,
-      6 + (i % 2) * 6,
-      3.1,
+    const piece = new T.Group();
+    piece.name = 'city-tower-falling-facade-fragment';
+    piece.position.set(((i % 3) - 1) * 9, 70 + Math.floor(i / 3) * 10, 17.5 + (i % 2) * 2);
+    collapse.add(piece);
+    const height = 6 + (i % 2) * 6;
+    block(piece, i % 2 ? armor : porcelain, 'city-facade-fragment-wall', 0, 0, 0, 7.5, height, 3.1);
+    for (const x of [-1.8, 1.8]) {
+      block(piece, windowMat, 'city-facade-fragment-window', x, 0.55, 1.62, 2.8, 2.6, 0.16);
+      if (height > 6)
+        block(piece, windowMat, 'city-facade-fragment-window', x, 4, 1.62, 2.8, 2.4, 0.16);
+    }
+    block(piece, dark, 'city-facade-fragment-floor-slab', 0, -height / 2 + 0.35, 0, 7.8, 0.7, 3.35);
+    block(piece, armor, 'city-facade-fragment-exposed-rib', -3.35, 0, 0.2, 0.55, height, 3.35);
+    block(
+      piece,
+      orange,
+      'city-facade-fragment-exposed-conduit',
+      3.45,
+      -0.8,
+      1.65,
+      0.24,
+      height - 2,
+      0.2,
     );
     piece.userData.origin = piece.position.clone();
     piece.userData.fall = (i % 3) * 5 + 12;
@@ -311,7 +497,16 @@ export function createCityDestructionScene() {
   facade.add(collapseFlash);
   root.add(facade);
 
-  root.userData.nodes = { signRoot, billboard, car, carBurst, facade, collapse, collapseFlash };
+  root.userData.nodes = {
+    signRoot,
+    billboard,
+    guideway,
+    car,
+    carBurst,
+    facade,
+    collapse,
+    collapseFlash,
+  };
   const impacts = {
     billboard: createCityRoadImpact('city-billboard-road-impact', '#6b97a6'),
     vehicle: createCityRoadImpact('city-hovercar-road-impact', '#a39d97'),
@@ -327,7 +522,7 @@ export function updateCityDestructionScene(root, seconds, visible = true) {
   if (!root) return null;
   const state = cityDestructionAt(seconds);
   root.visible = Boolean(visible) && seconds < 23.5;
-  const { signRoot, billboard, car, carBurst, facade, collapse, collapseFlash } =
+  const { signRoot, billboard, guideway, car, carBurst, facade, collapse, collapseFlash } =
     root.userData.nodes;
   signRoot.visible = seconds >= 4.8 && seconds < 10.3;
   // Move across the real central flight lane rather than falling exclusively
@@ -340,6 +535,16 @@ export function updateCityDestructionScene(root, seconds, visible = true) {
   billboard.rotation.z = -state.billboard * 1.15;
   billboard.rotation.x = state.billboard * 0.4;
   keepCityDebrisAboveGround(signRoot);
+
+  guideway.visible = seconds >= 5.35 && seconds < 10.1;
+  const railFall = smooth((seconds - 5.4) / 2.25);
+  guideway.position.set(
+    43 - railFall * 24,
+    58 - railFall * 61,
+    -215 + Math.max(0, seconds - 5.4) * 48,
+  );
+  guideway.rotation.set(railFall * 0.24, 0.08, -railFall * 0.72);
+  keepCityDebrisAboveGround(guideway);
 
   // Previously the falling car reached player depth only as it vanished
   // at 12.3s. Move the same rendered vehicle into the play lane earlier so
@@ -369,7 +574,7 @@ export function updateCityDestructionScene(root, seconds, visible = true) {
     fragment.rotation.z = -p * (0.2 + fragment.userData.fall * 0.01);
     fragment.rotation.x = p * 0.36;
     fragment.updateWorldMatrix(true, false);
-    const currentBottom = cityBoxBottomY(fragment);
+    const currentBottom = cityRigidBottomY(fragment);
     const distanceToRoad = Math.max(0, currentBottom - CITY_STREET_TOP_Y);
     fragment.position.y -= distanceToRoad * p;
     keepCityDebrisAboveGround(fragment);
@@ -417,13 +622,14 @@ export function cityDestructionImpactState(root) {
 
 export function cityDestructionGroundState(root) {
   if (!root?.userData?.nodes) return null;
-  const { signRoot, car, facade, collapse } = root.userData.nodes;
+  const { signRoot, guideway, car, facade, collapse } = root.userData.nodes;
   return {
     floorY: CITY_STREET_TOP_Y,
     billboardBottomY: cityRigidBottomY(signRoot),
+    guidewayBottomY: cityRigidBottomY(guideway),
     vehicleBottomY: cityRigidBottomY(car),
     towerBottomY: cityBoxBottomY(facade.getObjectByName('city-tower-surviving-shell')),
-    facadeFragmentBottoms: collapse.children.map(cityBoxBottomY),
+    facadeFragmentBottoms: collapse.children.map(cityRigidBottomY),
   };
 }
 
@@ -457,7 +663,26 @@ export function createCityHangingTrainObstacle() {
     block(train, windowMat, 'city-wreck-maglev-windows', 0, 2.8, z, 14.3, 3, 29);
     block(train, neon, 'city-wreck-maglev-light-rail', 0, -2.4, z, 14.8, 0.8, 31);
     block(train, steel(), 'city-wreck-maglev-roof', 0, 4.1, z, 12.8, 0.65, 30);
-    for (const flank of [-1, 1])
+    // Passenger doors and lower skirt make each carriage read as a vehicle,
+    // while the levitation pods explain how it rides the elevated guideway.
+    for (const flank of [-1, 1]) {
+      block(train, armor, 'city-wreck-maglev-door-frame', flank * 8.12, -0.2, z, 0.42, 4.9, 5.2);
+      block(train, neon, 'city-wreck-maglev-door-indicator', flank * 8.36, 0.1, z, 0.12, 2.8, 0.28);
+      block(train, char(), 'city-wreck-maglev-underbody-skirt', flank * 6.9, -3.1, z, 1.2, 1.5, 27);
+      for (let j = 0; j < 2; j++) {
+        const pod = block(
+          train,
+          warning,
+          'city-wreck-maglev-levitation-pod',
+          flank * 6.4,
+          -4.15,
+          z - 9 + j * 18,
+          2.4,
+          1.1,
+          5.8,
+        );
+        pod.rotation.z = flank * 0.08;
+      }
       for (let j = 0; j < 4; j++) {
         block(
           train,
@@ -471,6 +696,18 @@ export function createCityHangingTrainObstacle() {
           0.4,
         );
       }
+    }
+    block(
+      train,
+      warning,
+      'city-wreck-maglev-coupler',
+      0,
+      -0.2,
+      z + (car > 0 ? -16.5 : 16.5),
+      3.4,
+      2.2,
+      2.1,
+    );
   }
   for (const z of [-36, 36]) {
     const nose = new T.Mesh(new T.ConeGeometry(7, 17, 5), armor);
@@ -483,34 +720,27 @@ export function createCityHangingTrainObstacle() {
   pivot.add(train);
   root.add(pivot);
 
-  const safe = new T.Group();
-  safe.name = 'city-train-safe-right-lane-indicator';
-  // Two low-profile guides identify the genuinely clear right lane. They are
-  // visual-only, cannot intercept a shot and do not add collision volumes.
-  for (const x of [19, 35])
-    block(safe, neon, 'city-train-safe-lane-edge', x, CITY_STREET_TOP_Y + 0.6, -4, 0.8, 0.55, 62);
-  for (let i = 0; i < 3; i++) {
-    const chevron = block(
-      safe,
-      neon,
-      'city-train-right-lane-chevron',
-      26,
-      CITY_STREET_TOP_Y + 0.85,
-      -24 + i * 20,
-      8,
-      0.38,
-      2,
+  // Emergency lamps are physically attached to the broken guideway.
+  // No floating arrow, chevrons or phantom lane border. The open passage
+  // itself is the visual route; the original hitboxes stay on the wreck.
+  const hazardLights = new T.Group();
+  hazardLights.name = 'city-train-attached-emergency-lights';
+  for (const x of [-28, -17, -6, 5]) {
+    block(hazardLights, warning, 'city-train-emergency-lamp', x, 12.9, 12.65, 1.6, 0.75, 0.4);
+    const stripe = block(
+      hazardLights,
+      char(),
+      'city-train-hazard-stripe',
+      x,
+      11,
+      12.8,
+      0.65,
+      2.8,
+      0.2,
     );
-    chevron.rotation.y = -0.5;
+    stripe.rotation.z = -0.45;
   }
-  block(safe, warning, 'city-train-alert-rib', 25, 24, 15, 2, 28, 2);
-  const arrow = new T.Mesh(new T.ConeGeometry(5, 9, 3), neon);
-  arrow.name = 'city-train-right-dodge-arrow';
-  arrow.rotation.z = -Math.PI / 2;
-  arrow.position.set(26, 33, 17);
-  arrow.userData.visualOnly = true;
-  safe.add(arrow);
-  root.add(safe);
+  tornGuideway.add(hazardLights);
   const sparks = new T.Group();
   sparks.name = 'city-train-torn-powerline-sparks';
   const sparkColor = glow('#ffc36b');
@@ -529,7 +759,7 @@ export function createCityHangingTrainObstacle() {
     spark.rotation.z = i % 2 ? -0.4 : 0.5;
   }
   root.add(sparks);
-  root.userData.nodes = { pivot, train, tornGuideway, safe, sparks };
+  root.userData.nodes = { pivot, train, tornGuideway, hazardLights, sparks };
   animateCityHangingTrainObstacle(root, 14.2);
   return root;
 }
@@ -537,15 +767,16 @@ export function createCityHangingTrainObstacle() {
 export function animateCityHangingTrainObstacle(root, seconds) {
   if (!root?.userData?.nodes) return null;
   const state = cityDestructionAt(seconds);
-  const { pivot, tornGuideway, safe, sparks } = root.userData.nodes;
+  const { pivot, tornGuideway, hazardLights, sparks } = root.userData.nodes;
   pivot.position.set(-42, 34 - state.train * 8, 0);
   pivot.rotation.z = -state.train * 0.5;
   pivot.rotation.x = state.train * 0.16;
   pivot.children[0].position.x = 29;
   tornGuideway.rotation.z = -state.train * 0.22;
   tornGuideway.position.y = 18 * (1 - state.train);
-  safe.visible = seconds < 21.8;
-  safe.scale.setScalar(0.93 + 0.07 * Math.sin(seconds * 8));
+  hazardLights.visible = seconds < 21.8;
+  for (const lamp of hazardLights.children)
+    if (lamp.name === 'city-train-emergency-lamp') lamp.visible = Math.sin(seconds * 7) > -0.45;
   sparks.visible = seconds >= 14.4 && seconds < 21.8;
   if (sparks.visible)
     for (let i = 0; i < sparks.children.length; i++)

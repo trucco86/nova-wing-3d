@@ -55,6 +55,7 @@ function boundsFor(meshes, destination, root) {
 export function createCityFallingSolids(root) {
   const nodes = [
     ['falling-billboard', root.getObjectByName('city-sign-structure')],
+    ['falling-guideway', root.getObjectByName('city-falling-guideway')],
     ['falling-hovercar', root.getObjectByName('city-falling-hovercar')],
     ...Array.from({ length: 7 }, (_, i) => [
       'falling-facade-' + i,

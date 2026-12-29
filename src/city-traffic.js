@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CITY_TILE_LENGTH } from './city-tile-scroll.js';
 
 // Non-combat traffic for City 2.7. All details are batched on the GPU.
 // Positions are reproducible from travelled distance so Pause never drifts.
@@ -64,7 +65,7 @@ function aerodynamicWedge(frontHeight = 0.15, backHeight = 0.45) {
 const aerodynamicHull = aerodynamicWedge(0.1, 0.46);
 const panoramicGlass = aerodynamicWedge(0.08, 0.45);
 const materials = {
-  hull: new T.MeshStandardMaterial({ color: '#77a9b9', metalness: 0.72, roughness: 0.27 }),
+  hull: new T.MeshStandardMaterial({ color: '#c7c7c1', metalness: 0.68, roughness: 0.32 }),
   prow: new T.MeshPhysicalMaterial({
     color: '#adc6d2',
     metalness: 0.8,
@@ -75,6 +76,8 @@ const materials = {
   escape: new T.MeshStandardMaterial({ color: '#6d86a4', metalness: 0.8, roughness: 0.28 }),
   glazing: new T.MeshStandardMaterial({ color: '#214c65', metalness: 0.43, roughness: 0.1 }),
   cyan: new T.MeshBasicMaterial({ color: '#77efff', toneMapped: false }),
+  underbody: new T.MeshStandardMaterial({ color: '#303738', metalness: 0.42, roughness: 0.7 }),
+  headlamp: new T.MeshBasicMaterial({ color: '#ffe1ad', toneMapped: false }),
   orange: new T.MeshBasicMaterial({ color: '#ffae6f', toneMapped: false }),
   red: new T.MeshBasicMaterial({ color: '#ff6481', toneMapped: false }),
 };
@@ -87,8 +90,8 @@ const PROFILES = Object.freeze([
       ['hull', 0, 0, 0, 5.8, 2.1, 11.6],
       ['prow', 0, 0.15, -5.5, 5.2, 2.0, 3.8],
       ['glazing', 0, 1.25, -0.5, 4.4, 1.1, 5.9],
-      ['cyan', 0, -1.1, 0, 5.5, 0.3, 9.6],
-      ['cyan', 0, 0.05, -5.95, 4.2, 0.65, 0.3],
+      ['underbody', 0, -1.1, 0, 5.5, 0.3, 9.6],
+      ['headlamp', 0, -0.22, -7.35, 3.1, 0.24, 0.16],
       ['red', 0, 0.1, 5.95, 4.2, 0.52, 0.3],
     ],
   },
@@ -179,14 +182,14 @@ function vehicleDetailGeometry(role) {
     for (const side of [-1, 1]) {
       for (const z of [-3.55, 3.5]) {
         add(wheel, '#182e42', side * 2.87, -0.64, z, 1, 1, 1, 0, Math.PI / 2);
-        add(wheel, '#69d9e6', side * 3.24, -0.64, z, 0.49, 0.53, 0.49, 0, Math.PI / 2);
+        add(wheel, '#87908d', side * 3.24, -0.64, z, 0.49, 0.53, 0.49, 0, Math.PI / 2);
       }
       add(bar, '#708a9f', side * 2.67, -0.27, 0, 0.24, 0.34, 7.9);
       add(bar, '#49bbd4', side * 2.88, 0.05, -2.6, 0.09, 0.11, 1.75);
       add(bar, '#b1cbd7', side * 2.53, 0.36, -4.7, 0.32, 0.18, 1.3);
       add(bar, '#1b3449', side * 2.61, 0.82, 0.85, 0.12, 0.72, 0.09);
     }
-    for (const side of [-1, 1]) add(bar, '#aef5fb', side * 1.83, 0.32, -6.08, 0.82, 0.45, 0.2);
+    for (const side of [-1, 1]) add(bar, '#fce1b4', side * 1.3, -0.04, -7.4, 0.65, 0.34, 0.16);
     add(bar, '#4e7184', 0, 1.86, 1.7, 4.0, 0.1, 0.13);
   } else if (role === 'flycar') {
     for (const side of [-1, 1]) {
@@ -225,62 +228,88 @@ const detailMaterial = new T.MeshStandardMaterial({
   side: T.DoubleSide,
 });
 const detailGeometry = new Map();
+const groundHeight = new Map();
+// Neutral paint variations distinguish civic fleets without additional materials
+// or draw calls. Matching paint on the hood and body, warm forward lamps.
+const roadPaint = ['#b4bab9', '#9e8876', '#647c77', '#8a9295', '#b4a58e', '#747b6e'].map(
+  (color) => new T.Color(color),
+);
+const taxiPaint = ['#d5c3a2', '#a6b7bb', '#c5c9bd', '#b2a686'].map((color) => new T.Color(color));
+const roadLanes = [6.5, 29.1];
+const busLane = 38.7;
+const positiveModulo = (value, period) => ((value % period) + period) % period;
 
 const template = new T.Object3D();
 const root = new T.Object3D();
 const tempMatrix = new T.Matrix4();
 
-function positionFor(role, i, travel, phase) {
+// Scratch values are overwritten per vehicle; no transient object is
+// allocated for every instanced car, bus or rescue ship on each render tick.
+const trafficPose = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
+const trafficGroups = new WeakMap();
+function groupsFor(traffic) {
+  let groups = trafficGroups.get(traffic);
+  if (groups) return groups;
+  groups = PROFILES.map((profile) => {
+    const group = traffic.getObjectByName('city-traffic-' + profile.role);
+    if (!group) return null;
+    // Each rigid part uses a fixed local transform. Build it once instead
+    // of re-composing that same matrix for every car at every frame.
+    const meshes = group.children.map((mesh) => {
+      let partMatrix = null;
+      const part = mesh.userData.part;
+      if (!mesh.userData.composite) {
+        template.position.set(part[0], part[1], part[2]);
+        template.rotation.set(0, 0, 0);
+        template.scale.set(part[3], part[4], part[5]);
+        template.updateMatrix();
+        partMatrix = template.matrix.clone();
+      }
+      return { mesh, partMatrix };
+    });
+    return { group, profile, meshes };
+  });
+  trafficGroups.set(traffic, groups);
+  return groups;
+}
+function positionFor(role, i, travel, phase, out) {
   const side = i % 2 ? 1 : -1;
-  if (role === 'road') {
-    const direction = i % 3 === 0 ? -1 : 1;
-    const step = (i * 147 + phase + travel * (0.24 + (i % 4) * 0.09)) % 1800;
-    return {
-      x: side * (18 + (i % 3) * 4),
-      y: -4.4 + Math.sin(travel * 0.018 + i) * 0.15,
-      z: -55 - (direction === 1 ? step : 1800 - step),
-      rx: 0,
-      rz: 0,
-      ry: direction === 1 ? 0 : Math.PI,
-    };
-  }
-  if (role === 'bus') {
-    const direction = i % 2 === 0 ? 1 : -1;
-    const step = (i * 390 + phase + travel * (0.18 + (i % 3) * 0.035)) % 1800;
-    return {
-      x: (i % 2 ? 1 : -1) * (35 + (i % 3) * 1.7),
-      y: -1.5,
-      z: -65 - (direction === 1 ? step : 1800 - step),
-      rx: 0,
-      ry: direction === 1 ? 0 : Math.PI,
-      rz: 0,
-    };
-  }
-  if (role === 'flycar') {
+  if (role === 'road' || role === 'bus') {
+    const bus = role === 'bus';
+    const lane = bus ? 0 : Math.floor((i % 4) / 2);
+    const slot = bus ? Math.floor(i / 2) : Math.floor(i / 4);
+    const perLane = bus ? 2 : 3;
+    const speed = bus ? 0.19 : lane ? 0.29 : 0.39;
+    const headway = CITY_TILE_LENGTH / perLane;
+    // One direction and speed per lane; adjacent copies have the same
+    // terrestrial phase so the next tile receives vehicles at its boundary.
+    const offset = (bus ? 145 : 60 + lane * 180) + (side > 0 ? 0 : 235);
+    const step = positiveModulo(offset + slot * headway + side * travel * speed, CITY_TILE_LENGTH);
+    out.x = side * (bus ? busLane : roadLanes[lane]);
+    out.y = groundHeight.get(role);
+    out.z = -step;
+    out.rx = 0;
+    out.ry = side > 0 ? 0 : Math.PI;
+    out.rz = 0;
+  } else if (role === 'flycar') {
     const phaseValue = (i * 251 + phase + travel * (0.34 + i * 0.027)) % 1820;
     const bank = Math.sin(travel * 0.01 + i * 1.9) * 0.09;
-    return {
-      // Aerial taxis visibly weave between transit guideways and the retail
-      // towers; never through the low-altitude player flight lane.
-      // Protected aerial lane between the pilot flight volume (x ±72)
-      // and the first building frontage (x ±118); no facade penetration.
-      x: side * (87 + (i % 3) * 9 + 3 * Math.sin(travel * 0.008 + i)),
-      y: 73 + (i % 5) * 15 + Math.sin(travel * 0.018 + i) * 3,
-      z: -75 - phaseValue,
-      rx: -0.055,
-      ry: side * 0.17,
-      rz: bank,
-    };
+    // Aerial taxis remain within their original, clear service corridor.
+    out.x = side * (87 + (i % 3) * 9 + 3 * Math.sin(travel * 0.008 + i));
+    out.y = 73 + (i % 5) * 15 + Math.sin(travel * 0.018 + i) * 3;
+    out.z = -75 - phaseValue;
+    out.rx = -0.055;
+    out.ry = side * 0.17;
+    out.rz = bank;
+  } else {
+    const climb = ((i * 343 + phase + travel * (0.2 + i * 0.018)) % 1800) / 1800;
+    out.x = side * (66 + (i % 3) * 23 + climb * 60);
+    out.y = 50 + climb * 380;
+    out.z = -170 - i * 223 - climb * 110;
+    out.rx = -0.12 - climb * 0.52;
+    out.ry = side * 0.08;
+    out.rz = side * (-0.05 - climb * 0.11);
   }
-  const climb = ((i * 343 + phase + travel * (0.2 + i * 0.018)) % 1800) / 1800;
-  return {
-    x: side * (66 + (i % 3) * 23 + climb * 60),
-    y: 50 + climb * 380,
-    z: -170 - i * 223 - climb * 110,
-    rx: -0.12 - climb * 0.52,
-    ry: side * 0.08,
-    rz: side * (-0.05 - climb * 0.11),
-  };
 }
 
 export function createCityTraffic() {
@@ -309,10 +338,27 @@ export function createCityTraffic() {
       mesh.frustumCulled = false; // Vehicles move independently within each tile.
       mesh.userData.visualOnly = true;
       mesh.userData.part = parameters;
+      if (
+        (p.role === 'road' && ['hull', 'prow'].includes(materialName)) ||
+        (p.role === 'flycar' && ['taxi', 'prow'].includes(materialName))
+      ) {
+        const colors = p.role === 'road' ? roadPaint : taxiPaint;
+        for (let i = 0; i < p.count; i++) mesh.setColorAt(i, colors[i % colors.length]);
+        mesh.instanceColor.needsUpdate = true;
+      }
       mesh.count = p.medium;
       group.add(mesh);
     }
-    if (!detailGeometry.has(p.role)) detailGeometry.set(p.role, vehicleDetailGeometry(p.role));
+    if (!detailGeometry.has(p.role)) {
+      const geometry = vehicleDetailGeometry(p.role);
+      detailGeometry.set(p.role, geometry);
+      if (p.role === 'road' || p.role === 'bus') {
+        geometry.computeBoundingBox();
+        // Tires are the lowest part of each vehicle; use its actual mesh
+        // extent to align them against the same road surface as the world.
+        groundHeight.set(p.role, -7 - geometry.boundingBox.min.y);
+      }
+    }
     const detailed = new T.InstancedMesh(detailGeometry.get(p.role), detailMaterial, p.count);
     detailed.name = 'city-traffic-' + p.role + '-merged-detail';
     detailed.userData.visualOnly = true;
@@ -329,41 +375,43 @@ export function createCityTraffic() {
 export function setCityTrafficQuality(traffic, quality) {
   if (!traffic) return;
   const high = quality === 'high';
+  const before = traffic.userData.quality;
   traffic.userData.quality = high ? 'high' : 'medium';
-  traffic.children.forEach((group) => {
-    const count = high ? group.userData.totalCount : group.userData.mediumCount;
-    group.children.forEach((mesh) => {
-      mesh.count = count;
-    });
-  });
+  for (const item of groupsFor(traffic)) {
+    if (!item) continue;
+    const count = high ? item.group.userData.totalCount : item.group.userData.mediumCount;
+    for (const { mesh } of item.meshes) mesh.count = count;
+  }
+  // When enabling High, initialize the previously hidden transforms before
+  // a frame is drawn. Medium never uploads invisible High-only instances.
+  if (high && before !== 'high') animateCityTraffic(traffic, traffic.userData.lastTravel ?? 0);
 }
 
 export function animateCityTraffic(traffic, travel) {
   if (!traffic || !Number.isFinite(travel)) return;
   const phase = traffic.userData.trafficPhase || 0;
-  for (const p of PROFILES) {
-    const group = traffic.getObjectByName('city-traffic-' + p.role);
-    if (!group) continue;
-    for (let i = 0; i < p.count; i++) {
-      const pos = positionFor(p.role, i, travel, phase);
-      root.position.set(pos.x, pos.y, pos.z);
-      root.rotation.set(pos.rx, pos.ry, pos.rz);
+  traffic.userData.lastTravel = travel;
+  for (const item of groupsFor(traffic)) {
+    if (!item) continue;
+    const { profile, meshes } = item;
+    // Only visible instances cost transform work. All parts in a vehicle
+    // group are quality-gated together by setCityTrafficQuality.
+    const count = meshes[0]?.mesh.count ?? 0;
+    for (let i = 0; i < count; i++) {
+      positionFor(profile.role, i, travel, phase, trafficPose);
+      root.position.set(trafficPose.x, trafficPose.y, trafficPose.z);
+      root.rotation.set(trafficPose.rx, trafficPose.ry, trafficPose.rz);
       root.scale.setScalar(1);
       root.updateMatrix();
-      for (const mesh of group.children) {
-        if (mesh.userData.composite) {
+      for (const { mesh, partMatrix } of meshes) {
+        if (partMatrix) {
+          tempMatrix.multiplyMatrices(root.matrix, partMatrix);
+          mesh.setMatrixAt(i, tempMatrix);
+        } else {
           mesh.setMatrixAt(i, root.matrix);
-          continue;
         }
-        const [x, y, z, w, h, d] = mesh.userData.part;
-        template.position.set(x, y, z);
-        template.rotation.set(0, 0, 0);
-        template.scale.set(w, h, d);
-        template.updateMatrix();
-        tempMatrix.multiplyMatrices(root.matrix, template.matrix);
-        mesh.setMatrixAt(i, tempMatrix);
       }
     }
-    for (const mesh of group.children) mesh.instanceMatrix.needsUpdate = true;
+    if (count) for (const { mesh } of meshes) mesh.instanceMatrix.needsUpdate = true;
   }
 }

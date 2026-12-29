@@ -4,8 +4,8 @@ import * as T from 'three';
 // These boxes are the rendered rock itself, not invisible bounding volumes.
 export const ASTEROID_COURSE = Object.freeze(
   [
-    { x: -20.8, y: 10, z: -850, hx: 18.2, hy: 36, hz: 18, kind: 'fissure' },
-    { x: 20.8, y: 10, z: -850, hx: 18.2, hy: 36, hz: 18, kind: 'fissure' },
+    { x: -29, y: 10, z: -850, hx: 18.2, hy: 36, hz: 18, kind: 'fissure' },
+    { x: 29, y: 10, z: -850, hx: 18.2, hy: 36, hz: 18, kind: 'fissure' },
     { x: 0, y: 10, z: -1170, hx: 5, hy: 8, hz: 10, kind: 'fragment' },
     { x: -19, y: 5, z: -1410, hx: 7, hy: 12, hz: 8, kind: 'fragment' },
     { x: 19, y: 18, z: -1410, hx: 7, hy: 12, hz: 8, kind: 'fragment' },
@@ -19,7 +19,7 @@ export const ASTEROID_COURSE = Object.freeze(
 );
 
 // Conservative chassis envelope measured once, excluding translucent engine
-// plumes, lights and shields. Keep attachments inside the physical hull.
+// plumes, lights, shields and explicitly cosmetic upgrades.
 export function measurePilotHull(root, excluded = null) {
   root.updateMatrixWorld(true);
   const inverse = root.matrixWorld.clone().invert();
@@ -28,7 +28,7 @@ export function measurePilotHull(root, excluded = null) {
   root.traverse((mesh) => {
     if (!mesh.isMesh) return;
     for (let parent = mesh; parent && parent !== root; parent = parent.parent)
-      if (parent === excluded) return;
+      if (parent === excluded || parent.userData.visualOnlyHull) return;
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     if (materials.some((material) => material.transparent)) return;
     mesh.geometry.computeBoundingBox();
@@ -42,6 +42,7 @@ export function measurePilotHull(root, excluded = null) {
   };
 }
 const rotationMatrix = new T.Matrix4();
+const SWEEP_AXES = Object.freeze(['x', 'y', 'z']);
 export function projectPilotHull(hull, rotation, scale = 1) {
   const e = rotationMatrix.makeRotationFromEuler(rotation).elements;
   return {
@@ -56,7 +57,7 @@ export function projectPilotHull(hull, rotation, scale = 1) {
 export function rockSweep(from, to, solid, half, offset = 0) {
   let enter = 0;
   let exit = 1;
-  for (const axis of ['x', 'y', 'z']) {
+  for (const axis of SWEEP_AXES) {
     const center = solid[axis] + (axis === 'z' ? offset : 0);
     const extent = solid['h' + axis] + half[axis];
     const min = center - extent;
@@ -114,6 +115,7 @@ export function createAsteroidCourse(scene, enabled = true) {
   let offset = 0;
   let blocked = false;
   let recovering = false;
+  const travelProbe = { x: 0, y: 0, z: 0 };
   function active() {
     return enabled && ['transition', 'interior'].includes(phase);
   }
@@ -163,7 +165,12 @@ export function createAsteroidCourse(scene, enabled = true) {
         return { distance: -distance, collided: false };
       }
       // Moving rocks are equivalent to sweeping the pilot backwards in Z.
-      const hit = firstHit(position, { ...position, z: position.z - distance }, half);
+      // A reused slab-sweep endpoint avoids creating a temporary object for
+      // each rock-collision step while leaving the pilot input untouched.
+      travelProbe.x = position.x;
+      travelProbe.y = position.y;
+      travelProbe.z = position.z - distance;
+      const hit = firstHit(position, travelProbe, half);
       const allowed = hit === null ? distance : Math.max(0, distance * hit - 0.001);
       offset += allowed;
       root.position.z = offset;
@@ -181,6 +188,18 @@ export function createAsteroidCourse(scene, enabled = true) {
         recovering,
         complete: !enabled || offset > 2000,
         solids: ASTEROID_COURSE.length,
+        obstacles: active()
+          ? ASTEROID_COURSE.map((rock) => ({
+              kind: rock.kind,
+              x: rock.x,
+              y: rock.y,
+              baseZ: rock.z,
+              z: rock.z + offset,
+              hx: rock.hx,
+              hy: rock.hy,
+              hz: rock.hz,
+            }))
+          : [],
       };
     },
     destroy() {

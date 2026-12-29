@@ -1,8 +1,551 @@
 # Histórico
 
-## 1.27.121 — Candidata em preparação
+## 1.27.192 — Candidata em preparação
 
 - Candidata não homologada; preencher entregas e evidências antes da publicação.
+
+## 1.27.191 — Combate no plano orbital do piloto
+
+- Rok emerge do hangar e intercepta o corredor de voo do piloto, sem exigir uma descida para alcançar o chefe.
+- Mira física e radar usam a altitude orbital real; ataques fixam o alvo na preparação e permitem esquiva.
+- CI completa e homologação visual pendentes.
+
+## 1.27.190 — Descarga elétrica encadeada do plasma
+
+- Após 10 s de carga, o plasma teleguiado acerta o alvo principal e pode
+  descarregar raios reais para até três inimigos comuns próximos, com dano decrescente.
+- Os saltos respeitam alcance e obstrução, sem contornar blindagem de chefes
+  ou multiplicar acertos no mesmo alvo.
+- Raios em coordenadas do jogo reutilizam geometria e material; reinício
+  limpa o efeito. CI e homologação visual pendentes.
+
+## 1.27.189 — Continuidade das patrulhas orbitais
+
+- Reforços aéreos rearmam a cadência existente quando a rota orbital está livre, sem criar spawns extras ou ultrapassar o limite de dificuldade.
+- Formações acomodam-se à área de voo mesmo nas extremidades da tela, reduzindo sobreposição e mantendo os alvos alcançáveis.
+- O trem, lançamento assistido, travessia, recuperação orbital e aviso do chefe preservam seus contratos. CI e homologação visual pendentes.
+
+## 1.27.188 — Legibilidade da fase 1 e lançamento assistido
+
+- Objetivo orbital persistente desde a resolução do combate urbano, lançamento assistido após sete segundos e travessia atmosférica de 22 segundos com progresso visível.
+- Elimina a seta fixa e indica o perigo diretamente no maglev avariado, preservando a passagem e os hitboxes.
+- Destroços com cabine, portas, faróis, propulsores, lajes e janelas proporcionais. Corrige transformação acumulada dos fragmentos da fachada.
+- Candidata sujeita a CI completa e homologação funcional/visual.
+
+## 1.27.187 — Candidata em preparação
+
+- Contagem real de bombas no controle de toque, dano dedicado contra chefes e subchefes com durabilidade preservada.
+- Plasma normal reforçado; carga web de dez segundos libera orbe elétrico teleguiado com reserva de dano própria.
+- Caças interceptam a altitude do piloto durante subida e órbita; anéis acompanham a faixa de voo com variedade. Janela orbital mínima preservada mesmo após BOOST tardio.
+- Candidata sujeita a CI completa e homologação funcional/visual.
+
+## 1.27.186 — Cidade futurista colorida e otimização urbana
+
+- Três distritos com néon arquitetônico ciano/jade, violeta/coral e âmbar/verde-água, pintura variada, céu de crepúsculo e sinalização luminosa no térreo.
+- Reutiliza faixas, materiais, instâncias e luzes existentes, sem novas geometrias nem passes. Medium e High preservam a cidade funcional.
+- Envia à GPU somente as matrizes dos pedestres animados, em vez de todo o lote de estruturas estáticas; preserva pausa e scroll.
+- Candidata sujeita a CI completa e homologação visual.
+
+## 1.27.185 — Five Cats: progressão visível e equipamento antecipado
+
+- Primeiro pod no terceiro anel azul web; novos marcos no nono e décimo quinto.
+- Upgrades visíveis da nave e tiros; capacetes 3D únicos e evolutivos para os cinco pilotos.
+- Agrupa os 72 componentes de evolução máxima em três lotes de materiais no voo, sem reduzir geometria; oculta os acessórios da nave no robô e libera buffers substituídos.
+- Candidata sujeita a CI completa e homologação visual.
+
+## 1.27.184 — Rede viária e acabamento urbano
+
+- Rodas em contato com o asfalto, tráfego à direita com faixas e velocidade próprias, ônibus na faixa exclusiva e faixa de serviço livre.
+- Continuidade do tráfego terrestre nos tiles de 1.900 unidades; acabamento de asfalto, faixas, calçada e diversidade de pintura sem aumentar os 22 batches.
+- Preserva maglev, patrulhas, eventos de destruição, pausa, transição orbital e demais fases. Candidata não homologada.
+
+## 1.27.183 — Cidade funcional e legibilidade
+
+- Retira nove passarelas antigas sem destino urbano por tile e seus volumes de colisão, mantendo viadutos superiores sustentados, conexões entre prédios e maglevs.
+- Substitui obstáculos industriais genéricos da cidade por ônibus municipal avariado ou bloqueio de manutenção, com materiais, sinalização e colisões identificáveis.
+- Instancia peças repetidas, preserva o intervalo dos encontros e os gates de subida/órbita. Candidata não homologada.
+
+## 1.27.182 — Graphics 5.0: fachadas mais leves
+
+- Janelas frontais densas e quentes da arquitetura Matrix mantêm todos os materiais e instâncias, substituindo seis faces por uma superfície equivalente.
+- Corrige a atribuição de draws WebGL dos trens por distrito e composição, sem alterar sua visibilidade nem o teste de cruzamento.
+- Comparação de triângulos no inventário e gate WebGL pareado com pixels, desktop e mobile. Candidata não homologada.
+
+## 1.27.181 — Trens visíveis na aproximação
+
+- Os trens do distrito inicial atravessam a avenida no enquadramento da nave, em vez de iniciar fora da tela.
+- Ciclo e scrolling do distrito sincronizados para preservar a travessia nos próximos distritos; terminais cobertos e ocultação somente no interior mantidos.
+- Regressão da câmera em retrato/paisagem, três linhas de visão sem geometria opaca à frente dos vagões e teste WebGL com inventário de draws. Candidata não homologada.
+
+## 1.27.180 — Continuidade do maglev
+
+- As duas vias elevadas passam por terminais técnicos cobertos, com tabuleiro contínuo, paredes e pilares ligados ao solo.
+- As peças dos trens são ocultadas apenas quando a composição inteira está no terminal; o reinício não expõe o salto. Mantém velocidade, fase e qualidade gráfica.
+- Três lotes instanciados por distrito; testes de geometria, reset, pausa e regressão WebGL em desktop e mobile. Candidata não homologada.
+
+## 1.27.179 — Especialistas aéreos
+
+- Drone de reconhecimento ágil e nave de ataque pesada com modelos, porte, resistência, aproximação e salvas distintos.
+- A partir da terceira formação, substitui no máximo um acompanhante, sem aumentar o limite de caças simultâneos.
+- Preserva patrulhas terrestres, trem, subchefe, Super Boost e rotas nativas; calcula hardpoints uma vez por salva. Candidata não homologada.
+
+## 1.27.178 — Patrulhas urbanas e caças de portes distintos
+
+- Moto e carro blindados hostis na abertura da cidade, com malhas e disparos próprios.
+- Patrulhas limitadas a dois alvos terrestres; tampa de caças e gates cinematográficos preservados.
+- Porte dos três caças da Fase 1 diferencia movimento e silhueta, com colisão ajustada à escala. Candidata não homologada.
+
+## 1.27.177 — Handoff seguro da abertura
+
+- Bloqueia alternância de intenção durante abertura e toques repetidos que acionariam Voltar/Pausa; demonstração informa seu retorno ao menu.
+- Devolução de câmera e entradas ao jogo em um único fluxo; mantém abertura quando app está inativo.
+- Evita realocar buffer WebGL cinematográfico a cada quadro e libera contexto isolado após a abertura. Candidata não homologada.
+
+## 1.27.176 — Enquadramento urbano e patrulhas
+
+- Caças e subchefe interceptam a faixa do piloto em vez de permanecer no centro; marcador projetado do subchefe.
+- Patrulha leve após o impacto do trem e cadência inicial mais variada, sem remover os limites ativos.
+- Nova regressão mede projeção da câmera em retrato/paisagem e extremos de voo; homologação visual e CI pendentes.
+
+## 1.27.175 — Subchefe urbano e estabilidade de renderização
+
+- Subchefe da Fase 1 após o trem, antes da decolagem; Super Boost aguarda resolução do confronto.
+- Ajuste adaptativo considera travadas sustentadas abaixo de oito FPS; evita animar mecha oculto.
+- Candidata não homologada.
+
+## 1.27.174 — Patrulhas antecipadas e orçamento de intervalos
+
+- Setores 4, 5, 6, 7, 9 e 10 abrem a janela de patrulhas aos seis segundos, preservando aproximação distante, teto de quatro caças durante a chegada e oito na arena.
+- Cidade, Marte, asteroides e Saturno conservam seus percursos. Teste de rota normal mede primeiro contato e maior intervalo sem alvos até o subchefe em todos os setores.
+- Candidata não homologada.
+
+## 1.27.173 — Variedade de rajadas por papel e subchefe
+
+- Caças e subchefes alternam três padrões laterais previsíveis por unidade, mantendo a assinatura inicial, a quantidade de projéteis, a cadência, o dano e os avisos de ataque. Candidata não homologada.
+
+## 1.27.172 — Reconhecimento na subida e sincronização de contrato
+
+- Um caça de reconhecimento antecipa o combate aéreo para quatro segundos após o esgotamento do Super Boost, sem abrir a janela dos mechas ou os perigos de superfície.
+- A telemetria da Fase 1 passa a informar a janela de combate usando o relógio real da atmosfera.
+- Teste de contrato dos setores posteriores atualizado para o limite intencional de nove segundos, preservando distância inicial, escalonamento e limites de disparo. CI e homologação visual pendentes.
+
+## 1.27.171 — Patrulhas de aproximação e regressão dos dez setores
+
+- Setores 4, 5, 6, 7, 9 e 10: patrulhas leves começam a aproximação aos 9 segundos, com teto de quatro caças ativos até a arena.
+- Os subchefes, obstáculos e abertura da arena mantêm seus gatilhos; o percurso da cidade, de Marte, dos asteroides e de Saturno permanece independente.
+- Harness de rota completa desde a entrada de cada setor até alcançar o subchefe, incluindo travessia física dos asteroides. CI e homologação visual pendentes.
+
+## 1.27.170 — Candidata de ritmo e subchefes
+
+- Ondas de 1 a 6 caças solicitados, com formações determinísticas e limites simultâneos preservados.
+- Subchefes web entram na faixa de altitude do piloto; o setor 4 exige a resolução do subchefe antes do acesso ao reator.
+- Testes direcionados e regressões do harness cobrem altitude, ondas, subida orbital e travas de progressão. Homologação completa pendente.
+
+## 1.27.169 — Superfícies das janelas frontais (candidata)
+
+- Fase 1: janelas frontais base, frias e âmbar compartilham uma superfície de dois triângulos, mantendo transformações, densidade, materiais, cores e chamadas de desenho.
+- Skyline distante: vidros e acabamentos frontais subpixel também dispensam faces invisíveis, preservando o limite existente de 3% do QA114 após a redução do baseline urbano.
+- Janelas laterais voltadas ao corredor preservam volume e paralaxe durante o voo.
+- QA113: comparação High pareada exige redução mínima de 15% nos triângulos, nenhuma chamada adicional e menos de 2% de pixels materialmente alterados em desktop e mobile.
+- Métricas em renderizador de software validam orçamento geométrico e pixels, não FPS em GPU física.
+
+## 1.27.169 — Candidata em preparação
+
+- Candidata não homologada; preencher entregas e evidências antes da publicação.
+
+## 1.27.168 — Orçamento de renderização das fachadas (candidata)
+
+- Fase 1: painéis de vidro e luzes de ocupação usam uma superfície instanciada, mantendo posição, materiais, cores e densidade; molduras preservam frente e relevos laterais, com faces traseiras e horizontais dispensadas.
+- Skyline: evita o draw de acabamento fino distante quando sua faixa mais espessa fica abaixo de um pixel físico, com histerese e retorno em resolução superior.
+- QA113: comparação pareada em cidade com semente fixa, contadores WebGL, capturas e limite de diferença de pixels. Métricas de submissão não representam FPS em GPU física.
+- Candidata sujeita à validação completa, shards browser e gates de produção.
+
+## 1.27.167 — Destruição urbana coerente da Fase 1
+
+- Fase 1: adiciona trecho de guia maglev em queda com trilhos paralelos, travessas, viga estrutural, trilhos de energia e cabos rompidos.
+- Trem descarrilado recebe portas, pods de levitação e acopladores para leitura clara dos vagões.
+- Fragmentos de fachada passam a preservar janelas, lajes e nervuras estruturais; o diagnóstico de contato com o solo considera toda a geometria visível.
+- Skybridges decorativas desconectadas são removidas do conceito do skyline; pontes ferroviárias jogáveis permanecem preservadas.
+- Colisores de objetos em queda são alinhados às malhas visíveis, incluindo o novo guideway.
+- Candidata em validação: build reproduzível e fast checks verdes; validação completa e shards browser são gates obrigatórios. Homologação visual High/Medium desktop/mobile ainda pendente.
+
+## 1.27.166 — Iluminação arquitetônica quente da Fase 1
+
+- Cidade: prioriza janelas âmbar e luzes arquitetônicas quentes, usando branco neutro como contraste e reduzindo o ciano dominante nas fachadas.
+- Preserva os 756 pontos de luz de salas em High, os 84 pontos de ocupação em Medium e os nove lotes instanciados, sem criar colisores.
+- Mantém a geometria, o tráfego, os trilhos maglev e a jogabilidade inalterados.
+- Testes de regressão cobrem dominância âmbar, contagem total de salas, LOD e ausência de colisores.
+- Candidata em preparação: build sincronizado, validação completa, Playwright desktop/mobile e comparação visual High/Medium ainda pendentes.
+- Maglev: trilhos estendidos até portais em ±520; a rota só reinicia após a composição de três vagões ultrapassar o portal com margem mínima de 12 unidades.
+- Decolagem: nave sem piscar durante a proteção inicial de três segundos após a cinemática; feedback de invulnerabilidade em combate permanece inalterado.
+
+## 1.27.165 — Maglev, NOVA-7, áudio e combate (candidata)
+
+- Fase 1: duas linhas maglev horizontais paralelas, terminais físicos e estação NOVA TRANSIT alinhada, com circulação contínua entre portais.
+- NOVA-7: acabamento traseiro com escudos térmicos, costuras e LEDs, preservando a silhueta e os limites do modelo.
+- Visual: reduz o halo da propulsão do jogador sem alterar o halo dos inimigos.
+- Áudio: reforça os impactos dos disparos da nave e do mecha; Plasma Titan recebe camadas metálicas, médias e graves.
+- Carga de plasma permanece mais contida que o impacto de liberação, mantendo a hierarquia sonora sem elevar o pico de volume.
+- Chefes: adaptação alterna ataques físicos repetidos do Couraçado Ômega e de Marvin em ciclos consecutivos.
+- HUD: cartão de chefe é reposicionado em mobile paisagem para não encobrir os marcadores de pontos fracos.
+- Testes: rota maglev, estação, modelo NOVA-7, mix de áudio, headroom, limite de vozes, alternância de ataques e sobreposição persistente de HUD.
+- Candidata em validação; homologação visual e auditiva humana e CI final ainda pendentes. Android/iOS nativos não fazem parte desta rodada.
+
+## 1.27.164 — Maglev horizontal contínuo (candidata)
+
+- Fase 1: substitui os trens longitudinais e o cruzamento curto por duas linhas maglev horizontais paralelas, com circulação em sentidos opostos.
+- Os trilhos cobrem 920 unidades e terminam em pórticos físicos fora do enquadramento; cada trem percorre a rota completa de um portal ao outro antes de reiniciar fora da tela.
+- A estação NOVA TRANSIT foi reorientada com duas plataformas laterais alinhadas às novas linhas, sem deixar a antiga estação longitudinal desconectada.
+- Movimento determinístico por distância, sem teletransporte no trecho visível; Pause, reset e presets gráficos preservados.
+- Mantém três vagões, veículos terrestres/aéreos, corredor de voo e ausência de novos colisores.
+- Candidata 1.27.164: CI completa, capturas WebGL desktop/mobile e homologação visual ainda pendentes.
+
+## 1.27.163 — Campaign Pilot e travessia do corredor de asteroides
+
+- Adiciona jogador sintético para progressão de campanha, decisões de combate e compras.
+- Corrige a estratégia de aproximação da fissura do setor 3 com rolagem sustentada da nave.
+- Registra evidências de gameplay desktop/mobile e ângulo físico da manobra.
+- Mantém como follow-up a redução dos 45 contatos com limites externos da caverna observados no teste.
+- Candidata interna, pendente de CI final e homologação humana.
+
+## 1.27.162 — Contra-ataque por esquiva e supers de equipe mais fortes
+
+- Esquiva correta de ataque físico abre janela de contra-ataque de 4,5 s, com +35% de dano contra pontos vulneráveis e +0,5 energia tática.
+- Plasma Titan e Five Cats Overdrive causam 3,6× o dano de casco anterior contra carcaça reforçada, sem ignorar geradores ou núcleo.
+- Mantidas as durações de escudo (12 s), estase (11 s), Plasma Titan (8 s) e Five Cats Overdrive (10 s).
+- Candidata para validação automatizada e homologação humana antes da publicação.
+
+## 1.27.161 — Candidata em preparação
+
+- Candidata não homologada; preencher entregas e evidências antes da publicação.
+
+## 1.27.158 — QA175: desembarque 3D integrado à fase 4
+
+- Incorpora a exploração da Devastador na própria missão 04, sem setor adicional, save ou ranking de exploração.
+- Suspende voo, combate e relógio enquanto o piloto caminha em cena 3D; mantém joystick mobile, BOOST, câmera orbital, minimapa e giro 360.
+- Exige CIRCUITOS, REFRIGERAÇÃO e MOTORES antes do retorno ao chefe original, com IDs únicos e proteção contra bypass.
+- Preserva a retirada da coluna fantasma da v1.27.157, os recursos do piloto e a campanha; build nativo conserva o fluxo anterior.
+- Candidata em homologação: testes visuais, navegador e publicação ainda pendentes.
+
+## 1.27.157 — QA171: correção do eixo de entrada no reator da fase 4
+
+- Remove a coluna visual de 215 unidades que não tinha colisão e atravessava a nave na entrada da arena; mantém estruturas reais nas laterais.
+- Retira também a viga e os detalhes instanciados sobre o eixo aberto, sem mudar física, alvos, mecânicas ou sequência das fases.
+- Adiciona regressão em Node sobre a geometria real da entrada e Playwright para capturas frontal e de flanco, em desktop e mobile.
+- Exclui propositalmente a exploração e as três ativações dos módulos da PR #418; requer homologação visual e CI final antes de publicação.
+
+## 1.27.156 — Candidata em preparação
+
+- Candidata não homologada; preencher entregas e evidências antes da publicação.
+
+## 1.27.155 — Candidata em preparação
+
+- Candidata não homologada; preencher entregas e evidências antes da publicação.
+
+## 1.27.154 — Candidata em preparação
+
+- Candidata não homologada; preencher entregas e evidências antes da publicação.
+
+## 1.27.153 — Candidata em preparação
+
+- Candidata não homologada; preencher entregas e evidências antes da publicação.
+
+## 1.27.152 — QA158: menos draw calls potenciais no centro urbano
+
+- Batching dos seis suportes estáticos de holofotes por bloco de cidade com `InstancedMesh`, preservando geometrias, materiais, matrizes, feixes e lâmpadas animados.
+- Mode Medium com três suportes por bloco; High com seis. Cada um dos dois blocos do cenário mantém suas próprias instâncias.
+- Economia estrutural de cinco malhas por bloco (dez nos dois), não equivalente a ganho de FPS medido.
+- Testes de transformações, LOD e clone do cenário; integração condicionada à CI full de seis shards no SHA final.
+
+## 1.27.151 — QA157: menor alocação de memória no combate
+
+- Reutiliza o eixo Y em quatro rotações de projéteis durante a órbita de chefes, evitando vetores temporários a cada atualização.
+- Reutiliza a hitbox de pods durante a checagem de disparos hostis, preservando a colisão varrida e os bloqueios existentes.
+- Testes Node específicos verificam equivalência de posição, velocidade e colisões, sem mudar RPG, HUD, pontuação, saves ou efeitos.
+- Ganho de FPS ainda não quantificado em aparelho físico. Liberação condicionada à CI completa com seis shards, revisão e deploy em Pages.
+
+## 1.27.150 — QA153 + QA154: fase cronometrada, cockpit e rádio
+
+- Integra a QA153 (tempo ativo por fase, combos, bônus sem dano e por esquiva, troféus e itens felinos) à QA154.
+- Cockpit mobile deslocado dos botões de toque e do retículo, com cronômetro acima dos pontos.
+- Diálogos de Bia, Bob e Calvin em sequência após derrotar chefes comuns, com alertas críticos prioritários.
+- Salto de luz visivelmente mais longo, sem alterar o período de oito segundos ou o encerramento especial da Devastador.
+- Hangar pós-fase oferece acesso ao mapa logo após os créditos e não cobre os upgrades durante a rolagem.
+- Teste específico QA154: 3/3 aprovado, incluindo 320×568, 390×844 e 844×390.
+- **Candidata integrada apenas na branch QA153; aguardar CI completa consolidada e homologação antes de publicar na main.**
+
+## 1.27.149 — QA153: tempo, combos e itens felinos
+
+- Cronômetro de fase baseado em tempo ativo, preservando pausa normal e RPG radial.
+- Bônus de até 600 pontos por velocidade, 400 por fase sem danos, multiplicador de combo por sequência de eliminações e +25 por esquivas reais próximas.
+- Tela de resultado apresenta tempo, rapidez, bônus sem dano, combo máximo, esquivas e colecionáveis, preservando histórico local/ranking experimental.
+- Itens felinos ATUM, PEIXE, RATINHO e SACHÊ substituem silhueta antiga de osso e concedem XP, escudo ou energia além dos pontos. IDs de save permanecem compatíveis.
+- Quatro troféus adicionais (combos, esquivas e itens), tradução PT/EN/ES e novos testes de pontuação.
+- **Candidata em homologação**: testes de navegador e visual móvel ainda são obrigatórios. Nenhum merge ou publicação sem QA.
+
+## 1.27.148 — QA152: Colosso das Dunas sem asas genéricas da Fênix
+
+- A screenshot de QA149 mostrou que o chefe marciano continuava usando 20 peças de asas do antigo modelo Stingray.
+- O modelo base de Marte agora apresenta carapaça, suportes, atuadores e perfurador industrial, com sete peças no lugar das 20 asas.
+- A Fênix Solar continua com as suas asas originais; seis pernas animadas, pontos fracos, armas e radar de Marte são preservados.
+- A primeira comparação de screenshots mostrou diferença insuficiente; a segunda revisão verticaliza as duas pinças, eleva carapaça/visor e aproveita os seis dutos como chaminés, sem novos meshes ou draw calls.
+- CI FULL, screenshot comparativa e QA mobile obrigatórios antes de liberar produção. PR Draft empilhada.
+
+## 1.27.147 — QA151: alfa radial nativo na poeira de Marte
+
+- Os screenshots da QA150 mostraram que o patch em onBeforeCompile não eliminou os quadrados de poeira; a PR QA150 permanece bloqueada visualmente.
+- O único Points da tempestade usa agora uma DataTexture RGBA de 32x32 (4 KiB de dados), criada uma vez e compartilhada: alpha radial suave nativo, sem novos draws, sprites menores.
+- Testes exigem textura real, cantos transparentes, centro visível, orçamento de 240 pontos e pausa intacta. Nova inspeção de screenshot e benchmark mobile obrigatórios.
+- **PR Draft empilhada na QA150, sem merge/produção antes do gate visual.**
+
+## 1.27.146 — QA150: poeira suave no pico da tempestade marciana
+
+- Corrige as partículas da tempestade de areia que apareciam como quadrados amarelos nos screenshots reais do navegador, por meio de feather radial na PointsMaterial.
+- Shader de fragmento usa gl_PointCoord sem texturas, draw calls ou objetos 3D adicionais; conserva as 240 partículas e os três planos de névoa.
+- Sem alteração de vento, física, alertas ou RPG. Comparação visual e métricas mobile obrigatórias antes da publicação.
+- **Draft empilhada em QA149, QA148 e integração QA138-146.**
+
+## 1.27.145 — QA149: Colosso das Dunas com marcha articulada
+
+- Seis pernas do escavador marciano ganham gait temporal, preparação da prensa vertical e perfurador, sem nova geometria ou draw calls.
+- O HUD passa a nomear COLOSSO DAS DUNAS, mantendo os tipos de ataque e seus hitboxes e esquivas existentes.
+- Cache WeakMap e tempo determinístico conservam pausa e reinício. Não altera RPG, geradores ou tiros.
+- **PR Draft empilhada. CI e QA visual/mobile obrigatórias, sem produção.**
+
+## 1.27.144 — QA148: tempestade de areia com profundidade e deriva contínua
+
+- A fase 2 preserva três planos de névoa e 240 partículas, com novas camadas de poeira, linhas de areia e densidade mais próxima do solo, sem novos draws, texturas ou geometria.
+- O campo de partículas não salta mais 150 unidades ao reiniciar a posição; nuvens respondem ao vento com deslocamento vertical e inclinação determinísticos.
+- Sem alteração da física, do período da tempestade, da pausa tática ou da jogabilidade do RPG. Qualidade visual e custo real de GPU ainda exigem QA mobile.
+- **PR Draft dependente da QA138-146. Sem produção até CI FULL e validação visual.**
+
+## 1.27.143 — QA146: estações de maglev e outdoors em batches sem perder detalhes
+
+- As três estações maglev preservam todos os 24 componentes estruturais e as mesmas posições/dimensões, renderizados em três lotes instanciados de metal, cobertura e sinalização no lugar de 24 meshes individuais. Metadados de estação permanecem acessíveis por nome.
+- Os seis outdoors da infraestrutura premium preservam suas telas com propagandas individuais e beacons que pulsam independentemente. Somente 18 partes **estáticas** (seis painéis de suporte metálico e doze frisos neon) passam para dois lotes, preservando cor, material, geometria e posição.
+- Duas cidades: menos 74 possíveis submissões de draw, sem reduzir a quantidade de triângulos, inimigos, distâncias, materiais premium ou física. O ganho real depende da câmera e deve ser medido em aparelho.
+- Bounds das novas instâncias são calculados para frustum culling seguro. Sem luzes dinâmicas, colisores ou texturas adicionais.
+- Testes de geometria/transform, clone próximo/distante, oscilação de luz, modos Medium/High e estabilidade dos recursos.
+- Baseline do usuário para comparar: 34 FPS médio, p95 39ms, 1.385 draw calls p95, 837 geometrias (+449). A variação da contagem de geometrias permanece **hipótese a investigar**, não confirmação de vazamento.
+- **PR Draft, sem merge e sem publicação em produção.**
+
+## 1.27.142 — QA145: redução de draw calls por batch das naves de evacuação
+
+- Medição real da fase 1 em HIGH no celular: 34,0 FPS médios, p95 39ms, 1.385 draw calls p95 e 1,66 milhão de triângulos p95, com escala adaptativa de 68%.
+- Inventário da cena revelou 885 malhas potencialmente visíveis, com 702 apenas nos dois tiles urbanos e 406 objetos Mesh individuais.
+- As 7 naves de evacuação de cada tile deixam de criar 49 Mesh individuais; mantêm os mesmos sete modelos completos e suas partes nas posições originais, renderizados em apenas 3 InstancedMesh separados por material.
+- Dois tiles da cidade: 92 draw submissions potenciais a menos, mantendo as cores, geometria, posição, animação, detecção de qualidade, pausa, cena High/Medium e rota de voo.
+- Redução de geometrias distintas, com placeholders de nave leves mantendo os IDs e sem adicionar hitboxes. Instâncias atualizadas uma vez por quadro e cache por tile em WeakMap.
+- Instrumentação de contagem dos subgrupos da fase 1 e novos testes de regressão. Relatório de FPS passa a distinguir DPR físico do dispositivo e DPR interno renderizado, que pode cair a ~0,92 mesmo quando a tela anuncia DPR 3.
+- Ganho real de FPS deve ser validado no celular e nos mesmos 35,42 segundos de baseline.
+- **PR Draft, sem merge e sem produção.**
+
+## 1.27.141 — QA144: antialiasing proporcional, bloom econômico e culling urbano
+
+- Pós-processamento High desktop mantém o mesmo bloom (limiar, intensidade e dois passes blur) com limite de 300 mil pixels em seus targets intermediários, preservando efeitos cromáticos. Evita renderizar blur em resoluções além do necessário.
+- MSAA do framebuffer High é 2x em viewport desktop com 1M ou mais pixels CSS e 4x em viewports menores; arquitetura, materiais, iluminação, texturas, VFX e passes não foram removidos.
+- Os sete lotes estáticos de ruas e mobiliário urbano agora recebem bounds exatos de instância e frustum culling por lote; objetos animados (pedestres/vapor) mantêm sem culling para evitar pop-in.
+- Pedestres, LEDs de rua e vapor com refs cacheadas por tile; cores de LED sem novas alocações de Color.
+- Vapor High não calcula nem transfere instâncias quando o grupo está oculto em Medium, e é atualizado no retorno a High.
+- Testes de bounds, culling, MSAA de tela pequena/grande, bloom, pause/qualidade, clone e regressão no QA122.
+- **Não há medição física de FPS; PR Draft, sem merge ou produção.**
+
+## 1.27.140 — QA143: Modo Alto eficiente sem reduzir materiais e arquitetura
+
+- Limite de supersampling por área da tela em qualidade Alta: 3,7 milhões de pixels renderizados no desktop e 900 mil em dispositivos touch, antes da escala adaptativa. Os mesmos modelos 3D, sombras, shader, bloom, iluminação, MSAA e VFX continuam habilitados.
+- O DPR é recalculado após resize/orientação de tela; resolução adaptativa reduz pixels sem trocar os materiais e lotes de detalhes Alto.
+- Modo Alto selecionado manualmente deixa de alternar silenciosamente para Médio após queda extrema de FPS; Auto mantém o fallback existente.
+- Cidade: a atualização visual reutiliza referências dos dois tiles, sem múltiplas buscas recursivas por quadro.
+- Painéis comerciais: cores das seis marcas e beacons são pré-calculados e cacheados via WeakMap para cada tile; zero novos THREE.Color no loop de animação.
+- Cidade industrial: rotores e grupo de alta qualidade acessados via cache do tile, sem buscas por cena em todo frame.
+- Testes para limite de pixels, orientação, pausa, preferência explícita e determinismo das fachadas. Medição de FPS em aparelho físico ainda necessária.
+- **PR Draft. Nenhum merge ou publicação em produção.**
+
+## 1.27.139 — QA142: fachadas premium e animação leve de tráfego
+
+- Cidade distante: 42 torres recebem nervuras metálicas anexadas, dois contornos de coroas por torre e seis andares com três janelas independentes. O orçamento permanece nos mesmos 9 batches de instancing: detalhes novos reutilizam os grupos de bridges, crowns e duas luzes de qualidade Alta.
+- Em qualidade Média, 84 janelas ocupadas continuam visíveis como na QA141; Alto passa a destacar 756 janelas distribuídas por células e não por faixas contínuas.
+- Tráfego urbano: matrizes locais de 22 partes agrupadas cacheadas em WeakMap, sem recomputar transformações por veículo, sem busca recursiva de grupos no loop, sem objeto transitório para posição por veículo.
+- Qualidade Média atualiza apenas carros visíveis; ao entrar em Alta, todas as instâncias adicionais são populadas no frame de troca para impedir flashes na origem.
+- Física, rotas, números e cores dos veículos, simulação por distância e pause/replay preservados. Sem luzes dinâmicas e sem colisões adicionais.
+- Testes QA142 e critérios de benchmark em dispositivo real.
+- **PR Draft, sem merge/deploy em produção.**
+
+## 1.27.138 — QA141: fachadas luminosas e grande monumento urbano premium
+
+- Megasestrutura do horizonte com duas torres ocupadas, passarelas suportadas, colunas de luz, fachada frontal e lateral, vigas de suporte, núcleo central e sinalização circular mais detalhados.
+- Todas as janelas estruturais e acabamentos foram reagrupados em quatro batches padrão e dois de precisão High, mantendo o anel físico existente: 5 draws no Médio e 7 no Alto, em lugar de dezenas de pequenas malhas independentes.
+- Prédios distantes da cidade com duas faixas de janelas realmente iluminadas em cada uma das 42 torres, mesmo no Médio; glazing com acabamento físico claro e emissividade discreta.
+- Skyline de fundo do Horizon com faixas existentes de luz visíveis também no Médio, e assinatura central da cidade com janelas modeladas dentro dos 3 meshes já compartilhados.
+- Instâncias estáticas, zero luzes dinâmicas adicionais, zero novos colliders, qualidade Alto/Médio mantida; testes automáticos e medições de FPS/dispositivos reais obrigatórias antes de aprovação.
+- **PR Draft, sem merge e sem deploy de produção.**
+
+## 1.27.137 — QA140: geologia premium de asteroides, Europa e Netuno
+
+- Asteroides: rocha com fraturas e depósitos minerais esculpidos e pintados na geometria existente; duas variações de material físico, sem criar mais geometrias, instâncias ou draws.
+- Europa: cristas das geleiras com fissuras, estratos gelados e contraste de neve dentro dos 35 vértices e cores já existentes; vento congelado invisível não recebe atualização por quadro.
+- Netuno: nuvens com gradientes gelados e ondas de altitude nas cores de vértice, reutilizando a geometria, materiais e batches instalados. Sombreamento azul profundo com emissão sutil.
+- Navegação: varredura dos obstáculos de asteroides preserva física e usa endpoint reutilizado em vez de objeto temporário a cada frame.
+- Testes de orçamento de triângulos/partículas, determinismo, colisões e materiais. FPS em dispositivos físicos ainda não medido.
+- **PR Draft apenas para QA. Sem merge ou deploy em produção.**
+
+## 1.27.136 — QA139: anéis premium de Saturno e vistas planetárias sem custo redundante
+
+- Consolidação de três faixas do sistema de anéis de Saturno em shader analítico C/B/A: mesmos efeitos de Cassini, sem três meshes, três materiais ou três draw calls adicionais.
+- Mantém a inclinação física dos anéis e a oclusão correta atrás do planeta, sem alterar física ou combate.
+- Animações de planetas, nuvens e céu cacheiam referências de cena em WeakMap, sem buscas recursivas a cada quadro.
+- Saída hiperespacial pré-calcula o XY de 96 partículas uma vez, atualiza apenas o Z e ignora computação quando invisível.
+- Fragmentos de gelo de Saturno pré-calculam suas propriedades estáticas de posição, escala e rotação; o movimento de passagem continua determinístico.
+- Tests de redução de draws, clonagem, qualidade e replay. Medições FPS em dispositivo real ainda são necessárias.
+- **Somente PR de QA, sem merge ou deploy de produção.**
+
+## QA138 (trilha de gráficos, incorporada à 1.27.143): Marte visual premium com orçamento de render controlado
+
+- Shader de Marte com crateras direcionais, manchas basálticas e terminador mais físico, sem novas malhas, texturas, passes ou amostras de ruído coerente.
+- Terreno com faixas eólicas de sedimento calculadas durante a geração de vértices, sem aumentar geometria e sem impacto no loop de render.
+- Caches WeakMap das referências do cenário, tempestade e órbita eliminam arrays temporários e buscas recursivas a cada quadro.
+- Desliga animações visuais quando a tempestade não está ativa, mantendo exatamente 240 partículas e três bancos de poeira.
+- Testes de orçamento, estabilidade, clone e reset. Desempenho de hardware físico ainda deve ser medido.
+- **QA sem merge ou deploy em produção.**
+
+## 1.27.135 — QA140: menu RPG radial e pausa tática mobile
+
+- Primeira abertura radial com quatro categorias: Armas, Especiais, Berserk e Utilitários. Ações ficam agrupadas em painel compacto semitransparente e o botão fechado é circular.
+- Ao abrir no mobile, a simulação (tempo, movimento, tiros, colisões, chefes, tempestades e dano) é congelada sem interromper a visualização do frame do jogo. Ao fechar, a batalha retoma sem disparo ou boost preso.
+- Berserk utiliza progressão, energia e cooldown reais da campanha; a versão de QA continua isolada.
+- Fixture do navegador compartilha controlador real do RPG; testes de estados, pausa tática e visibilidade são executados pela CI.
+- Candidata em PR, sem merge ou produção até aprovação visual e testes 4/4.
+
+## 1.27.134 — QA136: chefes adaptativos e Marte Premium
+
+- Colisão swept dos disparos hostis, agora baseada no percurso completo do projétil e na caixa compacta da nave ou robô; preserva pods, obstáculos e invulnerabilidade.
+- IA local determinística que observa os padrões de movimento/boost do jogador, alterna ataques já existentes e varia de forma limitada um papel de formação dos caças, respeitando avisos e armas destruídas.
+- Investidas físicas passam a aproximar parte do boss em direção ao ponto travado no windup, sem perseguição automática após esquiva.
+- Interceptores inimigos surgem nos trechos espaciais iniciais de Marte (3–13 s), sem novas ondas durante a reentrada.
+- Shader de Marte com cânions, crateras e variações geológicas e três bancos de poeira turbulenta existentes sem novas malhas ou partículas.
+- Preview isolado e testes Node/FAST executados; 4 shards Playwright, dispositivo físico e homologação visual pendentes. **Não publicar ou fazer merge sem aprovação.**
+
+## 1.27.133 — QA134: pooling limitado de obstáculos espaciais
+
+- Satélites, cargueiros, destroços e pórticos comuns passam por pool de clones com no máximo três instâncias por tipo e doze no total. O cenário não precisa re-clonar a mesma composição de meshes em cada onda.
+- Cada reutilização restaura posição, rotação, escala e visibilidade de todos os componentes. Colisores, geometria, materiais e hardpoints permanecem idênticos.
+- Objetos do túnel Europa, reatores, trem, estruturas de chefe e variantes especiais não entram no pool.
+- O pool nunca descarta geometrias/materiais pertencentes a protótipos compartilhados; ao encerrar, solta apenas as referências JS retidas.
+- Contadores `created/reused/retained/rejected` ficam no snapshot de QA para comparar reutilização real e retenção em dispositivos.
+- Testes de reset integral, collider compartilhado, limites, exclusões de hazards e operação sem descarte indevido.
+- **Candidata na PR #359, sem merge ou deploy de produção.**
+
+## 1.27.132 — QA133: memória GPU e ciclo de vida explícito
+
+- Diagnóstico no painel Pausa > FPS de geometrias, texturas, programas compilados e heap JavaScript quando disponível; amostragem limitada e diferenças em relação ao início de cada teste.
+- Liberação dos três render targets, dois shaders e geometria do quad de pós-processamento quando uma instância do jogo é destruída. Recursos de cena e materiais compartilhados continuam intactos.
+- Escopo explícito de propriedade com descarte idempotente, evitando ciclos de vida incorretos e double-dispose.
+- Contadores `renderer.info.memory` **não são VRAM em bytes** e heap JavaScript é opcional; ausência de medição aparece como n/d.
+- Correções regressivas para voltar do mapa de pré-missão pela tela Press Start e contabilizar taxiports no skyline real, com densidade variável.
+- Testes unitários cobrem ciclo de vida, ausência de descarte compartilhado, baseline, pico, crescimento e disponibilidade parcial de memória.
+- **Candidata da PR #356, sem merge ou deploy em produção.**
+
+## 1.27.131 — QA132: modelos e shaders premium preparados fora do combate
+
+- Pré-carregamento de caças, tanques, robôs, satélites, naves de carga, destroços e obstáculos pesados dividido em tarefas independentes durante o menu, Mapa da Galáxia e hangar.
+- Evita executar a construção de geometria ou a compilação de shaders em callbacks de idle forçados por timeout durante o voo, subchefes, chefes e transições espaciais.
+- Se o navegador não oferece ao menos 4 ms livres em uma tarefa idle, o trabalho continua na fila, sem pular modelos nem alterar a sequência de missões.
+- Mantém geometria, materiais, hitboxes, quantidade de inimigos e identidade visual premium. Apenas o momento da preparação foi alterado.
+- Testes direcionados cobrem limite de idle, transição voo → mapa, processamento ordenado, cancelamento e compilação oculta dos pontos fracos.
+- **Candidata da PR #354, empilhada sobre #350, sem merge/deploy em produção.**
+
+## 1.27.130 — QA131: qualidade premium sem travadas de orçamento gráfico
+
+- Alterações de resolução interna adaptativa passam a atualizar somente pixel ratio e render targets. Detalhes PBR, cidade, naves e cenários premium não são reconfigurados em todo ajuste de DPR.
+- Redução preventiva de stutter com detecção de p95 alto e frames acima de 50 ms em janelas sucessivas. Um pico isolado não altera qualidade.
+- Presets HIGH preservam detalhes de cena primeiro; resolução adaptativa evita degradar geometria prematuramente e não regrava a configuração do usuário.
+- Auditoria de FPS local passa a mostrar p99 de frametime e contador de quadros acima de 100 ms, além de p95 e contadores 33/50 ms; sem upload ou coleta de dados pessoais.
+- Adaptação dos testes de gameplay WebGL para confirmar o novo mapa de pré-missão antes dos comandos de tiro, boost e controles.
+- Testes dedicados para orçamento diferencial, jank recorrente, pico isolado, modo pausado e relatórios p99. É necessário medir frametime em telefone real para confirmar qualquer ganho de desempenho.
+- **Candidata na PR #350. Sem merge ou deploy de produção.**
+
+## 1.27.129 — QA130: mapa galáctico antes de cada missão
+
+- O mapa cinematográfico abre **antes do primeiro voo** e após **Continuar** em um checkpoint. Mostra o setor atual e a progressão correta, sem avançar os eventos de gameplay enquanto o jogador consulta a rota.
+- Depois da vitória, preserva o fluxo Hangar de melhorias → Mapa → Próxima missão já existente.
+- Voltar do mapa antes da fase retorna ao menu, não ao hangar; créditos e checkpoint permanecem intactos. Selecionar visualmente uma missão bloqueada não permite pulá-la.
+- Rótulos próprios de pré-missão em português, inglês e espanhol. Entradas do Developer Lab ignoram o mapa de pré-missão para facilitar os testes.
+- Testes Node e Playwright de missão 01, checkpoint, rota de dez setores, botão lançar, voltar ao menu e mobile paisagem/retrato, com screenshots.
+- **Candidata apenas na PR #349, nenhuma alteração implantada em produção.**
+
+## 1.27.128 — QA129: mapa galáctico cinematográfico fiel ao conceito
+
+- Dez miniaturas cinematográficas extraídas do conceito visual aprovado, unificadas em um único atlas WebP de 10,3 KB, incorporado ao build offline. Cada fase tem seu quadrante exclusivo; SVGs QA128 continuam de fallback.
+- Cards continuam reais, selecionáveis e conectados à progressão da campanha, com neon, chamfros HUD, menta para concluído e âmbar para a próxima missão.
+- Nebulosa, estrelas, horizonte da Terra e nave dos Five Cats adicionados em CSS decorativo, sem objetos WebGL ou impacto nos controles de gameplay.
+- Mantido o design system Nova Wing (Chakra Petch / Barlow Condensed, azul-marinho, ciano/menta e laranja).
+- Teste de integridade do atlas, 10 quadrantes, missão ativa e bloqueio da missão futura; correção de teste desktop que aplicava requisito de sticky CTA exclusivo do mobile.
+- **Candidata isolada na PR #348, sem merge ou deploy de produção.**
+
+## 1.27.127 — QA128: mapa galáctico premium interativo
+
+- Substituição da grade simples do pós-missão por um mapa conectado dos dez setores, com rota ciano, nós numerados e cores distintas para missões concluídas, próxima missão e futuras.
+- Dez cenários SVG próprios (cidade, Marte, destroços, nave-mãe, dados, gelo, núcleo púrpura, Saturno, Órion e Marvin), sem download externo nem custo adicional de WebGL.
+- Cartões interativos de reconhecimento: é possível ler briefing, ameaça e chefe de qualquer destino; selecionar fase futura não altera os desbloqueios ou o alvo de lançamento.
+- Cabeçalho e HUD Nova Wing / Five Cats, progresso real, barra acessível, layout mobile com safe areas e suporte a movimento reduzido.
+- QA128.1: navegação compacta em paisagem, ações de voltar/iniciar fixas durante a rolagem em retrato e textos de inteligência do setor traduzidos para PT, EN e ES; verificações Playwright mobile e testes de idioma.
+- Testes de dez setores, legibilidade/markup, assets offline e proteção da progressão; 5/5 testes direcionados no workflow de build.
+- **Candidata isolada da tela após a missão. Nenhum merge ou deploy em produção.**
+
+## 1.27.126 — QA127: identidades visuais premium de inimigos
+
+- Caças perseguidores, interceptadores e bombardeiros recebem silhuetas distintas com placas de carenagem, entradas de ar, aletas, blindagem e módulos de armas específicos.
+- Tanques e walkers ganham variações de blindagem visual coerentes com sua função. O modelo base, pontos de disparo e volumes de colisão não mudam.
+- O acabamento é renderizado em **uma única malha instanciada adicional por inimigo** com geometrias e materiais compartilhados, em vez de múltiplas novas malhas e draw calls.
+- QA de composição de seis famílias de variantes, instancing, integridade dos hardpoints e segurança do modelo do jogador.
+- O teste de impacto de VFX da cidade foi atualizado no pipeline QA122 a QA126 para a composição premium real de 9 componentes e quatro nuvens de poeira.
+- **Candidata isolada, sem merge/deploy em produção.**
+
+## 1.27.125 — QA126: combates na subida e aliados cinematográficos
+
+- Quatro saídas de apoio dos Five Cats com entrada de longe, escolta e saída em curva tangencial. Introdução e Overdrive também passam a entrar e se afastar de forma animada, sem oclusão repentina.
+- Fase 1: formações aéreas com caças perseguidores, interceptadores e bombardeiros durante o trecho intermediário da subida atmosférica (8s a 35s de atmosfera), respeitando o BOOST e a cena do trem.
+- Variação dos inimigos de solo (tanques, robôs e mechas voadores), até uma patrulha de mecha voador durante a ascensão e limite ativo de naves por dificuldade.
+- Inimigos aéreos ajustam altura ao jogador; continuam usando as carenagens e superfícies premium já disponíveis para as três classes.
+- Testes para trajetórias de aliados, continuidade e lógica das ondas; validação visual e FPS em hardware físico continuam exigidos.
+- **Somente candidata, sem promoção a DEV/HML/main ou produção.**
+
+## 1.27.124 — QA125 performance espacial (experimental)
+
+- Pré-carregamento gradual dos modelos `satellite`, `carrier` e `debris` em slots ociosos para evitar construção do primeiro obstáculo no frame de chegada ao espaço.
+- Precompilação assíncrona de materiais por meio do shader-prewarm existente, com cancelamento no teardown e fallback de agendamento.
+- Testes unitários de fila, deduplicação, cancelamento e recuperação de falhas. Medições FPS/frametime em dispositivo real ainda necessárias.
+- PR empilhada #341 sobre a #340; **sem publicação em produção**.
+
+## 1.27.123 — Candidata QA124 (sem promoção)
+
+- QA124 (PR #340): chefe final depende do encerramento do subchefe, intervalo de recuperação de 8 segundos e aviso de aproximação de 3,5 segundos.
+- Saída do subchefe fora da tela libera corretamente a sequência; testes QA sem inimigos preservam a progressão.
+- Testes de regressão da ordem e do tempo; CI, WebGL real e FPS em smartphone ainda exigidos.
+- **Candidata isolada, não publicada em produção.**
+
+## 1.27.122
+
+**QA122 Cidade Premium 4.1 (candidata, sem merge)**
+
+- Fase 1: preenchimento funcional de ruas e espaços entre prédios com calçadas, baias de serviço, vitrines de térreo, quiosques, luzes de orientação, bancos e jardineiras.
+- Visual urbano reduz rosa e ciano dominantes por grafite, concreto, vidro, metais quentes e âmbar discreto; preservadas as cores de combate, efeitos e HUD.
+- Lua rachada aparece no horizonte urbano com fissuras ramificadas e se oculta antes da transição à Lua orbital real.
+- Novo módulo `city-122-street-infill.js` com seis lotes instanciados por trecho, quatro Medium, dois adicionais High, sem hitboxes e com segurança de lotes comerciais e envelope de voo.
+- QA direcionada: 4/4 testes WebGL desktop/mobile, orçamento City40 preservado, geometria extra de 2,21% desktop e 1,91% mobile. Gate FULL e homologação manual ainda necessários.
+- A versão 1.27.122 permanece somente em PR isolado, sem deploy de produção.
+
+## 1.27.121 — Candidata premium integrada, homologação manual pendente
+
+- QA107 a QA109: coerência urbana, ancoragem de objetos, ascensão orbital e colisores de destroços físicos.
+- QA110 a QA117: outdoors genéricos, fachadas PBR, detalhamento urbano, plasma/tiros e maior densidade de inimigos na primeira fase.
+- QA118: grading e geometria premium com otimizações de renderização nas dez fases.
+- QA119: geologia de Marte, cavernas de asteroides e cristas glaciais de Europa.
+- QA120: nave-mãe, motores e hangares, frotas de Saturno, estruturas de Órion e fortificações de Titã.
+- QA121: nuvens e estruturas atmosféricas esculpidas de Vênus e Netuno.
+- Integrados Control Center e monitoramento de release a cada 30 minutos. DEV e HML publicados com o mesmo bundle da candidata.
+- Evidência: PR #333 incorporada à release #319; CI Node, quatro shards Playwright e verificações de browser aprovadas, sem dispensar a homologação visual e física no celular.
+- **Produção não autorizada:** avaliação manual de jogabilidade, áudio, FPS mobile e rollback continuam pendentes.
 
 ## 1.27.120 — Candidata em preparação
 

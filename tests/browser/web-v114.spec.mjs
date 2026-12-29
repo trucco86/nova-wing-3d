@@ -1,4 +1,9 @@
-import { openMenu, clickMenu } from './menu-navigation.mjs';
+import {
+  openMenu,
+  clickMenu,
+  confirmCampaignPreflight,
+  enterGameplayAfterLaunch,
+} from './menu-navigation.mjs';
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -36,12 +41,16 @@ test('v1.14 menu theme, prologue, care HUD and mission remain usable', async ({ 
   await clickMenu(page, '#start');
   await expect(page.locator('#cinematic')).toBeVisible();
   await page.keyboard.press('Escape');
+  await confirmCampaignPreflight(page);
+  await enterGameplayAfterLaunch(page);
   await expect(page.locator('#cinematic')).toBeHidden();
   await expect(page.locator('#menu')).toBeHidden();
   await expect(page.locator('#petCareHud')).toBeHidden();
   await page.locator('#pause').click();
-  await expect(page.locator('#pauseCare')).toContainText('LATINHA 0');
-  await expect(page.locator('#pauseCare')).toContainText('AREIA 0');
+  await expect(page.locator('#pauseCare')).toContainText('ATUM 0');
+  await expect(page.locator('#pauseCare')).toContainText('PEIXE 0');
+  await expect(page.locator('#pauseCare')).toContainText('SACHÊ 0');
+  await expect(page.locator('#stageClock')).toContainText(/\d\d:\d\d · COMBO ×\d+/);
   await page.locator('#pauseResume').click();
   expect(errors).toEqual([]);
 });

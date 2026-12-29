@@ -19,7 +19,7 @@ test('underpass becomes translucent only while camera sightline is blocked; phys
   page.on('pageerror', (error) => errors.push(error.message));
   await setup(page);
   await page.keyboard.down('KeyW');
-  await page.evaluate(() => window.fixture.advance(2.35, { renderAfter: false }));
+  await page.evaluate(() => window.fixture.advance(4.0, { renderAfter: false }));
   await page.keyboard.up('KeyW');
   const result = await page.evaluate(() => {
     let mostObscured = null;
@@ -27,7 +27,7 @@ test('underpass becomes translucent only while camera sightline is blocked; phys
       window.fixture.advance(0.1, { renderAfter: false });
       const state = window.fixture.game.snapshot();
       const fade = state.cityCameraOcclusion.find(
-        (item) => item.tile === 'launch-city' && item.kind === 'lower',
+        (item) => item.tile === 'launch-city' && item.kind === 'upper',
       );
       if (fade && (!mostObscured || fade.fade > mostObscured.fade))
         mostObscured = { ...fade, impacts: state.cityImpactCount, player: state.player };
@@ -43,7 +43,9 @@ test('underpass becomes translucent only while camera sightline is blocked; phys
   ).toBeGreaterThan(0.1);
   expect(result.mostObscured.opacity).toBeLessThan(0.91);
   expect(
-    result.state.cityPhysicalSolids.some((solid) => solid.kind === 'overpass-deck' && solid.active),
+    result.state.cityPhysicalSolids.some(
+      (solid) => solid.kind === 'upper-bridge-deck' && solid.active,
+    ),
     'bridge collider still exists while its surface fades',
   ).toBe(true);
   await page.screenshot({
@@ -55,7 +57,7 @@ test('underpass becomes translucent only while camera sightline is blocked; phys
   });
   const clear = await page.evaluate(() => window.fixture.game.snapshot());
   const material = clear.cityCameraOcclusion.find(
-    (item) => item.tile === 'launch-city' && item.kind === 'lower',
+    (item) => item.tile === 'launch-city' && item.kind === 'upper',
   );
   expect(material.opacity).toBeGreaterThan(0.95);
   await page.screenshot({

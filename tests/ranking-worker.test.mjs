@@ -135,6 +135,14 @@ test('Firebase ID token verification checks signature and claims', async () => {
     return prefix + '.' + Buffer.from(signature).toString('base64url');
   }
   const valid = await token({ alg: 'RS256', kid: 'test-key' }, claims);
+  const validParts = valid.split('.');
+  const invalidSignature =
+    validParts[0] +
+    '.' +
+    validParts[1] +
+    '.' +
+    (validParts[2][0] === 'A' ? 'B' : 'A') +
+    validParts[2].slice(1);
   assert.deepEqual(
     await verifyFirebaseIdToken(valid, 'nova-wing-dev', {
       fetchKeys,
@@ -165,7 +173,7 @@ test('Firebase ID token verification checks signature and claims', async () => {
         iss: 'invalid',
       },
     ),
-    valid.slice(0, -3) + 'abc',
+    invalidSignature,
     'not-a-jwt',
   ]) {
     await assert.rejects(

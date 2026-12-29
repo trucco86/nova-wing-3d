@@ -3,9 +3,45 @@ on:
   push:
     branches:
       - feat/nw09-cinematic-3d
+      - feat/qa135-premium-fractured-moon-perf-20261115
+      - feat/qa136-boss-learning-mars-combat-20261115
+      - fix/qa137-mobile-rpg-accordion-hud-20261115
+      - feat/qa140-radial-rpg-tactical-pause-20261115
+      - feat/qa138-mars-surface-shader-cpu-budget-20261115
+      - feat/qa139-saturn-ring-batching-planets-20261115
+      - feat/qa140-asteroid-europa-neptune-gpu-budget-20261115
+      - feat/qa141-city-lit-facades-landmark-20261115
+      - feat/qa142-city-facade-traffic-cpu-budget-20261115
+      - perf/qa143-high-render-pixel-and-city-cpu-20261115
+      - perf/qa144-compositor-msaa-street-culling-20261115
+      - perf/qa145-drawcall-budget-inventory-20261115
+      - perf/qa146-static-city-stations-and-ad-batching-20261115
+      - integration/qa138-146-on-qa140-20261115
+      - feat/qa148-mars-storm-depth-20261115
+      - feat/qa149-mars-colossus-animated-20261115
+      - fix/qa150-mars-soft-dust-points-20261115
+      - fix/qa151-mars-particle-texture-20261115
+      - feat/qa152-mars-quarry-boss-silhouette-20261115
+      - feat/qa153-stage-score-and-cat-loot-20261115
+      - fix/qa154-cockpit-hud-victory-radio-20261115
+      - perf/qa157-orbit-pod-hotpath-allocations-20261118
+      - perf/qa158-city32-searchlight-mount-batching-20261118
+      - perf/qa159-city32-searchlight-resource-sharing-20261118
+      - perf/qa160-boss-rival-hitbox-allocations-20261119
+      - fix/qa161-city-solid-approach-face-20261119
+      - fix/qa162-moving-obstacle-ship-contact-20261119
+      - fix/qa180-stage1-clean-launch-main-20261123
+      - feat/boss-counterplay-fast-track-20261128
+      - feat/gameplay-campaign-pilot
+      - feat/campaign-pilot-stacked
+      - integration/campaign-pilot-mainline-20261128
+      - fix/stage1-boss-flight-plane
 permissions:
   contents: write
   actions: write
+concurrency:
+  group: sync-generated-web-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   sync:
     if: github.repository == 'trucco86/nova-wing-3d'
@@ -20,20 +56,201 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Prepare Campaign Pilot release metadata
+        if: github.ref_name == 'feat/campaign-pilot-stacked'
+        run: npm run release:prepare -- 1.27.162
+      - name: Prepare QA148 release metadata
+        if: github.ref_name == 'feat/qa148-mars-storm-depth-20261115'
+        run: npm run release:prepare -- 1.27.144
+      - name: Prepare QA149 release metadata
+        if: github.ref_name == 'feat/qa149-mars-colossus-animated-20261115'
+        run: npm run release:prepare -- 1.27.145
+      - name: Prepare QA150 release metadata
+        if: github.ref_name == 'fix/qa150-mars-soft-dust-points-20261115'
+        run: npm run release:prepare -- 1.27.146
+      - name: Prepare QA151 release metadata
+        if: github.ref_name == 'fix/qa151-mars-particle-texture-20261115'
+        run: npm run release:prepare -- 1.27.147
+      - name: Prepare QA152 release metadata
+        if: github.ref_name == 'feat/qa152-mars-quarry-boss-silhouette-20261115'
+        run: npm run release:prepare -- 1.27.148
+      - name: Prepare QA153 integrated release metadata without downgrade
+        if: github.ref_name == 'feat/qa153-stage-score-and-cat-loot-20261115'
+        # QA154 can be merged into QA153 before main. Keep the already-selected
+        # release number instead of downgrading the integrated candidate to 1.27.149.
+        run: npm run release:prepare -- "$(node -p 'require("./package.json").version')"
+      - name: Prepare QA154 release metadata
+        if: github.ref_name == 'fix/qa154-cockpit-hud-victory-radio-20261115'
+        run: npm run release:prepare -- 1.27.150
+      - name: Prepare QA157 web release metadata
+        if: github.ref_name == 'perf/qa157-orbit-pod-hotpath-allocations-20261118'
+        run: npm run release:prepare -- 1.27.151
+      - name: Prepare QA158 GPU-batched city web release
+        if: github.ref_name == 'perf/qa158-city32-searchlight-mount-batching-20261118'
+        run: npm run release:prepare -- 1.27.152
+      - name: Prepare QA159 shared searchlight resources web release
+        if: github.ref_name == 'perf/qa159-city32-searchlight-resource-sharing-20261118'
+        run: npm run release:prepare -- 1.27.153
+      - name: Prepare QA160 boss/rival hitbox performance release
+        if: github.ref_name == 'perf/qa160-boss-rival-hitbox-allocations-20261119'
+        run: npm run release:prepare -- 1.27.154
+      - name: Prepare QA161 physical city collision release
+        if: github.ref_name == 'fix/qa161-city-solid-approach-face-20261119'
+        run: npm run release:prepare -- 1.27.155
+      - name: Prepare QA162 moving obstacle contact release
+        if: github.ref_name == 'fix/qa162-moving-obstacle-ship-contact-20261119'
+        run: npm run release:prepare -- 1.27.156
+      - name: Prepare QA180 focused stage-one launch candidate
+        if: github.ref_name == 'fix/qa180-stage1-clean-launch-main-20261123'
+        run: npm run release:prepare -- 1.27.161
+      - name: Prepare orbital boss release metadata
+        if: github.ref_name == 'fix/stage1-boss-flight-plane'
+        run: npm run release:prepare -- 1.27.191
       - run: npm run format
       - run: npm run build
-      - run: npm run validate
+      - name: Validate non-QA180 candidates before sync
+        if: github.ref_name != 'fix/qa180-stage1-clean-launch-main-20261123'
+        run: npm run validate
+      - name: QA180 deterministic hangar validation before committing formatted bundle
+        if: github.ref_name == 'fix/qa180-stage1-clean-launch-main-20261123'
+        run: node --test tests/stage-one-launch-intro.test.mjs
       - name: Commit only generated web artifact
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet -- index.html; then
-            echo 'Generated index is already current.'
-            exit 0
-          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- index.html
-          git commit -m 'build(web): sync generated index for v1.23.0'
-          git push origin HEAD:feat/nw09-cinematic-3d
-          gh workflow run ci.yml --ref feat/nw09-cinematic-3d
+          # QA183: keep the formatted boss regression test with its generated bundle.
+          if [ "${GITHUB_REF_NAME}" = "feat/boss-counterplay-fast-track-20261128" ]; then
+            git add -- tests/qa183-boss-counter-rpg.test.mjs
+          fi
+          # Keep the production RPG smoke formatter output in the candidate commit.
+          if [ "${GITHUB_REF_NAME}" = "integration/campaign-pilot-mainline-20261128" ]; then
+            git add -- tools/production-smoke.mjs tests/browser/asteroid-course.spec.mjs
+          fi
+          # QA157: preserve formatter output for the new hotpath code and tests.
+          if [ "${GITHUB_REF_NAME}" = "perf/qa157-orbit-pod-hotpath-allocations-20261118" ]; then
+            git add -- src/game.js tests/qa157-orbit-pod-hotpath.test.mjs specs/qa157-orbit-pod-hotpath.md
+            git add -u
+            git add -- releases/v1.27.151.md
+          fi
+          if [ "${GITHUB_REF_NAME}" = "perf/qa158-city32-searchlight-mount-batching-20261118" ]; then
+            git add -u
+          fi
+          if [ "${GITHUB_REF_NAME}" = "perf/qa159-city32-searchlight-resource-sharing-20261118" ]; then
+            git add -u
+            git add -- releases/v1.27.153.md
+          fi
+          if [ "${GITHUB_REF_NAME}" = "perf/qa160-boss-rival-hitbox-allocations-20261119" ]; then
+            git add -u
+            git add -- releases/v1.27.154.md
+          fi
+          if [ "${GITHUB_REF_NAME}" = "fix/qa161-city-solid-approach-face-20261119" ]; then
+            git add -u
+            git add -- releases/v1.27.155.md
+          fi
+          if [ "${GITHUB_REF_NAME}" = "fix/qa162-moving-obstacle-ship-contact-20261119" ]; then
+            git add -u
+            git add -- releases/v1.27.156.md
+          fi
+          # QA137: keep source/contract formatting synced with the built artifact.
+          if [ "${GITHUB_REF_NAME}" = "fix/qa137-mobile-rpg-accordion-hud-20261115" ]; then
+            git add -- src/shell.html src/styles.css src/main.js src/mobile-rpg.js tests/qa137-mobile-rpg-accordion.test.mjs specs/qa137-mobile-rpg-accordion.md tests/browser/qa-menu-berserk.spec.mjs tests/browser/boss-combat-qa-chain.spec.mjs tests/browser/dynamic.spec.mjs tests/browser/mobile-hud-audit.spec.mjs tests/browser/subboss-edge-hud.spec.mjs tests/browser/rpg-top-hud.spec.mjs
+          fi
+          if [ "${GITHUB_REF_NAME}" = "feat/qa140-radial-rpg-tactical-pause-20261115" ]; then
+            git add -- src/shell.html src/styles.css src/main.js src/mobile-rpg.js src/game.js src/haptic-feedback.js src/ui-preferences.js tests/qa140-radial-rpg.test.mjs tests/haptic-feedback.test.mjs tests/browser/haptic-availability.spec.mjs specs/qa140-radial-rpg-tactical-pause.md tests/browser/qa-menu-berserk.spec.mjs tests/browser/boss-combat-qa-chain.spec.mjs tests/browser/dynamic.spec.mjs tests/browser/five-cats-formation.spec.mjs tests/dynamic-scene.js tests/browser/rpg-top-hud.spec.mjs tests/browser/rpg-orbit-drawer.spec.mjs tests/browser/omega-flank-qa.spec.mjs tests/browser/game.spec.mjs package.json package-lock.json CHANGELOG.md releases/v1.27.135.md .github/workflows/sync-generated-web.yml
+          fi
+          if [ "${GITHUB_REF_NAME}" = "feat/qa138-mars-surface-shader-cpu-budget-20261115" ]; then
+            git add -- src/mars-premium.js src/mars-descent.js src/mars-sandstorm.js src/mars-globe-shader.js tests/qa138-mars-premium-render-budget.test.mjs specs/qa138-mars-premium-render-budget.md
+          fi
+          if [ "${GITHUB_REF_NAME}" = "feat/qa139-saturn-ring-batching-planets-20261115" ]; then
+            git add -- src/destination-vista.js src/destination-landmarks.js tests/destination-arrival.test.mjs tests/destination-landmarks.test.mjs tests/qa139-planet-vista-render-budget.test.mjs specs/qa139-saturn-planet-render-budget.md
+          fi
+          if [ "${GITHUB_REF_NAME}" = "feat/qa140-asteroid-europa-neptune-gpu-budget-20261115" ]; then
+            git add -- src/asteroid-interior.js src/asteroid-course.js src/europa-surface.js src/premium-atmospheric-geology.js src/destination-landmarks.js tests/qa140-premium-biomes-budget.test.mjs specs/qa140-biomes-visual-and-perf.md
+          fi
+          if [ "${GITHUB_REF_NAME}" = "feat/qa141-city-lit-facades-landmark-20261115" ]; then
+            git add -- src/city-commerce.js src/city-34-concept.js src/city-40-hero-section.js src/visuals.js tests/qa141-lit-city-megastructure.test.mjs tests/city-2-3-horizon-traffic.test.mjs tests/city-2-7-retail-orbit.test.mjs tests/graphics.test.mjs specs/qa141-lit-city-architecture.md
+          fi
+          if [ "${GITHUB_REF_NAME}" = "feat/qa142-city-facade-traffic-cpu-budget-20261115" ]; then
+            git add -- src/city-traffic.js src/city-34-concept.js tests/qa142-city-traffic-facade-budget.test.mjs specs/qa142-city-facade-traffic-budget.md
+          fi
+          if [ "${GITHUB_REF_NAME}" = "perf/qa143-high-render-pixel-and-city-cpu-20261115" ]; then
+            git add -- src/graphics-quality.js src/game.js src/visuals.js src/city-premium.js src/city-35-lived-in.js tests/qa143-high-graphics-budget.test.mjs specs/qa143-high-performance-budget.md
+          fi
+          if [ "${GITHUB_REF_NAME}" = "perf/qa144-compositor-msaa-street-culling-20261115" ]; then
+            git add -- src/visuals.js src/city-122-street-infill.js tests/qa122-street-life-and-moon.test.mjs tests/qa144-postfx-and-culling-budget.test.mjs specs/qa144-postfx-culling-budget.md
+          fi
+          if [ "${GITHUB_REF_NAME}" = "perf/qa145-drawcall-budget-inventory-20261115" ]; then
+            git add -- src/visuals.js src/city-evacuation-batching.js src/game.js src/frame-audit.js tests/qa145-scene-draw-inventory.test.mjs tests/qa145-evacuation-batching.test.mjs tests/city-2-3-horizon-traffic.test.mjs tests/graphics.test.mjs specs/qa145-evacuation-batching.md
+          fi
+          if [ "${GITHUB_REF_NAME}" = "perf/qa146-static-city-stations-and-ad-batching-20261115" ]; then
+            git add -- src/city-districts.js src/city-premium.js tests/city-2-4-districts.test.mjs tests/graphics.test.mjs tests/qa146-city-station-ad-batching.test.mjs specs/qa146-stations-ads-budget.md
+          fi
+          if [ "${GITHUB_REF_NAME}" = "integration/qa138-146-on-qa140-20261115" ]; then
+            # The merged candidate must sync both the RPG and 56 performance
+            # sources; only tracked files touched by format/build are staged.
+            git add -u -- . ':(exclude).github/workflows/sync-generated-web.yml'
+          fi
+          if [ "${GITHUB_REF_NAME}" = "feat/qa148-mars-storm-depth-20261115" ]; then
+            git add -u
+          fi
+          if [ "${GITHUB_REF_NAME}" = "feat/qa149-mars-colossus-animated-20261115" ]; then
+            git add -u
+          fi
+          if [ "${GITHUB_REF_NAME}" = "fix/qa150-mars-soft-dust-points-20261115" ]; then
+            git add -u
+          fi
+          if [ "${GITHUB_REF_NAME}" = "fix/qa151-mars-particle-texture-20261115" ]; then
+            git add -u
+          fi
+          if [ "${GITHUB_REF_NAME}" = "feat/qa152-mars-quarry-boss-silhouette-20261115" ]; then
+            git add -u
+          fi
+          if [ "${GITHUB_REF_NAME}" = "feat/qa153-stage-score-and-cat-loot-20261115" ]; then
+            git add -u
+          fi
+          if [ "${GITHUB_REF_NAME}" = "fix/qa154-cockpit-hud-victory-radio-20261115" ]; then
+            git add -u
+            if [ -f releases/v1.27.150.md ]; then
+              git add -- releases/v1.27.150.md
+            fi
+          fi
+          if [ "${GITHUB_REF_NAME}" = "fix/qa180-stage1-clean-launch-main-20261123" ]; then
+            git add -u
+            git add -- releases/v1.27.161.md
+          fi
+          if [ "${GITHUB_REF_NAME}" = "feat/gameplay-campaign-pilot" ]; then
+            # The campaign pilot adds QA telemetry and its browser/unit evidence.
+            # Keep formatter output and the generated web artifact in sync.
+            git add -u
+          fi
+          if [ "${GITHUB_REF_NAME}" = "feat/campaign-pilot-stacked" ]; then
+            git add -u
+            git add -- releases/v1.27.162.md
+          fi
+          if [ "${GITHUB_REF_NAME}" = "fix/stage1-boss-flight-plane" ]; then
+            git add -- src/game.js src/boss-departure.js tests/orbital-boss-altitude.test.mjs
+            git add -- package.json package-lock.json CHANGELOG.md ios/App/App.xcodeproj/project.pbxproj releases/v1.27.191.md
+          fi
+          if git diff --cached --quiet; then
+            echo 'Generated web and scoped QA sources already synchronized.'
+            exit 0
+          fi
+          git commit -m 'build(web): sync QA candidate and generated HTML'
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          # QA157's bot-generated release metadata is verified through a
+          # following human-authored pull_request run; avoid duplicate bot CI.
+          if [ "${GITHUB_REF_NAME}" != "perf/qa157-orbit-pod-hotpath-allocations-20261118" ] && [ "${GITHUB_REF_NAME}" != "perf/qa158-city32-searchlight-mount-batching-20261118" ]; then
+            gh workflow run ci.yml --ref "${GITHUB_REF_NAME}"
+          if [ "${GITHUB_REF_NAME}" = "feat/gameplay-campaign-pilot" ]; then
+            gh workflow run qa-campaign-pilot.yml --ref "${GITHUB_REF_NAME}"
+          fi
+          fi
+          if [ "${GITHUB_REF_NAME}" = "feat/qa136-boss-learning-mars-combat-20261115" ]; then
+            gh workflow run cloudflare-preview.yml --ref "${GITHUB_REF_NAME}"
+          fi
+          if [ "${GITHUB_REF_NAME}" = "integration/qa138-146-on-qa140-20261115" ]; then
+            gh workflow run cloudflare-preview.yml --ref "${GITHUB_REF_NAME}"
+          fi

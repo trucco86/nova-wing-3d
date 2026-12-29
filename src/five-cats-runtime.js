@@ -3,10 +3,17 @@ import {
   SQUAD_PILOTS,
   SQUAD_INTRO_DURATION,
   SQUAD_SPECIALS,
-  formationPose,
-  allySortieAt,
+  allySortieFlightAt,
+  allySortieFlightPose,
+  overdriveWingPose,
+  ALLY_SORTIE_FLIGHT,
   canActivateSquadSpecial,
 } from './five-cats-squad.js';
+import {
+  firstStageLaunchAt,
+  firstStageLaunchWingPose,
+  firstStageWingSlots,
+} from './stage-one-launch-intro.js';
 
 // World-space IFF tags attach to the ally ships, never to enemy fighters and
 // never to the HUD center. Green and readable even in the city neon skyline.
@@ -81,9 +88,11 @@ export function createFiveCatsSquad({
     mesh.visible = false;
     const label = addFiveCatsIffTag(mesh, pilot);
     scene.add(mesh);
-    return { pilot, mesh, label };
+    return { pilot, mesh, label, baseScale: mesh.scale.clone() };
   });
   let intro = 0;
+  let introBeat = '';
+  let introPilot = null;
   let plasmaTime = 0,
     overdriveTime = 0,
     plasmaCooldown = 0,
@@ -91,7 +100,13 @@ export function createFiveCatsSquad({
   let plasmaClock = 0,
     overdriveClock = 0,
     supportClock = 0;
+  let overdriveAge = 0,
+    overdriveExit = 0;
   let beam = null;
+  function resetLaunchThrusters() {
+    for (const flame of player.userData.flames ?? []) flame.scale.y = 1;
+  }
+
   function stopBeam() {
     if (!beam) return;
     for (const mesh of beam) {
@@ -103,11 +118,16 @@ export function createFiveCatsSquad({
   }
   function reset() {
     intro = 0;
+    introBeat = '';
+    introPilot = null;
     plasmaTime = overdriveTime = plasmaCooldown = overdriveCooldown = 0;
     plasmaClock = overdriveClock = supportClock = 0;
+    overdriveAge = overdriveExit = 0;
     stopBeam();
-    wings.forEach(({ mesh }) => {
+    wings.forEach(({ mesh, label, baseScale }) => {
       mesh.visible = false;
+      label.visible = true;
+      mesh.scale.copy(baseScale);
     });
     status.hidden = true;
     formationStatus.hidden = true;
@@ -115,7 +135,22 @@ export function createFiveCatsSquad({
   function begin(firstSector) {
     reset();
     intro = firstSector ? SQUAD_INTRO_DURATION : 0;
-    player.visible = !intro;
+    player.visible = true;
+    resetLaunchThrusters();
+  }
+  function skipIntro() {
+    if (intro <= 0) return false;
+    intro = 0;
+    introBeat = '';
+    player.visible = true;
+    resetLaunchThrusters();
+    formationStatus.hidden = true;
+    wings.forEach(({ mesh, label, baseScale }) => {
+      mesh.visible = false;
+      label.visible = true;
+      mesh.scale.copy(baseScale);
+    });
+    return true;
   }
   function activate(kind, energy) {
     const cooldown = kind === 'plasma' ? plasmaCooldown : overdriveCooldown;
@@ -153,6 +188,7 @@ export function createFiveCatsSquad({
       overdriveTime = SQUAD_SPECIALS.overdrive.duration;
       overdriveCooldown = SQUAD_SPECIALS.overdrive.cooldown;
       overdriveClock = 0;
+      overdriveAge = overdriveExit = 0;
       cue('fiveCatsOverdrive');
       notify('FIVE CATS OVERDRIVE · TODOS ÀS ARMAS');
     }
@@ -171,28 +207,60 @@ export function createFiveCatsSquad({
     overdriveCooldown = Math.max(0, overdriveCooldown - dt);
     if (intro > 0) {
       const t = SQUAD_INTRO_DURATION - intro;
-      wings.forEach(({ pilot: p, mesh }) => {
-        const pose = formationPose(p.slot, t);
-        mesh.visible = true;
-        const portrait = aspect < 0.75;
-        mesh.scale.setScalar(portrait ? 0.93 : 1.1);
-        mesh.position.set(
-          player.position.x + pose.x * (portrait ? 0.53 : 1),
-          pose.y,
-          player.position.z + pose.z - (portrait ? 12 : 0),
-        );
+      const launch = firstStageLaunchAt(t, aspect);
+      // As the gate recedes, the selected fighter visibly accelerates.
+      // The physical player position and controls remain unchanged.
+      for (const flame of player.userData.flames ?? [])
+        flame.scale.y = 1 + launch.departure * (1 - launch.handoff) * 1.6;
+      introPilot = pilot;
+      if (introBeat !== launch.beat) {
+        introBeat = launch.beat;
+        if (launch.beat === 'exit') cue('boostIgnition');
+      }
+      const captions = {
+        pt: {
+          hangar: 'HANGAR · PREPARAR DECOLAGEM',
+          exit: 'FIVE CATS · SAÍDA DO HANGAR',
+          approach: 'EM DIREÇÃO À MISSÃO',
+        },
+        en: {
+          hangar: 'HANGAR · PREPARE TO LAUNCH',
+          exit: 'FIVE CATS · LEAVING THE HANGAR',
+          approach: 'HEADING TO THE MISSION',
+        },
+        es: {
+          hangar: 'HANGAR · PREPARAR DESPEGUE',
+          exit: 'FIVE CATS · SALIENDO DEL HANGAR',
+          approach: 'RUMBO A LA MISIÓN',
+        },
+      };
+      formationStatus.textContent = (captions[getLanguage()] ?? captions.pt)[launch.beat];
+      const slots = new Map(firstStageWingSlots(pilot).map(({ id, slot }) => [id, slot]));
+      wings.forEach(({ pilot: p, mesh, label }) => {
+        label.visible = false; // No oversized IFF tags during the opening cinematic.
+        const slot = slots.get(p.id);
+        mesh.visible = slot !== undefined;
+        if (!mesh.visible) return; // Active pilot is the real gameplay ship in the center.
+        const pose = firstStageLaunchWingPose(slot, t, aspect);
+        // Escorts must frame the selected player's full-size fighter, not overpower it.
+        // Outer ships are slightly smaller to keep every wing inside the screen.
+        mesh.scale.setScalar((aspect < 0.75 ? 0.76 : 0.82) - (Math.abs(slot) - 1) * 0.1);
+        mesh.position.set(player.position.x + pose.x, pose.y, pose.z);
         mesh.rotation.z = pose.bank;
       });
-      player.visible = false;
+      player.visible = true;
       formationStatus.hidden = false;
       intro = Math.max(0, intro - dt);
       if (intro === 0) {
         player.visible = true;
+        resetLaunchThrusters();
         formationStatus.hidden = true;
-        wings.forEach(({ mesh }) => {
+        wings.forEach(({ mesh, label, baseScale }) => {
           mesh.visible = false;
+          label.visible = true;
+          mesh.scale.copy(baseScale);
         });
-        notify('FIVE CATS · FORMAÇÃO DESFEITA · INICIAR MISSÃO');
+        notify('FIVE CATS · DECOLAGEM COMPLETA · INICIAR MISSÃO');
       }
       return { intro: true, energySpent: 0 };
     }
@@ -228,23 +296,27 @@ export function createFiveCatsSquad({
       }
       if (plasmaTime === 0) stopBeam();
     }
-    if (overdriveTime > 0) {
-      overdriveTime = Math.max(0, overdriveTime - dt);
-      status.textContent =
-        'FIVE CATS OVERDRIVE · COMBATE EM FORMAÇÃO · ' + Math.ceil(overdriveTime) + 's';
+    if (overdriveTime > 0 || overdriveExit > 0) {
+      const attacking = overdriveTime > 0;
+      if (attacking) {
+        overdriveTime = Math.max(0, overdriveTime - dt);
+        if (overdriveTime === 0) overdriveExit = ALLY_SORTIE_FLIGHT.overdriveExit;
+      } else {
+        overdriveExit = Math.max(0, overdriveExit - dt);
+      }
+      overdriveAge += dt;
+      status.textContent = attacking
+        ? 'FIVE CATS OVERDRIVE · COMBATE EM FORMAÇÃO · ' + Math.ceil(overdriveTime) + 's'
+        : 'FIVE CATS · ESQUADRÃO EM RETIRADA';
       overdriveClock -= dt;
       wings.forEach(({ pilot: p, mesh }) => {
         mesh.visible = p.id !== pilot;
         if (!mesh.visible) return;
-        const pose = formationPose(p.slot, SQUAD_INTRO_DURATION);
-        mesh.position.set(
-          player.position.x + pose.x * 0.8,
-          player.position.y + pose.y - 7,
-          player.position.z + pose.z + 12,
-        );
+        const pose = overdriveWingPose(p.slot, overdriveAge, player.position);
+        mesh.position.set(pose.x, pose.y, pose.z);
         mesh.rotation.z = pose.bank;
       });
-      if (overdriveClock <= 0) {
+      if (attacking && overdriveAge >= ALLY_SORTIE_FLIGHT.entry && overdriveClock <= 0) {
         const enemy = opponent();
         if (enemy)
           for (const { pilot: p, mesh } of wings) {
@@ -260,25 +332,17 @@ export function createFiveCatsSquad({
           }
         overdriveClock = SQUAD_SPECIALS.overdrive.pulseInterval;
       }
-      if (overdriveTime === 0)
-        wings.forEach(({ mesh }) => {
-          mesh.visible = false;
-        });
     } else {
-      const sortie = sector === 0 ? allySortieAt(elapsed, pilot) : null;
+      const sortie = sector === 0 ? allySortieFlightAt(elapsed, pilot) : null;
       wings.forEach(({ pilot: p, mesh }) => {
         mesh.visible = !!sortie && sortie.pilot.id === p.id;
         if (mesh.visible) {
-          const direction = sortie.section % 2 ? 1 : -1;
-          mesh.position.set(
-            player.position.x + direction * 16,
-            player.position.y + 3,
-            player.position.z - 10 - sortie.seconds * 2,
-          );
-          mesh.rotation.z = -direction * 0.12;
+          const pose = allySortieFlightPose(sortie, player.position);
+          mesh.position.set(pose.x, pose.y, pose.z);
+          mesh.rotation.z = pose.bank;
         }
       });
-      if (sortie && opponent()) {
+      if (sortie?.phase === 'escort' && opponent()) {
         supportClock -= dt;
         if (supportClock <= 0) {
           const wing = wings.find(({ pilot: p }) => p.id === sortie.pilot.id);
@@ -292,13 +356,19 @@ export function createFiveCatsSquad({
   return {
     begin,
     reset,
+    skipIntro,
     activate,
     update,
     stopBeam,
     snapshot: () => ({
       intro,
+      introPilot,
+      launchShot: intro > 0 ? firstStageLaunchAt(SQUAD_INTRO_DURATION - intro).shot : null,
+      playerIsLeader: intro > 0 && player.visible,
+      visibleTagCount: wings.filter(({ mesh, label }) => mesh.visible && label.visible).length,
       plasmaTime,
       overdriveTime,
+      overdriveExit,
       plasmaCooldown,
       overdriveCooldown,
       visible: wings
@@ -308,12 +378,17 @@ export function createFiveCatsSquad({
           x: mesh.position.x,
           y: mesh.position.y,
           z: mesh.position.z,
+          scale: mesh.scale.x,
         })),
     }),
     destroy() {
       reset();
       wings.forEach(({ mesh }) => {
         scene.remove(mesh);
+        mesh.userData.launchModule?.traverse((part) => {
+          part.geometry?.dispose();
+          if (part.material?.userData.paintModule) part.material.dispose();
+        });
         mesh.userData.paint?.forEach((material) => material.dispose());
         mesh.userData.flames?.forEach((flame) => flame.material.dispose());
       });

@@ -56,14 +56,19 @@ test('billboard, falling car, building façade and explosions animate only at au
   assert.equal(root.userData.visualOnly, true);
   const sign = root.getObjectByName('city-sign-structure');
   const car = root.getObjectByName('city-falling-hovercar');
+  const guideway = root.getObjectByName('city-falling-guideway');
   const tower = root.getObjectByName('city-collapsing-facade');
-  assert.ok(sign && car && tower);
+  assert.ok(sign && guideway && car && tower);
   updateCityDestructionScene(root, 3.5);
   assert.equal(sign.visible, false);
+  assert.equal(guideway.visible, false);
   assert.equal(car.visible, false);
   assert.equal(tower.visible, false);
   updateCityDestructionScene(root, 6.5);
   assert.equal(sign.visible, true);
+  assert.equal(guideway.visible, true);
+  assert.ok(guideway.getObjectByName('city-guideway-running-rail'));
+  assert.equal(guideway.getObjectByName('city-guideway-cross-sleeper').userData.visualOnly, true);
   assert.ok(sign.getObjectByName('city-falling-advertisement').rotation.z < -0.2);
   updateCityDestructionScene(root, 9.4);
   assert.equal(car.visible, true);
@@ -73,6 +78,18 @@ test('billboard, falling car, building façade and explosions animate only at au
   assert.ok(tower.getObjectByName('city-tower-impact-flash').visible);
   const fragments = tower.getObjectByName('city-tower-damaged-crown').children;
   assert.ok(fragments.every((node) => node.position.y < node.userData.origin.y));
+  assert.ok(tower.getObjectByName('city-facade-fragment-window'));
+  assert.ok(tower.getObjectByName('city-facade-fragment-floor-slab'));
+  assert.ok(tower.getObjectByName('city-facade-fragment-exposed-rib'));
+  for (const fragment of fragments) {
+    assert.deepEqual(
+      fragment.scale.toArray(),
+      [1, 1, 1],
+      'rigid fragment details must not inherit a wall mesh scale',
+    );
+    const window = fragment.getObjectByName('city-facade-fragment-window');
+    assert.ok(window.getWorldScale(new T.Vector3()).x < 4, 'recognizable window dimensions');
+  }
   updateCityDestructionScene(root, 23.5);
   assert.equal(root.visible, false);
   assert.equal(updateCityDestructionScene(root, 6.5, false).seconds, 6.5);
@@ -91,6 +108,7 @@ test('rotated sign, exploding hovercar and all seven facade fragments never ente
     assert.equal(contact.floorY, CITY_STREET_TOP_Y);
     for (const [name, bottom] of [
       ['billboard', contact.billboardBottomY],
+      ['guideway', contact.guidewayBottomY],
       ['vehicle', contact.vehicleBottomY],
       ['tower', contact.towerBottomY],
       ...contact.facadeFragmentBottoms.map((y, i) => ['facade-' + i, y]),
@@ -128,11 +146,16 @@ test('rotated sign, exploding hovercar and all seven facade fragments never ente
 test('hanging maglev warns from above, then blocks left/center but leaves real right flight lane', () => {
   const wreck = createCityHangingTrainObstacle();
   assert.equal(wreck.userData.kind, 'city-hanging-train');
+  const carriages = wreck.getObjectByName('city-maglev-damaged-carriages');
+  assert.ok(carriages.getObjectByName('city-wreck-maglev-door-frame'));
+  assert.ok(carriages.getObjectByName('city-wreck-maglev-levitation-pod'));
+  assert.ok(carriages.getObjectByName('city-wreck-maglev-coupler'));
   assert.equal(wreck.userData.safeLane, 'right');
   assert.equal(wreck.userData.solids.length, 0, 'warning may not have invisible collider');
   assert.ok(wreck.getObjectByName('city-maglev-damaged-carriages'));
   assert.ok(wreck.getObjectByName('city-broken-guideway'));
-  assert.ok(wreck.getObjectByName('city-train-right-dodge-arrow'));
+  assert.equal(wreck.getObjectByName('city-train-right-dodge-arrow'), undefined);
+  assert.ok(wreck.getObjectByName('city-train-emergency-lamp'));
   const startY = wreck.getObjectByName('city-derailed-hanging-maglev').position.y;
   animateCityHangingTrainObstacle(wreck, 15.6);
   assert.equal(wreck.userData.solids.length, 0, 'the descent warns before any damage');
@@ -220,13 +243,28 @@ test('three stage-1 impacts have readable short-lived ground shockwaves without 
     updateCityDestructionScene(root, at + 0.22);
     effects = cityDestructionImpactState(root);
     assert.equal(effects[event].visible, true);
-    assert.equal(effects[event].dustCount, 3);
-    assert.equal(effects[event].drawCount, 5, 'pooled shock ring, dust and single spark batch');
+    assert.equal(effects[event].dustCount, 4, 'extra soot plume for realistic aftermath');
+    assert.equal(
+      effects[event].drawCount,
+      9,
+      'ring, smoke, sparks, heat, scorch and one shard batch',
+    );
     assert.ok(effects[event].groundY > CITY_STREET_TOP_Y);
     const impact = root.userData.impacts[event];
     assert.ok(impact.children.every((node) => node.userData.visualOnly));
     const ring = impact.getObjectByName('city-ground-impact-shock-ring');
     assert.ok(ring?.material.opacity > 0 && ring.material.opacity <= 0.76);
+    const core = impact.getObjectByName('city-impact-thermal-core');
+    const scorch = impact.getObjectByName('city-impact-ground-scorch');
+    const shards = impact.getObjectByName('city-impact-batched-debris');
+    assert.ok(core?.material.opacity > 0, 'short-lived hot fire core must be visible');
+    assert.ok(scorch?.material.opacity > 0, 'pavement retains a transient burn ring');
+    assert.ok(
+      shards?.isInstancedMesh && shards.count === 12,
+      'reused shards, not individual Mesh allocations',
+    );
+    assert.equal(shards.userData.visualOnly, true);
+    assert.ok(scorch.position.y > CITY_STREET_TOP_Y && scorch.rotation.x === -Math.PI / 2);
     assert.ok(Math.abs(ring.rotation.x + Math.PI / 2) < 1e-6);
     const dust = impact.userData.nodes.dust;
     for (const cloud of dust) {
@@ -242,11 +280,11 @@ test('three stage-1 impacts have readable short-lived ground shockwaves without 
       impact.children.every((node, i) => node === original[i]),
       'dust effect reuses the same GPU meshes',
     );
-    updateCityDestructionScene(root, at + 1.25);
+    updateCityDestructionScene(root, at + 2.4);
     assert.equal(
       cityDestructionImpactState(root)[event].visible,
       false,
-      'old visual event clears; no permanent HUD or screen clutter',
+      'longer post-impact soot clears before the next stage',
     );
   }
   assert.equal(
@@ -269,24 +307,25 @@ test('impact helpers stay deterministic over pause/seek and discard impossible t
   assert.equal(impact.userData.nodes.ring.material.opacity, glow);
   assert.equal(impact.position.x, x);
   assert.equal(impact.position.z, z);
-  assert.equal(updateCityRoadImpact(impact, 6.2, 5, 10, -20), false);
+  assert.equal(
+    updateCityRoadImpact(impact, 6.2, 5, 10, -20),
+    true,
+    'soot lingers after the shockwave',
+  );
+  assert.equal(updateCityRoadImpact(impact, 7.4, 5, 10, -20), false);
 });
 
-test('train setpiece signals a real right-side route and shows electrical danger while hanging', () => {
+test('train communicates danger on the wreck itself without artificial direction indicators', () => {
   const wreck = createCityHangingTrainObstacle();
-  const safe = wreck.getObjectByName('city-train-safe-right-lane-indicator');
-  const edges = safe.children.filter((node) => node.name === 'city-train-safe-lane-edge');
-  assert.equal(edges.length, 2);
-  assert.ok(edges.every((edge) => edge.userData.visualOnly));
-  assert.ok(edges.every((edge) => edge.position.y > CITY_STREET_TOP_Y));
-  assert.deepEqual(
-    edges.map((edge) => edge.position.x),
-    [19, 35],
-  );
+  const lamps = wreck.getObjectByName('city-train-attached-emergency-lights');
+  assert.equal(lamps.parent.name, 'city-broken-guideway');
   assert.equal(
-    safe.children.filter((child) => child.name === 'city-train-right-lane-chevron').length,
-    3,
+    lamps.children.filter((node) => node.name === 'city-train-emergency-lamp').length,
+    4,
   );
+  assert.ok(lamps.children.every((node) => node.userData.visualOnly));
+  assert.equal(wreck.getObjectByName('city-train-safe-right-lane-indicator'), undefined);
+  assert.equal(wreck.getObjectByName('city-train-right-dodge-arrow'), undefined);
   animateCityHangingTrainObstacle(wreck, 15.3);
   const sparks = wreck.getObjectByName('city-train-torn-powerline-sparks');
   assert.ok(sparks.visible, 'sparks expose the broken power line before hitbox activates');
@@ -297,7 +336,7 @@ test('train setpiece signals a real right-side route and shows electrical danger
   assert.equal(wreck.userData.safeLane, 'right');
   animateCityHangingTrainObstacle(wreck, 22);
   assert.equal(sparks.visible, false, 'decorative sparks expire after encounter');
-  assert.equal(safe.visible, false, 'guides do not persist after the dodge section');
+  assert.equal(lamps.visible, false, 'emergency lamps expire after the wreck section');
 });
 
 test('stage-1 audio cues follow distinct events and radio only interrupts for actionable train dodge', () => {
@@ -328,9 +367,9 @@ test('stage-1 audio cues follow distinct events and radio only interrupts for ac
     ['trainWarning'],
     'no repeated radio text during noninteractive background demolition',
   );
-  assert.equal(cityWarningText('pt'), 'TREM AVARIADO · DESVIE À DIREITA');
-  assert.equal(cityWarningText('en'), 'DAMAGED TRAIN · DODGE RIGHT');
-  assert.equal(cityWarningText('es'), 'TREN AVERIADO · ESQUIVA A LA DERECHA');
+  assert.equal(cityWarningText('pt'), 'TREM AVARIADO · EVITE OS DESTROÇOS');
+  assert.equal(cityWarningText('en'), 'DAMAGED TRAIN · AVOID THE WRECKAGE');
+  assert.equal(cityWarningText('es'), 'TREN AVERIADO · EVITA LOS RESTOS');
   assert.equal(cityWarningText('unknown'), cityWarningText('pt'));
 });
 

@@ -4,6 +4,7 @@ import { installShowroom } from './showroom.js';
 import { installOrbit9ExplorationPreview } from './exploration-preview.js';
 import { createGame } from './game.js';
 import { installCompactMenu } from './compact-menu.js';
+import { installMobileRpgAccordion } from './mobile-rpg.js';
 import { createTrophySystem, readTrophies } from './trophy-system.js';
 import { createCatService } from './cat-service.js';
 import { createCatRankUI } from './cat-rank-ui.js';
@@ -26,7 +27,12 @@ let catRankUI;
 const sessionId = globalThis.crypto?.randomUUID?.() ?? String(Date.now());
 let runIndex = 0;
 let activeRunId = '';
+let reactorAccessStage = null;
 const game = createGame({
+  // Native continues legacy flight until the separate exploration renderer is installed.
+  onReactorAccessRequested: Capacitor.isNativePlatform()
+    ? null
+    : (context) => reactorAccessStage?.openIntegrated(context) ?? false,
   nativeLifecycle: Capacitor.isNativePlatform(),
   onStageStarted: (event) => {
     activeRunId = sessionId + '-' + ++runIndex + '-' + event.sector;
@@ -50,6 +56,7 @@ const game = createGame({
 });
 catRankUI = createCatRankUI({ document: globalThis.document, service: catService });
 const compactMenu = installCompactMenu();
+const mobileRpg = installMobileRpgAccordion({ game });
 void installNativeShell(game).catch((error) => console.error('Native lifecycle:', error));
 
 if (!Capacitor.isNativePlatform()) {
@@ -60,6 +67,7 @@ if (!Capacitor.isNativePlatform()) {
   });
   const showroom = installShowroom();
   const exploration = installOrbit9ExplorationPreview(game);
+  reactorAccessStage = exploration;
   const destroy = game.destroy.bind(game);
   game.destroy = () => {
     destroyAuth();
@@ -67,6 +75,7 @@ if (!Capacitor.isNativePlatform()) {
     trophyUI.destroy();
     catRankUI?.destroy();
     compactMenu.destroy();
+    mobileRpg.destroy();
     showroom.destroy();
     exploration.destroy();
     destroy();

@@ -7,7 +7,7 @@ import { createWorld } from '../src/visuals.js';
 import { CITY_SHIP_CLEARANCE, resolveCitySolidContact } from '../src/city-collision.js';
 import { SECTORS } from '../src/campaign.js';
 
-test('falling scripted sign, hovercar and seven real facade shards have individually visible collision hulls', () => {
+test('falling scripted sign, maglev guideway, hovercar and seven real facade shards have individually visible collision hulls', () => {
   const scene = createCityDestructionScene();
   const solids = createCityFallingSolids(scene);
   updateCityDestructionScene(scene, 0);
@@ -17,7 +17,7 @@ test('falling scripted sign, hovercar and seven real facade shards have individu
   let active = solids.update();
   assert.deepEqual(
     active.map((c) => c.kind),
-    ['falling-billboard'],
+    ['falling-billboard', 'falling-guideway'],
   );
   assert.ok(active.every((c) => c.solid && c.half.lengthSq() > 0));
   // No invisible facade volume when parent facade is hidden.
@@ -91,7 +91,7 @@ test('world hazard list includes cinematic falling objects in the same frame, wi
   const falling = world.cityHazards().filter((c) => c.kind.startsWith('falling-'));
   assert.ok(falling.some((c) => c.kind === 'falling-billboard'));
   const snapshots = world.cityScriptedFallingSnapshot();
-  assert.equal(snapshots.length, 9);
+  assert.equal(snapshots.length, 10);
   assert.ok(
     snapshots.every(
       ({ center, half }) => center.every(Number.isFinite) && half.every(Number.isFinite),

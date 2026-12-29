@@ -80,3 +80,26 @@ test('Europa ice quake and cryo pincer radar geometry follows real damage', () =
     else assert.ok(plan.shape.ry > plan.shape.rx);
   }
 });
+
+test('orbital radar shows an actual reachable escape at Rok’s flight ceiling', () => {
+  const intent = chooseBossIntent({
+    sector: 0,
+    cycle: 1,
+    playerX: 72,
+    playerY: 184,
+    flightCeiling: 184,
+  });
+  const plan = bossRadarPlan(intent, { x: 72, y: 184, originY: 180, flightCeiling: 184 });
+  assert.equal(intent.targetY, 184);
+  assert.equal(plan.threatened, true);
+  assert.deepEqual(plan.player, plan.shape.center);
+  assert.ok(plan.exit);
+  // At the edge, local view spans x=-8..72 and y=137..184.
+  const safe = {
+    x: -8 + ((plan.exit.x - 6) / 88) * 80,
+    y: 184 - ((plan.exit.y - 6) / 88) * 47,
+  };
+  assert.ok(safe.y >= 137 && safe.y <= 184);
+  assert.equal(bossMeleeHit(intent, safe), false);
+  assert.ok(Math.hypot(safe.x - 72, safe.y - 184) < 30);
+});

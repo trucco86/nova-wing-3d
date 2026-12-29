@@ -20,14 +20,19 @@ export const cinematicShot = (elapsed) =>
   elapsed < 4 ? 'arrival' : elapsed < 8 ? 'escape' : elapsed < 16 ? 'squad' : 'pursuit';
 
 // An optional realtime background. Failure leaves the original captioned intro functional.
-export function createCinematicStage(canvas) {
+export function createCinematicStage(
+  canvas,
+  { rendererFactory = (options) => new T.WebGLRenderer(options) } = {},
+) {
   if (!canvas) return null;
   let renderer;
   try {
-    renderer = new T.WebGLRenderer({ canvas, antialias: false, alpha: true });
+    renderer = rendererFactory({ canvas, antialias: false, alpha: true });
   } catch {
+    canvas.hidden = true;
     return null;
   }
+  canvas.hidden = false;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(48, 1, 0.1, 150);
   camera.position.set(0, 2.5, 18);
@@ -75,14 +80,28 @@ export function createCinematicStage(canvas) {
   }
   scene.add(cargo);
   let disposed = false;
+  let contextLost = false;
+  let lastWidth = 0;
+  let lastHeight = 0;
+  const loseContext = () => {
+    contextLost = true;
+    canvas.hidden = true;
+  };
+  canvas.addEventListener?.('webglcontextlost', loseContext);
+  // Three.setPixelRatio calls setSize internally. Calling both every frame
+  // reassigns the canvas backing buffer twice even when the viewport is stable.
+  renderer.setPixelRatio(1);
   function update(elapsed, width, height) {
-    if (disposed) return;
+    if (disposed || contextLost) return;
     const w = Math.max(1, Math.min(1200, width || 800));
     const h = Math.max(1, Math.min(900, height || 600));
-    renderer.setPixelRatio(1);
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    if (w !== lastWidth || h !== lastHeight) {
+      lastWidth = w;
+      lastHeight = h;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
     const shot = cinematicShot(elapsed);
     pilots.forEach((pilot, index) => {
       pilot.visible = shot === 'squad';
@@ -133,7 +152,21 @@ export function createCinematicStage(canvas) {
       sphere.material.dispose();
       cargo.children.forEach((mesh) => mesh.geometry.dispose());
       crateMaterial.dispose();
-      renderer.dispose();
+      canvas.removeEventListener?.('webglcontextlost', loseContext);
+      // This is an independent disposable context, never the game's #game
+      // renderer. Replace its canvas so a later replay gets a fresh context.
+      try {
+        renderer.dispose();
+      } finally {
+        canvas.hidden = true;
+        if (canvas.cloneNode && canvas.replaceWith) {
+          const fresh = canvas.cloneNode(false);
+          fresh.width = fresh.height = 1;
+          fresh.hidden = true;
+          canvas.replaceWith(fresh);
+          renderer.forceContextLoss?.();
+        }
+      }
     },
   };
 }

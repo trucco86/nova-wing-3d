@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import { createWorld } from '../src/visuals.js';
 import { SECTORS } from '../src/campaign.js';
+import { CITY_MAGLEV_ROUTE } from '../src/city-maglev-route.js';
 
 test('City 2.3 has a frontal three-tier skyline and elevated monument without gameplay colliders', () => {
   const scene = new T.Scene();
@@ -18,9 +19,12 @@ test('City 2.3 has a frontal three-tier skyline and elevated monument without ga
   assert.ok(centralSpan.position.y - centralSpan.geometry.parameters.height / 2 > 100);
   assert.ok(monument.children.every((part) => !part.userData.hitbox));
   const high = skyline.getObjectByName('city-horizon-high-details');
-  assert.ok(high.getObjectByName('city-horizon-window-bands').count > 140);
+  const windowBands = skyline.getObjectByName('city-horizon-window-bands');
+  assert.ok(windowBands?.isInstancedMesh && windowBands.count > 140);
+  assert.equal(windowBands.parent, skyline, 'window light must not be gated by High');
   world.setGraphicsQuality('medium');
   assert.equal(high.visible, false);
+  assert.equal(windowBands.visible, true, 'Medium must keep the urban skyline illuminated');
   assert.equal(towers.visible, true, 'Medium retains frontal city, not empty horizon');
   world.setGraphicsQuality('high');
   assert.equal(high.visible, true);
@@ -36,29 +40,50 @@ test('maglev and evac shuttles animate independently and honor graphics, phases 
   assert.ok(life);
   assert.equal(
     life.children.length,
-    11,
-    '2 lateral maglevs, 1 overhead maglev, 1 guideway and 7 evacuation craft',
+    10,
+    '2 horizontal maglevs, 7 craft proxies and 1 3-draw fleet',
   );
-  assert.equal(far.getObjectByName('city-urban-life').children.length, 11);
+  assert.equal(far.getObjectByName('city-urban-life').children.length, 10);
   const west = near.getObjectByName('city-maglev-west');
   const east = near.getObjectByName('city-maglev-east');
   const craft = near.getObjectByName('city-evacuation-craft-0');
   assert.ok(west && east && craft);
-  assert.ok(west.position.x <= -70 && east.position.x >= 70);
-  const guideway = near.getObjectByName('city-suspended-transit');
+  assert.equal(east.position.x, CITY_MAGLEV_ROUTE.startX + CITY_MAGLEV_ROUTE.civicPhase);
+  assert.equal(west.position.x, CITY_MAGLEV_ROUTE.endX - CITY_MAGLEV_ROUTE.civicPhase);
+  assert.equal(east.position.z, CITY_MAGLEV_ROUTE.eastTrackZ);
+  assert.equal(west.position.z, CITY_MAGLEV_ROUTE.westTrackZ);
+  assert.equal(east.rotation.y, -Math.PI / 2);
+  assert.equal(west.rotation.y, Math.PI / 2);
+  const guideway = near.getObjectByName('city-maglev-guideway-shell');
   assert.ok(guideway?.isInstancedMesh);
+  assert.equal(guideway.userData.orientation, 'horizontal');
+  assert.deepEqual(guideway.userData.terminalXs, [-520, 520]);
+  const sleepers = near.getObjectByName('city-suspended-transit');
+  assert.ok(sleepers?.isInstancedMesh);
+  assert.equal(sleepers.userData.orientation, 'horizontal');
   world.setGraphicsQuality('medium');
   assert.equal(west.visible, false);
-  assert.equal(east.visible, true, 'introductory right-hand train must be visible in Medium');
+  assert.equal(
+    east.visible,
+    true,
+    'eastbound train is enabled on the approaching bridge in Medium',
+  );
   assert.equal(craft.visible, true);
   assert.equal(near.getObjectByName('city-evacuation-craft-6').visible, false);
+  const eastStart = east.position.x;
+  const westStart = west.position.x;
   world.update(1, 2, 48, true);
-  assert.notEqual(west.position.z, -520);
+  assert.ok(east.position.x > eastStart, 'eastbound train advances to the right');
+  assert.ok(west.position.x < westStart, 'westbound train advances to the left');
   assert.notEqual(craft.position.y, 38);
-  assert.equal(guideway.visible, true, 'maglev tracks remain in Medium');
-  const snapshot = [west.position.z, craft.position.y];
+  assert.equal(guideway.visible, true, 'horizontal maglev route remains in Medium');
+  const snapshot = [west.position.x, east.position.x, craft.position.y];
   world.update(2, 4, 48, false);
-  assert.deepEqual([west.position.z, craft.position.y], snapshot, 'pause stops all urban motion');
+  assert.deepEqual(
+    [west.position.x, east.position.x, craft.position.y],
+    snapshot,
+    'pause stops all urban motion',
+  );
   world.setGraphicsQuality('high');
   assert.equal(west.visible, true);
   assert.equal(east.visible, true);
@@ -72,5 +97,15 @@ test('maglev and evac shuttles animate independently and honor graphics, phases 
   assert.equal(life.visible, false, 'city evacuation is exclusive to the first urban sector');
   world.reset();
   assert.equal(horizon.position.z, 0);
+  assert.equal(
+    east.position.x,
+    CITY_MAGLEV_ROUTE.startX + CITY_MAGLEV_ROUTE.civicPhase,
+    'reset restores the visible eastbound crossing',
+  );
+  assert.equal(
+    west.position.x,
+    CITY_MAGLEV_ROUTE.endX - CITY_MAGLEV_ROUTE.civicPhase,
+    'reset restores the west portal',
+  );
   assert.ok(Number.isFinite(far.position.z));
 });

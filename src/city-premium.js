@@ -1,4 +1,9 @@
 import * as T from 'three';
+import {
+  CITY_MAGLEV_ROUTE,
+  cityMaglevRouteX,
+  cityMaglevFullyInsideTerminal,
+} from './city-maglev-route.js';
 
 // City 2.5: premium, repeatable environment assets built without downloaded
 // textures, collisions, network access or animation dependencies.
@@ -231,6 +236,108 @@ export function createMaglevTrain(side) {
   return train;
 }
 
+export function createCityMaglevTrains() {
+  const east = createMaglevTrain(1);
+  east.userData.role = 'maglev-horizontal';
+  east.userData.routeDirection = 1;
+  east.userData.routePhase = 0;
+  east.userData.routeAxis = 'x';
+  east.position.set(
+    CITY_MAGLEV_ROUTE.startX,
+    CITY_MAGLEV_ROUTE.height,
+    CITY_MAGLEV_ROUTE.eastTrackZ,
+  );
+  east.rotation.y = -Math.PI / 2;
+
+  const west = createMaglevTrain(-1);
+  west.userData.role = 'maglev-horizontal';
+  west.userData.routeDirection = -1;
+  west.userData.routePhase = 0;
+  west.userData.routeAxis = 'x';
+  west.position.set(CITY_MAGLEV_ROUTE.endX, CITY_MAGLEV_ROUTE.height, CITY_MAGLEV_ROUTE.westTrackZ);
+  west.rotation.y = Math.PI / 2;
+  for (const train of [east, west]) updateMaglevTerminalOcclusion(train);
+  return [east, west];
+}
+
+function updateMaglevTerminalOcclusion(train) {
+  const hidden = cityMaglevFullyInsideTerminal(train.position.x);
+  if (train.userData.terminalHidden === hidden) return;
+  train.userData.terminalHidden = hidden;
+  // Keep train.visible solely owned by the graphics profile. The entire
+  // composition is inside an opaque depot here, so skip its draw calls.
+  for (const part of train.children) part.visible = !hidden;
+}
+
+export function animateCityMaglevTrains(urbanLife, travel) {
+  if (!urbanLife || !Number.isFinite(travel)) return;
+  const phase = urbanLife.userData.maglevPhase ?? 0;
+  for (const train of urbanLife.children) {
+    if (train.userData.role !== 'maglev-horizontal') continue;
+    train.position.x = cityMaglevRouteX(
+      travel,
+      train.userData.routeDirection,
+      phase + (train.userData.routePhase ?? 0),
+    );
+    updateMaglevTerminalOcclusion(train);
+  }
+}
+
+/** The portal is the mouth of a real technical depot, not the end of a rail.
+ * Its complete track, opaque cladding and piers are batched across both lanes. */
+export function createMaglevTerminalInfrastructure() {
+  const root = new T.Group();
+  root.name = 'city-maglev-covered-terminals';
+  root.userData.visualOnly = true;
+  const shell = darkMetal('#45525a', 0.42);
+  const materials = [shell, railTrim, amber];
+  const batches = materials.map(() => []);
+  const transform = new T.Object3D();
+  function part(batch, kind, x, y, z, w, h, d) {
+    transform.position.set(x, y, z);
+    transform.scale.set(w, h, d);
+    transform.updateMatrix();
+    batches[batch].push({ kind, matrix: transform.matrix.clone() });
+  }
+  const inner = CITY_MAGLEV_ROUTE.trackHalfLength;
+  const outer = CITY_MAGLEV_ROUTE.terminalOuterX;
+  const width = outer - inner;
+  const center = (inner + outer) / 2;
+  for (const end of [-1, 1]) {
+    for (const z of CITY_MAGLEV_ROUTE.lanes) {
+      // Deck overlaps the existing segmented guideway by 0.4 units.
+      part(1, 'deck', end * center, 59, z, width + 0.8, 1.4, 19.5);
+      part(0, 'spine', end * center, 55.4, z, width + 0.8, 5.2, 7.2);
+      part(0, 'roof', end * center, 75, z, width, 2, 23.8);
+      for (const side of [-1, 1]) {
+        part(0, 'wall', end * center, 67.6, z + side * 10.6, width, 14.5, 2.6);
+        for (const x of [inner + 33, outer - 13]) {
+          part(0, 'pier', end * x, 25.8, z + side * 9.5, 6, 65.6, 6);
+        }
+        for (const x of [inner + 1.3, inner + 45, inner + 90, outer - 2.5]) {
+          part(1, 'rib', end * x, 67.6, z + side * 11.7, 2.5, 15, 1.5);
+        }
+        part(2, 'portal-light', end * (inner + 1.4), 70, z + side * 9.5, 0.5, 5.8, 0.5);
+      }
+      // Completely cover the turn-around point without obstructing the open mouth.
+      part(0, 'rear', end * outer, 67.6, z, 2, 14.5, 23.8);
+      part(1, 'portal-header', end * (inner + 1.3), 74.4, z, 2.6, 1.3, 23.8);
+      part(2, 'portal-light', end * (inner + 1.4), 73.7, z, 0.5, 0.4, 18.5);
+    }
+  }
+  for (const [index, batch] of batches.entries()) {
+    const mesh = new T.InstancedMesh(unit, materials[index], batch.length);
+    mesh.name = 'city-maglev-terminal-batch-' + index;
+    mesh.userData.visualOnly = true;
+    mesh.userData.parts = batch.map(({ kind }) => kind);
+    for (const [i, { matrix }] of batch.entries()) mesh.setMatrixAt(i, matrix);
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    root.add(mesh);
+  }
+  return root;
+}
+
 export function createCityPremiumInfrastructure() {
   const g = new T.Group();
   g.name = 'city-premium-infrastructure';
@@ -238,7 +345,7 @@ export function createCityPremiumInfrastructure() {
   high.name = 'city-premium-high-details';
   high.visible = false;
 
-  const roadPlates = new T.InstancedMesh(unit, darkMetal('#4f7894', 0.26), 760);
+  const roadPlates = new T.InstancedMesh(unit, darkMetal('#747a77', 0.42), 760);
   roadPlates.name = 'city-premium-road-plates';
   const roadGlow = new T.InstancedMesh(unit, illuminated('#ffffff'), 380);
   roadGlow.name = 'city-premium-road-lights';
@@ -267,9 +374,9 @@ export function createCityPremiumInfrastructure() {
       const x = (column - 3.5) * 9;
       at(roadPlates, 'plates', x, -6.88, z, 8.45, 0.13, 19.25);
       if ((column + segment) % 4 === 0) {
-        const color = new T.Color(column % 3 === 0 ? '#5c7899' : '#466c83');
+        const color = new T.Color(column % 3 === 0 ? '#757e7e' : '#5b6567');
         roadPlates.setColorAt(counts.plates - 1, color);
-      } else roadPlates.setColorAt(counts.plates - 1, new T.Color('#486a82'));
+      } else roadPlates.setColorAt(counts.plates - 1, new T.Color('#626d6e'));
       if ((column === 1 || column === 6) && segment % 2 === 0) {
         at(roadFine, 'fine', x, -6.76, z + 4, 4.2, 0.1, 0.35);
       }
@@ -278,30 +385,48 @@ export function createCityPremiumInfrastructure() {
       at(roadGlow, 'lights', x, -6.72, z, 0.45, 0.06, 17.4);
       roadGlow.setColorAt(
         counts.lights - 1,
-        new T.Color(x < 0 ? '#ff78d2' : segment % 3 === 0 ? '#ffcf87' : '#62f5ff'),
+        new T.Color(Math.abs(x) === 28 ? '#6bcabf' : segment % 3 === 0 ? '#f2ba70' : '#d3d9cb'),
       );
     }
   }
 
-  // Real elevated guideways: stable deck, underslung spine, dual side rails,
-  // regularly spaced braces, lit markings and ground-supported piers.
-  // Align exactly with the train's ±80 path and y=36 vertical placement.
-  for (const side of [-1, 1]) {
-    for (let segment = 0; segment < 45; segment++) {
-      const z = -22 - segment * 42;
-      const x = side * 80;
-      at(trackEdge, 'edges', x, 32.65, z, 17, 1.4, 41.4);
-      at(trackEdge, 'edges', x, 29.1, z, 7, 5.2, 41.4);
-      at(trackGlow, 'trackLight', x - 8, 33.5, z, 0.65, 0.45, 40.8);
-      at(trackGlow, 'trackLight', x + 8, 33.5, z, 0.65, 0.45, 40.8);
-      if (segment % 3 === 0) {
-        at(trackSupports, 'supports', x + side * 11, 11.1, z, 5.5, 37.0, 8.2);
-        at(trackSupports, 'supports', x + side * 5.5, 29.8, z, 15.5, 3.1, 7.0);
-        at(trackSupports, 'supports', x + side * 11, -5.6, z, 12, 2.8, 13.2);
+  // Two continuous horizontal guideways cross the city from portal to portal.
+  // 52 segments per lane reach the relocated ±520 portals without a visible cutoff.
+  // The paired tracks support opposing trains and extend beyond the camera view.
+  for (const z of CITY_MAGLEV_ROUTE.lanes) {
+    for (let segment = 0; segment < CITY_MAGLEV_ROUTE.trackSegments; segment++) {
+      const x = -CITY_MAGLEV_ROUTE.trackHalfLength + 10 + segment * 20;
+      at(trackEdge, 'edges', x, 59, z, 20.8, 1.4, 19.5);
+      at(trackEdge, 'edges', x, 55.4, z, 20.8, 5.2, 7.2);
+      at(trackGlow, 'trackLight', x, 60.05, z - 7.2, 20.6, 0.42, 0.7);
+      at(trackGlow, 'trackLight', x, 60.05, z + 7.2, 20.6, 0.42, 0.7);
+      if (segment % 2 === 0) at(roadFine, 'fine', x, 59.8, z, 12.2, 0.12, 0.55);
+      if (segment > 0 && segment < 45 && segment % 3 === 0) {
+        at(trackSupports, 'supports', x, 25, z - 12, 5.5, 68, 6.2);
+        at(trackSupports, 'supports', x, 25, z + 12, 5.5, 68, 6.2);
+        at(trackSupports, 'supports', x, 59, z, 7.2, 3.2, 32);
       }
-      if (segment % 2 === 0) at(roadFine, 'fine', x, 33.58, z, 12.2, 0.12, 0.55);
     }
   }
+  // Portal gantries anchor both ends; the route continues outside the camera
+  // frustum so trains enter and leave through a real structure, not a cutoff.
+  for (const end of [-1, 1]) {
+    const x = end * CITY_MAGLEV_ROUTE.trackHalfLength;
+    at(trackSupports, 'supports', x, 25, -320, 7, 68, 7);
+    at(trackSupports, 'supports', x, 25, -410, 7, 68, 7);
+    at(trackSupports, 'supports', x, 59, -365, 7, 3.2, 96);
+    at(trackGlow, 'trackLight', x, 62.2, -365, 4.8, 0.55, 88);
+  }
+  trackEdge.userData.visualOnly = true;
+  trackEdge.userData.orientation = 'horizontal';
+  trackEdge.userData.lanes = [...CITY_MAGLEV_ROUTE.lanes];
+  trackEdge.userData.terminalXs = [
+    -CITY_MAGLEV_ROUTE.trackHalfLength,
+    CITY_MAGLEV_ROUTE.trackHalfLength,
+  ];
+  trackGlow.userData.orientation = 'horizontal';
+  trackSupports.userData.terminalCount = 2;
+  g.add(createMaglevTerminalInfrastructure());
   for (const [mesh, key, parent] of [
     [roadPlates, 'plates', g],
     [roadGlow, 'lights', g],
@@ -329,6 +454,17 @@ export function createCityPremiumInfrastructure() {
   const signs = new T.Group();
   signs.name = 'city-commercial-billboards';
   const frame = darkMetal('#476476', 0.3);
+  const signStructure = { frame: [], trim: [] };
+  const staticSignPart = (key, sign, xx, yy, zz, w, h, d) => {
+    signStructure[key].push({
+      x: sign.position.x + xx,
+      y: sign.position.y + yy,
+      z: sign.position.z + zz,
+      w,
+      h,
+      d,
+    });
+  };
   for (let i = 0; i < ads.length; i++) {
     const side = i % 2 ? -1 : 1;
     const z = -140 - i * 295;
@@ -346,13 +482,39 @@ export function createCityPremiumInfrastructure() {
     // without modifying shared city-wide neon materials.
     const beacon = addBlock(sign, illuminated(ads[i][2]), 0, 24, 0.8, 31, 0.95, 1.2);
     beacon.name = 'city-billboard-beacon';
-    addBlock(sign, frame, 0, 0, -0.8, 30, 46, 1.6);
-    addBlock(sign, cyan, 0, 24, -0.2, 31, 0.6, 1.2);
-    addBlock(sign, cyan, 0, -24, -0.2, 31, 0.6, 1.2);
     sign.position.set(x, 48 + (i % 3) * 14, z);
+    // Brand textures and the six independently pulsing beacons remain
+    // separate. Shared static steel frame and two neon trims join batches.
+    staticSignPart('frame', sign, 0, 0, -0.8, 30, 46, 1.6);
+    staticSignPart('trim', sign, 0, 24, -0.2, 31, 0.6, 1.2);
+    staticSignPart('trim', sign, 0, -24, -0.2, 31, 0.6, 1.2);
     signs.add(sign);
   }
   g.add(signs);
+  const frameTransform = new T.Object3D();
+  for (const [key, material] of [
+    ['frame', frame],
+    ['trim', cyan],
+  ]) {
+    const parts = signStructure[key];
+    const batch = new T.InstancedMesh(unit, material, parts.length);
+    batch.name = 'city-commercial-billboard-batched-' + key;
+    batch.userData.visualOnly = true;
+    batch.castShadow = false;
+    batch.receiveShadow = false;
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      frameTransform.position.set(p.x, p.y, p.z);
+      frameTransform.rotation.set(0, 0, 0);
+      frameTransform.scale.set(p.w, p.h, p.d);
+      frameTransform.updateMatrix();
+      batch.setMatrixAt(i, frameTransform.matrix);
+    }
+    batch.instanceMatrix.needsUpdate = true;
+    batch.computeBoundingSphere();
+    g.add(batch);
+  }
+  g.userData.billboardStructure = { draws: 2, metalParts: 6, neonParts: 12 };
   // Camera-facing terminal campaign beside the first playable maglev station.
   // Station canopy starts outside x=80; put advertising at x>90 to keep the
   // train and flight corridor clear and avoid blocking the camera sightline.
@@ -376,18 +538,27 @@ export function createCityPremiumInfrastructure() {
 // Uses accumulated travel rather than wall-clock time so Pause freezes the
 // lighting just as it freezes train motion. Both cloned city tiles share the
 // same materials, so compute the same phase for each tile.
+// Both city road tiles are clones; WeakMap prevents the far tile borrowing
+// beacon objects from its near twin and avoids lookups/new colors per frame.
+const billboardAnimationCache = new WeakMap();
+const billboardColors = ['#58e9ff', '#61ffca', '#ffc46d', '#b58fff', '#83ffe4', '#ff75c9'].map(
+  (color) => new T.Color(color),
+);
 export function animateCityBillboards(cityTile, travel) {
-  const ads = cityTile.getObjectByName('city-commercial-billboards');
-  if (!ads || !Number.isFinite(travel)) return;
-  for (let i = 0; i < ads.children.length; i++) {
-    const beacon = ads.children[i].getObjectByName('city-billboard-beacon');
+  if (!cityTile || !Number.isFinite(travel)) return;
+  let beacons = billboardAnimationCache.get(cityTile);
+  if (!beacons) {
+    const ads = cityTile.getObjectByName('city-commercial-billboards');
+    if (!ads) return;
+    beacons = ads.children.map((ad) => ad.getObjectByName('city-billboard-beacon'));
+    billboardAnimationCache.set(cityTile, beacons);
+  }
+  for (let i = 0; i < beacons.length; i++) {
+    const beacon = beacons[i];
     if (!beacon) continue;
     const intensity = 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(travel * 0.012 + i * 1.9));
-    beacon.material.color.set('#ffffff').multiplyScalar(intensity);
-    // Retain the brand color, but avoid clipping the emissive sign against the
-    // dark architecture. No canvas repaint or texture upload per frame.
-    beacon.material.color.multiply(
-      new T.Color(['#58e9ff', '#61ffca', '#ffc46d', '#b58fff', '#83ffe4', '#ff75c9'][i]),
-    );
+    // Same exact color and luminous pulse. No scene traversal, array or
+    // THREE.Color allocation in the active animation loop.
+    beacon.material.color.copy(billboardColors[i]).multiplyScalar(intensity);
   }
 }

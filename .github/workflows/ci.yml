@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
   workflow_dispatch:
 permissions:
   contents: read
@@ -40,14 +41,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     runs-on: ubuntu-latest
-    # Four independent real-browser shards need headroom for software WebGL
-    # screenshots; preserve every assertion instead of timing out the job.
-    timeout-minutes: 25
+    # Keep all WebGL/SwiftShader assertions: six independent shards reduce the
+    # slowest release gate without skipping expensive browser scenarios.
+    timeout-minutes: 40
     env:
       NOVA_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-      NOVA_BROWSER_SHARD: ${{ matrix.shard }}/4
+      NOVA_BROWSER_SHARD: ${{ matrix.shard }}/6
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -61,7 +62,7 @@ jobs:
       # hosted runner. Missing runtime libraries still fail the real Playwright tests.
       - run: npx playwright install chromium
       # The quality job already ran format, lint, Node tests, invariants and
-      # reproducible build. Never re-run that full suite in four browser jobs.
+      # reproducible build. Never re-run that full suite in each browser shard.
       - run: npm run build:check
       # Rebuild after verifying committed HTML: existing security contract retained.
       - run: npm run build
@@ -166,7 +167,10 @@ jobs:
     needs: browser
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      PAGES_ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
     permissions:
+      actions: read
       contents: read
       pages: write
       id-token: write
@@ -186,19 +190,139 @@ jobs:
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           path: public-site
+          name: ${{ env.PAGES_ARTIFACT_NAME }}
+      - name: Wait for Pages artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Artifact upload may succeed before the Actions listing is consistent.
+          # A unique name per attempt also prevents duplicate artifacts on reruns.
+          for attempt in {1..12}; do
+            if names=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false) | .name'); then
+              count=$(printf '%s\n' "$names" | grep -Fxc -- "$PAGES_ARTIFACT_NAME" || true)
+              if [ "$count" = 1 ]; then
+                exit 0
+              fi
+              if [ "$count" -gt 1 ]; then
+                echo "::error::Multiple active artifacts named $PAGES_ARTIFACT_NAME"
+                exit 1
+              fi
+            fi
+            if [ "$attempt" -lt 12 ]; then
+              sleep 5
+            fi
+          done
+          echo "::error::Pages artifact $PAGES_ARTIFACT_NAME not visible after bounded wait"
+          exit 1
       - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
+
+  production-smoke:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium
+      - name: Browser smoke on published production
+        env:
+          NOVA_PRODUCTION_URL: https://trucco86.github.io/nova-wing-3d/
+        run: node tools/production-smoke.mjs
+
+  production-checkpoint:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: production-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Record successful production SHA as immutable checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Never overwrite a checkpoint. A successful browser smoke is required.
+          tag="production-good-$SHA"
+          if gh api "repos/$REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "Checkpoint already exists"
+          else
+            gh api "repos/$REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" >/dev/null
+            echo "Recorded healthy production: $tag"
+          fi
+
+  production-rollback:
+    if: ${{ always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.pages.result == 'success' && needs.production-smoke.result == 'failure' }}
+    needs: [pages, production-smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Select last proven healthy production version
+        env:
+          FAILED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main --tags
+          test "$(git rev-parse origin/main)" = "$FAILED_SHA" || { echo "Main advanced; skip stale rollback"; exit 1; }
+          previous=""
+          # Checkpoints are created only after successful production browser smoke.
+          # GitHub's ref update is intentionally never used: checkpoints are immutable.
+          while read -r tag; do
+            sha=$(git rev-list -n 1 "$tag")
+            if [ "$sha" != "$FAILED_SHA" ] && git merge-base --is-ancestor "$sha" "$FAILED_SHA"; then
+              previous="$sha"
+              echo "Healthy rollback checkpoint: $tag ($sha)"
+              break
+            fi
+          done < <(git tag -l 'production-good-*' --sort=-creatordate)
+          test -n "$previous" || { echo "No verified healthy checkpoint; cannot safely roll back"; exit 1; }
+          git checkout --detach "$previous"
+          test -f index.html && test -f docs/control-center/index.html
+      - name: Prepare previous static build
+        run: |
+          set -euo pipefail
+          mkdir -p public-site/control-center
+          cp index.html .nojekyll LICENSE docs/THREE-LICENSE.txt public-site/
+          cp docs/control-center/index.html public-site/control-center/index.html
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          path: public-site
+          name: github-pages-rollback-${{ github.run_attempt }}
+      - name: Restore previous GitHub Pages version
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+        with:
+          artifact_name: github-pages-rollback-${{ github.run_attempt }}
 
   release:
     # Skipped native jobs must not block a successful web-only release.
     if: >-
       ${{ always() && github.ref == 'refs/heads/main'
           && github.event_name != 'pull_request'
-          && needs.pages.result == 'success'
+          && needs.production-checkpoint.result == 'success'
           && (vars.NOVA_BUILD_NATIVE != 'true'
               || (needs.android.result == 'success' && needs.ios.result == 'success')) }}
-    needs: [pages, android, ios]
+    needs: [production-checkpoint, android, ios]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

@@ -1,19 +1,30 @@
 import * as T from 'three';
+import { createOwnedResourceScope } from './owned-resource-scope.js';
 import { installPremiumMechaDetails } from './mecha-premium.js';
 import { addFighterDetail, addMechDetail } from './premium-model-details.js';
+import { createEnemyIdentityDetail } from './enemy-premium-identity.js';
 import { launchOrbitReady } from './flight.js';
 import { stageVisualAt } from './stage-variety.js';
 import { premiumWorldGrade } from './premium-world-grading.js';
 import { createCityDistricts } from './city-districts.js';
+import { cityNeonDistrict } from './city-neon-palette.js';
+import { createCityEvacuationFleet, syncCityEvacuationFleet } from './city-evacuation-batching.js';
+import {
+  animateCity122StreetLife,
+  createCity122StreetInfill,
+  setCity122Quality,
+} from './city-122-street-infill.js';
 import { cityAscentGroundFlow, placeCityBaseBuilding } from './city-spatial-layout.js';
 import { applyCityTileIdentity, setCityTileIdentityQuality } from './city-tile-identity.js';
 import { cityTilePositions } from './city-tile-scroll.js';
+import { CITY_MAGLEV_ROUTE } from './city-maglev-route.js';
 import { createCityAdInventory } from './city-ad-inventory.js';
 import {
   createCity40HeroSection,
   setCity40HeroQuality,
   createCity40SkylineLandmark,
   setCity40SkylineQuality,
+  updateCity40SkylineDetail,
 } from './city-40-hero-section.js';
 import { createCityCatastrophe } from './city-catastrophe.js';
 import { createCityFallingSolids } from './city-falling-solids.js';
@@ -76,11 +87,13 @@ import {
   setCity30Quality,
 } from './city-30-district-life.js';
 import { createLaunchCelestials } from './launch-celestials.js';
+import { createLunarFragmentShader } from './lunar-surface.js';
 import { ORBIT_REVEAL, orbitRevealAt } from './orbit-reveal.js';
 import {
   animateCityBillboards,
+  animateCityMaglevTrains,
+  createCityMaglevTrains,
   createCityPremiumInfrastructure,
-  createMaglevTrain,
 } from './city-premium.js';
 export const metal = (c, m = 0.65, r = 0.36) =>
   new T.MeshStandardMaterial({ color: c, metalness: m, roughness: r });
@@ -304,7 +317,7 @@ export function fighter(enemy = false, variant = -1) {
       inner.rotation.x = Math.PI / 2;
       inner.position.set(s * 1.04, -0.13, 3.25);
       g.add(inner);
-      const aura = halo(enemy ? '#ff3468' : '#39bfff', 3.6, 0.75);
+      const aura = halo(enemy ? '#ff3468' : '#39bfff', enemy ? 3.6 : 2.55, enemy ? 0.75 : 0.48);
       aura.position.set(s * 1.04, -0.13, 2.9);
       g.add(aura);
       const ridge = box(1.3, 0.44, 2.8, accent, s * 2.15, 0.21, 0.3);
@@ -636,7 +649,7 @@ export function createFlyingRobot() {
       strip.name = `mech-evolution-neon-${tier}-${side}`;
       strip.visible = tier === 0;
       robot.add(strip);
-      progressionNeons.push({ mesh: strip, threshold: tier * 3 });
+      progressionNeons.push({ mesh: strip, threshold: [0, 1, 3][tier] });
     }
   }
   robot.userData.mechRig = {
@@ -881,9 +894,9 @@ export function createShipModule(model = 'nova7') {
   for (let tier = 0; tier < 3; tier++) {
     for (const side of [-1, 1]) {
       const strip = box(
-        0.15 + tier * 0.05,
-        0.12,
-        0.8 + tier * 0.42,
+        0.18 + tier * 0.07,
+        0.15,
+        0.9 + tier * 0.52,
         cyan,
         side * (1.95 + tier * 0.65),
         0.42,
@@ -1019,6 +1032,9 @@ function enemyDetails(variant) {
       }
     }
     if (variant === 2) g.add(box(1.2, 0.24, 5.8, glowMaterial('#a76bff', 2.2), 0, 0.9, -0.8));
+    // One instanced, variant-specific armor silhouette per enemy fighter.
+    // The pilot's ship never receives enemy geometry or extra draw calls.
+    g.add(createEnemyIdentityDetail('fighter', variant));
     variants.set(variant, g);
   }
   return variants.get(variant).clone(true);
@@ -1088,7 +1104,7 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
     side: T.BackSide,
     vertexShader:
       'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform vec3 tint;uniform vec3 ambient;uniform float launchHaze;uniform float cityGlow;uniform float marsGlow;varying vec3 p;${noise}void main(){vec3 n=normalize(p);float cloud=fbm(n*6.);float band=exp(-pow((n.y-.2+n.x*.15)*3.,2.));vec3 c=vec3(.002,.004,.013);c+=vec3(.008,.07,.07)*pow(cloud,2.)*band;c+=vec3(.035,.015,.085)*pow(fbm(n*8.+10.),3.);c+=vec3(.008,.018,.022)*exp(-abs(n.y)*8.);float bandHaze=exp(-pow((n.y+.08)*5.,2.));vec3 haze=vec3(.04,.15,.25)*bandHaze+vec3(.012,.045,.07)*pow(fbm(n*16.+7.),2.);vec3 nightSky=c*tint*1.25+ambient*(.12+.18*band+.12*cloud)+launchHaze*haze;float horizon=1.-smoothstep(-.22,.55,n.y);vec3 citySky=mix(vec3(.055,.15,.31),vec3(.15,.255,.35),horizon);citySky+=vec3(.13,.055,.16)*pow(cloud,2.)*band+vec3(.018,.055,.12)*bandHaze;vec3 marsSky=mix(vec3(.93,.57,.34),vec3(.52,.24,.20),smoothstep(-.18,.6,n.y));marsSky+=vec3(.12,.075,.038)*pow(cloud,2.)*band;gl_FragColor=vec4(mix(mix(nightSky,citySky,cityGlow),marsSky,marsGlow),1.);}`,
+    fragmentShader: `uniform vec3 tint;uniform vec3 ambient;uniform float launchHaze;uniform float cityGlow;uniform float marsGlow;varying vec3 p;${noise}void main(){vec3 n=normalize(p);float cloud=fbm(n*6.);float band=exp(-pow((n.y-.2+n.x*.15)*3.,2.));vec3 c=vec3(.002,.004,.013);c+=vec3(.008,.07,.07)*pow(cloud,2.)*band;c+=vec3(.035,.015,.085)*pow(fbm(n*8.+10.),3.);c+=vec3(.008,.018,.022)*exp(-abs(n.y)*8.);float bandHaze=exp(-pow((n.y+.08)*5.,2.));vec3 haze=vec3(.04,.15,.25)*bandHaze+vec3(.012,.045,.07)*pow(fbm(n*16.+7.),2.);vec3 nightSky=c*tint*1.25+ambient*(.12+.18*band+.12*cloud)+launchHaze*haze;float horizon=1.-smoothstep(-.22,.55,n.y);vec3 citySky=mix(vec3(.055,.105,.20),vec3(.30,.235,.29),horizon);citySky+=vec3(.12,.072,.035)*pow(cloud,2.)*band+vec3(.037,.058,.083)*bandHaze;vec3 marsSky=mix(vec3(.93,.57,.34),vec3(.52,.24,.20),smoothstep(-.18,.6,n.y));marsSky+=vec3(.12,.075,.038)*pow(cloud,2.)*band;gl_FragColor=vec4(mix(mix(nightSky,citySky,cityGlow),marsSky,marsGlow),1.);}`,
   });
   const skyDome = new T.Mesh(new T.SphereGeometry(1900, 32, 20), skyMat);
   skyDome.name = 'launch-sky-dome';
@@ -1127,10 +1143,12 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
     uniforms: {
       crackIntensity: { value: 1 },
       bodyTint: { value: new T.Color('#ffffff') },
+      fade: { value: 1 },
+      backgroundDepth: { value: 0 },
     },
     vertexShader:
-      'varying vec3 p;varying vec3 n;void main(){p=position;n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform float crackIntensity;uniform vec3 bodyTint;varying vec3 p;varying vec3 n;${noise}void main(){vec3 N=normalize(n);float continent=fbm(N*9.);float details=fbm(N*42.);vec3 c=mix(vec3(.10,.16,.20),vec3(.43,.52,.56),smoothstep(.32,.72,continent));c*=.7+details*.5;float lit=max(0.,dot(N,normalize(vec3(-.7,.45,.8))));float crack=1.-smoothstep(.007,.016,abs(N.x+.14*sin(N.y*13.)+.035*sin(N.y*55.)));c=c*bodyTint*(.05+lit*.95)+vec3(.95,.27,.035)*crack*.7*crackIntensity;gl_FragColor=vec4(c,1.);}`,
+      'uniform float backgroundDepth;varying vec3 p;varying vec3 n;void main(){p=position;n=normal;vec4 clip=projectionMatrix*modelViewMatrix*vec4(position,1.);clip.z=mix(clip.z,clip.w*.999999,backgroundDepth);gl_Position=clip;}',
+    fragmentShader: createLunarFragmentShader(noise),
   });
   let moon = new T.Mesh(new T.SphereGeometry(190, 64, 40), moonMat);
   moon.name = 'world-orbital-globe';
@@ -1142,8 +1160,9 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
       transparent: true,
       depthWrite: false,
       blending: T.AdditiveBlending,
+      uniforms: { backgroundDepth: { value: 0 } },
       vertexShader:
-        'varying vec3 n;varying vec3 v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',
+        'uniform float backgroundDepth;varying vec3 n;varying vec3 v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-p.xyz);vec4 clip=projectionMatrix*p;clip.z=mix(clip.z,clip.w*.999999,backgroundDepth);gl_Position=clip;}',
       fragmentShader:
         'varying vec3 n;varying vec3 v;void main(){float a=pow(1.-abs(dot(normalize(n),normalize(v))),4.);gl_FragColor=vec4(.12,.55,.8,a*.6);}',
     }),
@@ -1164,7 +1183,32 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
     depthWrite: false,
     vertexShader:
       'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
-    fragmentShader: `varying vec3 w;uniform float time;uniform float travel;uniform float water;uniform float urban;uniform float ice;uniform float detail;uniform float launchGroundAlpha;${noise}void main(){vec2 p=w.xz;p.y-=travel;float dist=length(w-cameraPosition);float wet=water*(1.-smoothstep(34.,39.,abs(p.x)));float rip=sin(p.y*.6+sin(p.x*.15+time))*sin(p.x*.27-time*.8);vec3 c=mix(vec3(.009,.019,.027),vec3(.060,.091,.128),urban);float gx=1.-smoothstep(.04,.12,abs(mod(p.x+8.,16.)-8.));float gz=1.-smoothstep(.04,.16,abs(mod(p.y+8.,16.)-8.));c+=vec3(.005,.14,.09)*max(gx,gz)*(1.-wet);float refl=pow(max(0.,sin(p.x*.06+sin(p.y*.08)*.6)),14.)*(.25+noise(vec3(p*.5,time))*.75);c=mix(c,vec3(.004,.023,.031)+vec3(.01,.13,.12)*refl+vec3(.008,.045,.06)*rip,wet);float road=(1.-wet)*(1.-smoothstep(.12,.3,abs(abs(p.x)-18.)))*step(4.,mod(p.y,16.));c+=vec3(.05,.18,.17)*road;float edge=exp(-abs(abs(p.x)-36.)*.8);c+=vec3(.08,1.,.63)*edge;float avenue=urban*(1.-wet)*(1.-smoothstep(40.,51.,abs(p.x)));float seamX=1.-smoothstep(.04,.15,4.-abs(mod(p.x+4.,8.)-4.));float seamZ=1.-smoothstep(.05,.17,5.-abs(mod(p.y+5.,10.)-5.));float plating=noise(vec3(floor((p.x+4.)/8.)*.31,floor((p.y+5.)/10.)*.31,2.));c+=avenue*(vec3(.029,.054,.081)+vec3(.008,.024,.034)*plating+vec3(.025,.13,.16)*max(seamX,seamZ)*(.65+detail*.35));float grooves=exp(-abs(abs(p.x)-27.)*.95)+exp(-abs(abs(p.x)-12.)*1.4);c+=avenue*vec3(.016,.22,.25)*grooves*(.35+detail*.65);float lane=1.-smoothstep(.08,.17,abs(mod(p.x+2.,9.)-2.));float rivetX=1.-smoothstep(.13,.28,abs(mod(p.x+4.,8.)-4.));float rivetZ=1.-smoothstep(.13,.28,abs(mod(p.y+5.,10.)-5.));c+=avenue*detail*(vec3(.035,.21,.23)*lane*.35+vec3(.10,.23,.26)*rivetX*rivetZ*.5);float sideSheen=avenue*(.5+.5*sin(p.y*.23))*exp(-pow((abs(p.x)-28.)/10.,2.));c+=vec3(.048,.11,.19)*sideSheen;float centerSheen=avenue*pow(max(0.,sin(p.x*.35+sin(p.y*.042))),16.)*.3;c+=vec3(.024,.14,.18)*centerSheen;if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8)));float frost=fbm(vec3(p*.015,1.))*0.55+.25;vec3 blue=vec3(.078,.16,.19)+vec3(.20,.28,.29)*frost;blue-=vec3(.055,.065,.075)*fault;float ridges=.55+.45*fbm(vec3(p*.066,6.));c=mix(c,blue*ridges,ice);}float fog=1.-exp(-dist*(urban>.5?.00075:.002));vec3 fogTint=mix(vec3(.013,.046,.054),vec3(.10,.19,.26),urban);gl_FragColor=vec4(mix(c,fogTint,fog),launchGroundAlpha);}`,
+    fragmentShader: `varying vec3 w;uniform float time;uniform float travel;uniform float water;uniform float urban;uniform float ice;uniform float detail;uniform float launchGroundAlpha;${noise}void main(){vec2 p=w.xz;p.y-=travel;float dist=length(w-cameraPosition);float wet=water*(1.-smoothstep(34.,39.,abs(p.x)));float rip=sin(p.y*.6+sin(p.x*.15+time))*sin(p.x*.27-time*.8);vec3 c=mix(vec3(.009,.019,.027),vec3(.060,.091,.128),urban);float gx=1.-smoothstep(.04,.12,abs(mod(p.x+8.,16.)-8.));float gz=1.-smoothstep(.04,.16,abs(mod(p.y+8.,16.)-8.));c+=vec3(.005,.14,.09)*max(gx,gz)*(1.-wet);float refl=pow(max(0.,sin(p.x*.06+sin(p.y*.08)*.6)),14.)*(.25+noise(vec3(p*.5,time))*.75);c=mix(c,vec3(.004,.023,.031)+vec3(.01,.13,.12)*refl+vec3(.008,.045,.06)*rip,wet);float road=(1.-wet)*(1.-smoothstep(.12,.3,abs(abs(p.x)-18.)))*step(4.,mod(p.y,16.));c+=vec3(.05,.18,.17)*road;float edge=exp(-abs(abs(p.x)-36.)*.8);c+=vec3(.08,1.,.63)*edge;// City: a painted asphalt network aligned with the actual traffic lanes.
+float ax=abs(p.x);
+float grain=noise(vec3(floor(p.x*1.7)*.19,floor(p.y*1.7)*.19,2.));
+float closeDetail=1.-smoothstep(100.,420.,dist);
+float asphaltMask=1.-smoothstep(43.2,45.2,ax);
+vec3 asphalt=vec3(.095,.105,.110)+vec3(.036,.033,.028)*(grain-.5)*(0.45+detail*.55)*closeDetail;
+float repairs=1.-smoothstep(.12,.44,abs(sin(p.y*.041+p.x*.22)));
+asphalt-=vec3(.013,.012,.010)*repairs*closeDetail;
+float roadWear=exp(-pow((ax-6.5)/4.,2.))+exp(-pow((ax-29.1)/3.2,2.))+exp(-pow((ax-38.7)/3.8,2.));
+asphalt+=vec3(.008,.009,.011)*roadWear;
+float aa=min(.65,.105+dist*.001);
+float center=1.-smoothstep(.30,.30+aa,abs(ax-.72));
+float dashes=smoothstep(0.,1.,mod(p.y+12.,32.))*(1.-smoothstep(15.,16.,mod(p.y+12.,32.)));
+float serviceDivider=(1.-smoothstep(.13,.13+aa,min(abs(ax-12.),abs(ax-24.))))*dashes;
+float busDivider=1.-smoothstep(.13,.13+aa,abs(ax-34.));
+float shoulder=1.-smoothstep(.16,.16+aa,abs(ax-43.));
+asphalt=mix(asphalt,vec3(.46,.36,.18),center*.72);
+asphalt=mix(asphalt,vec3(.58,.58,.53),max(serviceDivider,max(busDivider,shoulder))*.65);
+float pavingX=1.-smoothstep(.06,.20,abs(mod(p.x+4.,8.)-4.));
+float pavingZ=1.-smoothstep(.06,.20,abs(mod(p.y+5.,10.)-5.));
+vec3 sidewalk=vec3(.13,.145,.145)+vec3(.017,.015,.012)*(grain-.5);
+sidewalk-=vec3(.024,.022,.020)*max(pavingX,pavingZ)*closeDetail;
+float curb=1.-smoothstep(.45,.85,abs(ax-45.5));
+sidewalk+=vec3(.09,.085,.07)*curb;
+c=mix(c,mix(sidewalk,asphalt,asphaltMask),urban*(1.-wet));
+if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8)));float frost=fbm(vec3(p*.015,1.))*0.55+.25;vec3 blue=vec3(.078,.16,.19)+vec3(.20,.28,.29)*frost;blue-=vec3(.055,.065,.075)*fault;float ridges=.55+.45*fbm(vec3(p*.066,6.));c=mix(c,blue*ridges,ice);}float fog=1.-exp(-dist*(urban>.5?.00075:.002));vec3 fogTint=mix(vec3(.013,.046,.054),vec3(.10,.19,.26),urban);gl_FragColor=vec4(mix(c,fogTint,fog),launchGroundAlpha);}`,
   });
   const ground = new T.Mesh(
     new T.PlaneGeometry(4000, 4000, dynamicFlight ? 32 : 1, dynamicFlight ? 96 : 1),
@@ -1184,24 +1228,29 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
     // City 3.3: brushed steel, slate, limestone and tempered glazing.
     bodyMat = metal('#dceaf0', 0.78, 0.235),
     roofMat = metal('#e0eef3', 0.81, 0.2);
-  const bodies = new T.InstancedMesh(unit, bodyMat, 200),
+  const facadeSurface = new T.PlaneGeometry(1, 1).translate(0, 0, 0.5),
+    bodies = new T.InstancedMesh(unit, bodyMat, 200),
     caps = new T.InstancedMesh(unit, roofMat, 200),
-    edges = new T.InstancedMesh(unit, cityNeon('#8dd6c7'), 400),
-    windows = new T.InstancedMesh(unit, cityNeon('#cedee5'), 4800);
+    edges = new T.InstancedMesh(unit, cityNeon('#ffffff'), 400),
+    windows = new T.InstancedMesh(facadeSurface, cityNeon('#cedee5'), 4800);
   bodies.name = 'city-base-building-bodies';
   caps.name = 'city-base-building-roofs';
+  windows.name = 'city-base-facade-windows';
+  edges.name = 'city-base-facade-neon-edges';
+  edges.userData.visualOnly = true;
   // Rich high-quality architecture in three additional GPU-instanced draw calls.
   // Decoration stays outside the flight corridor and adds no collision volumes.
   const cityHighDetails = new T.Group();
   cityHighDetails.name = 'city-high-details';
   const facadeRibs = new T.InstancedMesh(unit, metal('#355363', 0.78, 0.34), 400);
-  const ledBands = new T.InstancedMesh(unit, cityNeon('#e8c48c'), 400);
+  const ledBands = new T.InstancedMesh(unit, cityNeon('#ffffff'), 400);
+  ledBands.name = 'city-base-facade-neon-bands';
   const antennas = new T.InstancedMesh(unit, metal('#668495', 0.82, 0.28), 200);
   // City 2.2: layered facade details. One instanced draw call per material
   // instead of thousands of independent meshes, only visible on High.
-  const facadeWindowsCool = new T.InstancedMesh(unit, cityNeon('#bbd9de'), 15000);
+  const facadeWindowsCool = new T.InstancedMesh(facadeSurface, cityNeon('#bbd9de'), 15000);
   facadeWindowsCool.name = 'city-facade-windows-cool';
-  const facadeWindowsAmber = new T.InstancedMesh(unit, cityNeon('#ffce88'), 3000);
+  const facadeWindowsAmber = new T.InstancedMesh(facadeSurface, cityNeon('#ffce88'), 3000);
   facadeWindowsAmber.name = 'city-facade-windows-amber';
   const facadeSideWindows = new T.InstancedMesh(unit, cityNeon('#cddbe0'), 6600);
   facadeSideWindows.name = 'city-facade-side-windows';
@@ -1213,14 +1262,12 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   guardrailSteel.name = 'city-avenue-guardrail';
   const guardrailLamps = new T.InstancedMesh(unit, cityNeon('#c1e5d4'), 240);
   guardrailLamps.name = 'city-avenue-guardrail-lights';
-  // Three silhouettes: elevated overpasses, illuminated bridge gantries,
-  // and side-running suspended transit beams. Only the High profile shows them.
-  const crossingSteel = new T.InstancedMesh(unit, metal('#3b5867', 0.69, 0.62), 190);
-  crossingSteel.name = 'city-elevated-crossings';
-  const crossingLights = new T.InstancedMesh(unit, cityNeon('#ffe09a'), 100);
-  crossingLights.name = 'city-elevated-crossings-lights';
+  // Preserve transverse transit tracks; redundant former avenue slabs are removed.
   const transitTracks = new T.InstancedMesh(unit, metal('#547682', 0.64, 0.54), 180);
   transitTracks.name = 'city-suspended-transit';
+  transitTracks.userData.visualOnly = true;
+  transitTracks.userData.orientation = 'horizontal';
+  transitTracks.userData.lanes = [-345, -385];
   const buildingAnchors = [];
   let d = new T.Object3D(),
     wi = 0,
@@ -1254,7 +1301,8 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
     const parcel = placeCityBaseBuilding({ x, z, w, depth, h }, [...buildingAnchors, ...seam], s);
     x = parcel.x;
     buildingAnchors.push({ ...parcel, h });
-    const architecturePalette = ['#657984', '#8998a0', '#a7afb0', '#6d8290', '#aea9a3', '#6c7c87'];
+    const district = cityNeonDistrict(z);
+    const architecturePalette = district.walls;
     bodies.setColorAt(
       i,
       new T.Color(architecturePalette[(i + Math.floor(i / 11)) % architecturePalette.length]),
@@ -1265,8 +1313,16 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
     );
     inst(bodies, i, x, h / 2 - 7, z, w, h, depth);
     inst(caps, i, x, h - 5, z, w * 0.72, 4, depth * 0.75);
-    inst(edges, i * 2, x - w / 2, h / 2 - 7, z + depth / 2, 0.1, h, 0.12);
-    inst(edges, i * 2 + 1, x + w / 2, h / 2 - 7, z + depth / 2, 0.1, h, 0.12);
+    // Use the existing two edge strips rather than new lights or meshes.
+    // Shorten one strip to reveal the underlying building silhouette.
+    const primary = new T.Color(i % 3 === 1 ? district.secondary : district.color);
+    const secondary = new T.Color(i % 3 === 1 ? district.color : district.secondary);
+    inst(edges, i * 2, x - w / 2, h * 0.51 - 7, z + depth / 2 + 0.12, 0.52, h * 0.8, 0.24);
+    inst(edges, i * 2 + 1, x + w / 2, h * 0.65 - 7, z + depth / 2 + 0.12, 0.42, h * 0.55, 0.24);
+    edges.setColorAt(i * 2, primary);
+    edges.setColorAt(i * 2 + 1, secondary);
+    ledBands.setColorAt(i * 2, secondary);
+    ledBands.setColorAt(i * 2 + 1, primary);
     // Facade ribs, illuminated ledges and aerial mast silhouettes.
     inst(facadeRibs, i * 2, x - w * 0.36, h / 2 - 7, z + depth / 2 + 0.19, 0.35, h * 0.88, 0.33);
     inst(
@@ -1279,8 +1335,8 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
       h * 0.88,
       0.33,
     );
-    inst(ledBands, i * 2, x, h * 0.33 - 7, z + depth / 2 + 0.25, w * 0.85, 0.24, 0.28);
-    inst(ledBands, i * 2 + 1, x, h * 0.68 - 7, z + depth / 2 + 0.25, w * 0.85, 0.24, 0.28);
+    inst(ledBands, i * 2, x, h * 0.33 - 7, z + depth / 2 + 0.25, w * 0.85, 0.42, 0.28);
+    inst(ledBands, i * 2 + 1, x, h * 0.68 - 7, z + depth / 2 + 0.25, w * 0.85, 0.42, 0.28);
     inst(antennas, i, x + ((i % 3) - 1) * w * 0.22, h + 1, z, 0.4, 13 + (i % 4) * 3, 0.4);
     for (let j = 0; j < 14; j++) {
       let row = Math.floor(j / 2),
@@ -1371,6 +1427,8 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   }
   bodies.instanceColor.needsUpdate = true;
   caps.instanceColor.needsUpdate = true;
+  edges.instanceColor.needsUpdate = true;
+  ledBands.instanceColor.needsUpdate = true;
   windows.count = wi;
   facadeWindowsCool.count = coolWindows;
   facadeWindowsAmber.count = amberWindows;
@@ -1397,45 +1455,13 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   guardrailSteel.count = railParts;
   guardrailLamps.count = railLamps;
 
-  // Aerial crossings stand at least 47 units above street level so that they
-  // enrich the city silhouette without intruding into the player flight lane.
-  let crossingParts = 0;
-  let crossingGlow = 0;
-  for (let i = 0; i < 9; i++) {
-    const z = -160 - i * 204;
-    const y = 59 + (i % 3) * 7;
-    const beamDepth = i % 3 === 0 ? 13 : i % 3 === 1 ? 8 : 5;
-    // Distinct variants: heavy pedestrian skybridge, thin gantry, transit arch.
-    inst(crossingSteel, crossingParts++, 0, y, z, 142, i % 3 === 0 ? 6 : 3.5, beamDepth);
-    for (const side of [-1, 1]) {
-      // Support legs are outside the road and the protective rails.
-      inst(crossingSteel, crossingParts++, side * 70, (y - 7) / 2, z, 5, y + 7, 5);
-      inst(crossingSteel, crossingParts++, side * 60, y + 5, z, 1.4, 10, beamDepth * 0.65);
-      inst(crossingLights, crossingGlow++, side * 55, y - 2.3, z + beamDepth / 2, 26, 0.4, 0.6);
-    }
-    inst(crossingLights, crossingGlow++, 0, y + 2.5, z + beamDepth / 2, 32, 0.3, 0.4);
-    // Every suspended rectangle is now a pedestrian connection with a real
-    // deck, pair of safety rails, service conduits and an upper support rib.
-    for (const side of [-1, 1]) {
-      inst(crossingSteel, crossingParts++, side * 68, y + 3.6, z, 1.2, 5, beamDepth);
-      inst(crossingSteel, crossingParts++, side * 52, y + 1.4, z, 0.5, 2, beamDepth);
-      inst(crossingLights, crossingGlow++, side * 68, y + 6.4, z + beamDepth / 2, 14, 0.24, 0.3);
-    }
-    inst(crossingSteel, crossingParts++, 0, y - 3.2, z, 110, 1.2, beamDepth * 0.72);
-    if (i % 3 === 0) {
-      inst(crossingSteel, crossingParts++, 0, y + 7, z, 75, 3, beamDepth * 0.5);
-    }
-  }
-  crossingSteel.count = crossingParts;
-  crossingLights.count = crossingGlow;
   let transitParts = 0;
-  for (const side of [-1, 1]) {
+  for (const z of [-345, -385]) {
     for (let segment = 0; segment < 45; segment++) {
-      const z = -22 - segment * 42;
-      const x = side * 80;
-      const y = 31 + (segment % 3) * 1.1;
-      inst(transitTracks, transitParts++, x, y, z, 7, 2.4, 41.5);
-      inst(transitTracks, transitParts++, x - side * 4, y - 1.4, z, 0.65, 0.75, 41.5);
+      const x = -440 + segment * 20;
+      for (const offset of [-5, 5]) {
+        inst(transitTracks, transitParts++, x + offset, 58, z, 1.3, 0.8, 18);
+      }
     }
   }
   transitTracks.count = transitParts;
@@ -1452,8 +1478,6 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
     facadeWindowsAmber,
     facadeSideWindows,
     facadePanelModules,
-    crossingSteel,
-    crossingLights,
   ]) {
     detail.instanceMatrix.needsUpdate = true;
     cityHighDetails.add(detail);
@@ -1468,30 +1492,9 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   const maglevWindows = glowMaterial('#93eaff', 1.3);
   const civicHull = metal('#86b8bc', 0.7, 0.36);
   const civicEngine = glowMaterial('#ffd59b', 1.7);
-  for (const side of [-1, 1]) urbanLife.add(createMaglevTrain(side));
-  // A high-altitude transverse service line makes the maglev plainly visible
-  // in narrow portrait play, where side guideways at x=+/-80 are often out of
-  // the camera frustum. The train crosses ABOVE the flight corridor, not in it.
-  const maglevCrossing = new T.Group();
-  maglevCrossing.name = 'city32-cross-city-maglev-line';
-  maglevCrossing.userData.visualOnly = true;
-  maglevCrossing.userData.role = 'maglev-infrastructure';
-  const crossBeam = box(266, 3.1, 12, metal('#739caf', 0.72, 0.28), 0, 59, -345);
-  crossBeam.name = 'city32-maglev-crossing-guideway';
-  const crossNeon = box(268, 0.55, 12.3, glowMaterial('#efd29e', 1.2), 0, 61.3, -345);
-  crossNeon.name = 'city32-maglev-crossing-luminous-rail';
-  maglevCrossing.add(crossBeam, crossNeon);
-  for (const side of [-1, 1]) {
-    maglevCrossing.add(box(7, 68, 9, metal('#6a94a5', 0.76, 0.38), side * 125, 25, -345));
-  }
-  urbanLife.add(maglevCrossing);
-  const transverseTrain = createMaglevTrain(1);
-  transverseTrain.name = 'city32-cross-city-maglev-train';
-  transverseTrain.userData.role = 'maglev-crossing';
-  transverseTrain.userData.highOnly = false;
-  transverseTrain.position.set(-75, 67, -345);
-  transverseTrain.rotation.y = Math.PI / 2;
-  urbanLife.add(transverseTrain);
+  urbanLife.add(...createCityMaglevTrains());
+  urbanLife.userData.maglevPhase = CITY_MAGLEV_ROUTE.civicPhase;
+  animateCityMaglevTrains(urbanLife, 0);
   for (let i = 0; i < 7; i++) {
     const side = i % 2 ? 1 : -1;
     const craft = new T.Group();
@@ -1499,18 +1502,23 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
     craft.userData.role = 'evacuation';
     craft.userData.index = i;
     craft.userData.highOnly = i >= 3;
-    craft.add(box(3.4, 1.4, 9.2, civicHull));
-    craft.add(box(10, 0.45, 3.1, civicHull, 0, -0.3, 0.8));
-    craft.add(box(1.4, 0.8, 2, maglevWindows, 0, 0.75, -2.5));
-    for (const flank of [-1, 1]) {
-      craft.add(box(1.4, 0.4, 1.1, civicEngine, flank * 1.3, 0, 5));
-      craft.add(box(1.1, 0.35, 7, maglevWindows, flank * 4.3, -0.2, 0.8));
-    }
+    // The scene retains a lightweight, independently moving ship proxy.
+    // Seven authored parts are rendered in the three shared material draws.
+    craft.visible = i < 3;
     craft.position.set(side * (120 + (i % 3) * 26), 38, -230 - i * 238);
     urbanLife.add(craft);
   }
+  urbanLife.add(
+    createCityEvacuationFleet({
+      hull: civicHull,
+      glazing: maglevWindows,
+      engines: civicEngine,
+    }),
+  );
+  syncCityEvacuationFleet(urbanLife, false);
   city.add(urbanLife);
-  city.add(createCityDistricts(buildingAnchors));
+  const cityDistricts = createCityDistricts(buildingAnchors);
+  city.add(cityDistricts);
   city.add(createCityPremiumInfrastructure());
   city.add(createCityCommerce());
   city.add(createCityTraffic());
@@ -1518,6 +1526,14 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   city.add(createCity30DistrictLife(buildingAnchors));
   city.add(createCity32Living(buildingAnchors));
   city.add(createCity33Premium(buildingAnchors));
+  // QA122: inhabited streets sit on parcels between the maglev and towers,
+  // with ground-floor fronts anchored to actual procedural buildings.
+  city.add(
+    createCity122StreetInfill(buildingAnchors, [
+      ...cityDistricts.userData.towerFootprints,
+      ...cityDistricts.userData.platformFootprints,
+    ]),
+  );
   // Affordable inhabited-city depth: building-anchored landing pads, moving
   // lift services and HVAC. All details stay outside the x±72 flight area.
   if (dynamicFlight) city.add(createCity35LivedIn(buildingAnchors));
@@ -1555,6 +1571,9 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   animateCityUrbanDrones(cityFar.getObjectByName('city-urban-drones'), 0);
   cityFar.getObjectByName('city-matrix-rooftop-taxis').userData.phase = 1.8;
   cityFar.getObjectByName('city32-living-metropolis').userData.phase = 2.8;
+  cityFar.getObjectByName('city-urban-life').userData.maglevPhase =
+    CITY_MAGLEV_ROUTE.industrialPhase;
+  animateCityMaglevTrains(cityFar.getObjectByName('city-urban-life'), 0);
   cityFar.getObjectByName('city33-premium-urban-life').userData.phase = 2.1;
   if (dynamicFlight) cityFar.getObjectByName('city35-lived-in-metropolis').userData.phase = 2.8;
   updateCity33Premium(cityFar.getObjectByName('city33-premium-urban-life'), 0);
@@ -1565,6 +1584,20 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   const cityLocalSolids = dynamicFlight ? createCityLocalSolids([city, cityFar]) : null;
   const cityBridgeCameraFade = dynamicFlight ? createCityBridgeCameraFade([city, cityFar]) : null;
   const farHighDetails = cityFar.getObjectByName('city-high-details');
+  // Cache each tile's live visual roots once. The stage 1 renderer used to
+  // perform 8 recursive getObjectByName traversals per tile per frame in
+  // addition to the interior animation modules' own lookups.
+  const cityFrameNodes = [city, cityFar].map((tile) => ({
+    tile,
+    traffic: tile.getObjectByName('city-active-traffic'),
+    drones: tile.getObjectByName('city-urban-drones'),
+    matrix: tile.getObjectByName('city-matrix-streets'),
+    pedestrians: tile.getObjectByName('city122-lived-in-street-blocks'),
+    life: tile.getObjectByName('city-urban-life'),
+    living: tile.getObjectByName('city32-living-metropolis'),
+    premium: tile.getObjectByName('city33-premium-urban-life'),
+    services: dynamicFlight ? tile.getObjectByName('city35-lived-in-metropolis') : null,
+  }));
 
   // A persistent, layered urban horizon gives the flight a destination instead
   // of extending the avenue endlessly. Unlike road tiles this background stays
@@ -1577,7 +1610,7 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   horizonCrown.name = 'city-horizon-rooflines';
   const horizonPremium = new T.Group();
   horizonPremium.name = 'city-horizon-high-details';
-  const horizonLit = new T.InstancedMesh(unit, cityNeon('#7ddcff'), 270);
+  const horizonLit = new T.InstancedMesh(unit, cityNeon('#c1efff'), 270);
   horizonLit.name = 'city-horizon-window-bands';
   const horizonFine = new T.InstancedMesh(unit, metal('#567f9d', 0.65, 0.45), 90);
   horizonFine.name = 'city-horizon-secondary-towers';
@@ -1641,7 +1674,9 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   }
   for (const o of [horizonLit, horizonFine]) {
     o.instanceMatrix.needsUpdate = true;
-    horizonPremium.add(o);
+    // The two light bands are the minimum inhabited facade, not an optional
+    // High-only cosmetic. Metal secondary towers remain quality-gated.
+    (o === horizonLit ? cityHorizon : horizonPremium).add(o);
   }
   cityHorizon.add(horizonPremium);
   // The central suspended city gate sits ABOVE the flight corridor: a distant
@@ -1658,7 +1693,9 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
   cityHorizon.add(skylineGate);
   // Graphics 4.0: focal skyline architecture actually visible in portrait
   // mode. Non-playable landmark stays behind the flight corridor.
-  cityHorizon.add(createCity40SkylineLandmark());
+  const city40Skyline = createCity40SkylineLandmark();
+  const city40SkylineFine = city40Skyline.getObjectByName('city40-landmark-fine-frames');
+  cityHorizon.add(city40Skyline);
   cityHorizon.add(createCityHorizonMegastructure());
   cityHorizon.add(createCity32Skyline());
   const conceptCity = createCity34Concept();
@@ -1979,6 +2016,10 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
             city35LivedInSnapshot(tile.getObjectByName('city35-lived-in-metropolis')),
           )
         : [],
+    updateCitySkylineDetail(camera, bufferHeight) {
+      if (sceneryTheme === 'city' && cityHorizon.visible)
+        updateCity40SkylineDetail(city40SkylineFine, camera, bufferHeight);
+    },
     updateCityCameraOcclusion(camera, pilot, dt) {
       return (
         cityBridgeCameraFade?.update(
@@ -2046,6 +2087,7 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
       for (const tile of [city, cityFar]) {
         const life = tile.getObjectByName('city-urban-life');
         for (const vehicle of life.children) vehicle.visible = !vehicle.userData.highOnly || high;
+        syncCityEvacuationFleet(life, high);
         tile.getObjectByName('city-district-high-details').visible = high;
         setCityTileIdentityQuality(tile, quality);
         setCity40HeroQuality(tile, quality);
@@ -2056,6 +2098,7 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
         setCity30Quality(tile.getObjectByName('city-matrix-streets'), quality);
         setCity32Quality(tile.getObjectByName('city32-living-metropolis'), quality);
         setCity33Quality(tile.getObjectByName('city33-premium-urban-life'), quality);
+        setCity122Quality(tile.getObjectByName('city122-lived-in-street-blocks'), quality);
         if (dynamicFlight)
           setCity35LivedInQuality(tile.getObjectByName('city35-lived-in-metropolis'), quality);
       }
@@ -2167,8 +2210,9 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
       if (!urbanVisible) cityDestruction.visible = false;
       near.forEach((o) => (o.visible = urbanVisible));
       rain.visible = urbanVisible && t < 0.57;
-      // The Moon used in other stages is separate from the real lunar body.
-      moon.visible = atmosphere.visible = false;
+      // The ominous cracked moon belongs to the low city skyline only;
+      // retire it during ascent, before the realistic Earth-orbit Moon enters.
+      moon.visible = atmosphere.visible = progress < 0.24;
       // Night begins only after the last towers have retreated. A dedicated
       // sky-only interval builds stars and thin haze before Earth appears.
       scene.fog.density = T.MathUtils.lerp(0.00055, 0.00021, reveal.night);
@@ -2243,6 +2287,11 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
       atmosphere.position.copy(moon.position);
       atmosphere.scale.setScalar(1);
       sceneryTheme = sector.theme;
+      // The city landmark is part of the far sky, not an object in the
+      // skyscraper corridor. Other sectors keep normal depth and occlusion.
+      const citySkyLandmark = sceneryTheme === 'city' ? 1 : 0;
+      moonMat.uniforms.backgroundDepth.value = citySkyLandmark;
+      atmosphere.material.uniforms.backgroundDepth.value = citySkyLandmark;
       launchAscentProgress = 0;
       cityVisualTravel = travel;
       cityCatastrophe?.reset();
@@ -2255,7 +2304,8 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
       if (cityCatastrophe) cityCatastrophe.root.visible = sceneryTheme === 'city';
       if (cityReactive) cityReactive.root.visible = sceneryTheme === 'city';
       carrier.visible = sceneryTheme === 'fleet' || (sceneryTheme === 'station' && !dynamicFlight);
-      moonMat.uniforms.crackIntensity.value = signature.globe === 'fractured-moon' ? 1 : 0;
+      moonMat.uniforms.crackIntensity.value =
+        sceneryTheme === 'city' || signature.globe === 'fractured-moon' ? 1 : 0;
       moonMat.uniforms.bodyTint.value.set(signature.globe === 'ice-world' ? '#a9e5ff' : '#ffffff');
       if (orbitalSatellite) orbitalSatellite.visible = false;
       city.position.y = cityFar.position.y = 0;
@@ -2288,6 +2338,7 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
         tile.getObjectByName('city-matrix-streets').visible = sceneryTheme === 'city';
         tile.getObjectByName('city32-living-metropolis').visible = sceneryTheme === 'city';
         tile.getObjectByName('city33-premium-urban-life').visible = sceneryTheme === 'city';
+        tile.getObjectByName('city122-lived-in-street-blocks').visible = sceneryTheme === 'city';
         if (dynamicFlight)
           tile.getObjectByName('city35-lived-in-metropolis').visible = sceneryTheme === 'city';
       }
@@ -2296,7 +2347,19 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
       starfield.visible = sceneryTheme !== 'mars';
       // Show the orbital globe only after the last city/port buildings are gone.
       // The first-sector Earth horizon is handled separately by setLaunchAscent.
-      moon.visible = atmosphere.visible = ['fractured-moon', 'ice-world'].includes(signature.globe);
+      // City opening gains an unmistakable fractured lunar landmark. The
+      // later Earth-orbit Moon is a separate object and remains realistic.
+      moon.visible = atmosphere.visible =
+        sceneryTheme === 'city' || ['fractured-moon', 'ice-world'].includes(signature.globe);
+      if (sceneryTheme === 'city') {
+        // Shift the cratered moon deeper into the far skyline, while the
+        // shader keeps it behind EVERY foreground building at any altitude.
+        // z=-2100 stays inside the 2500-unit camera far plane.
+        moon.position.set(135, 600, -2100);
+        moon.scale.setScalar(1.4);
+        atmosphere.position.copy(moon.position);
+        atmosphere.scale.copy(moon.scale);
+      }
       if (signature.globe === 'ice-world') {
         moon.position.set(-420, 250, -1150);
         moon.scale.setScalar(0.85);
@@ -2308,27 +2371,33 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
       // mode on mobile without any bloom or additional geometry.
       const illuminatedCity = sceneryTheme === 'city';
       hemisphere.color.set(
-        sceneryTheme === 'mars' ? '#ffdfb5' : illuminatedCity ? '#e4f4ff' : '#9fcdec',
+        sceneryTheme === 'mars' ? '#ffdfb5' : illuminatedCity ? '#d0e2f6' : '#9fcdec',
       );
       hemisphere.groundColor.set(
-        sceneryTheme === 'mars' ? '#995f49' : illuminatedCity ? '#567d9c' : '#09293a',
+        sceneryTheme === 'mars' ? '#995f49' : illuminatedCity ? '#60758a' : '#09293a',
       );
       hemisphere.intensity = sceneryTheme === 'mars' ? 2.35 : illuminatedCity ? 2.6 : 1.6;
-      rim.color.set(illuminatedCity ? '#67ffe4' : sector.accent);
-      rim.intensity = illuminatedCity ? 3.5 : 3;
-      key.color.set(['mars', 'sun'].includes(sector.theme) ? '#ffdcaa' : '#e3eeff');
-      key.intensity = sceneryTheme === 'mars' ? 3.7 : illuminatedCity ? 3.8 : 3.2;
-      purple.color.set(
-        illuminatedCity ? '#ff82dc' : sector.theme === 'nebula' ? '#ff8be5' : '#a5a3ff',
+      rim.color.set(illuminatedCity ? '#f0ba85' : sector.accent);
+      rim.intensity = illuminatedCity ? 1.85 : 3;
+      key.color.set(
+        illuminatedCity
+          ? '#f5e5d3'
+          : ['mars', 'sun'].includes(sector.theme)
+            ? '#ffdcaa'
+            : '#e3eeff',
       );
-      purple.intensity = illuminatedCity ? 1.8 : 0.75;
+      key.intensity = sceneryTheme === 'mars' ? 3.7 : illuminatedCity ? 3.45 : 3.2;
+      purple.color.set(
+        illuminatedCity ? '#a5b4f3' : sector.theme === 'nebula' ? '#ff8be5' : '#a5a3ff',
+      );
+      purple.intensity = illuminatedCity ? 0.68 : 0.75;
       scene.background.set(sector.sky);
-      skyMat.uniforms.ambient.value.set(illuminatedCity ? '#507d9e' : sector.sky);
-      scene.fog.color.set(illuminatedCity ? '#507d9e' : sector.sky);
+      skyMat.uniforms.ambient.value.set(illuminatedCity ? '#52677f' : sector.sky);
+      scene.fog.color.set(illuminatedCity ? '#52677f' : sector.sky);
       scene.fog.density =
         sceneryTheme === 'mars' ? 0.00095 : illuminatedCity ? 0.00055 : land ? 0.0014 : 0.00045;
       // A different physical daylight / bounce / haze signature per planet.
-      // Retain the approved city lighting and all existing combat colour cues.
+      // Retain the city twilight grading and all existing combat colour cues.
       const premiumGrade =
         dynamicFlight && !illuminatedCity ? premiumWorldGrade(sceneryTheme) : null;
       if (premiumGrade) {
@@ -2345,7 +2414,9 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
         scene.fog.density = premiumGrade.haze;
         skyMat.uniforms.ambient.value.set(premiumGrade.fog);
       }
-      skyMat.uniforms.tint.value.set(sector.accent).multiplyScalar(1.4);
+      skyMat.uniforms.tint.value
+        .set(illuminatedCity ? '#a8c7e4' : sector.accent)
+        .multiplyScalar(illuminatedCity ? 1 : 1.4);
       launchSkyTint.copy(skyMat.uniforms.tint.value);
       dust.material.color.set(sector.accent);
       if (sceneryTheme === 'mars') sectorScenery.add(createMarsPremium());
@@ -2578,37 +2649,32 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
         // penetrate the scrolling buildings, even as the road was coherent.
         cityHorizon.position.x = 0;
         cityHorizon.position.z = sceneryTheme === 'city' ? -900 : 0;
-        for (const tile of [city, cityFar]) {
-          // These are visual-only tiles. Once the launch city is hidden in
-          // orbit or another mission, do not animate its entire traffic graph.
-          // Travel still advances, so the visible tile catches up instantly.
+        for (const {
+          tile,
+          traffic,
+          drones,
+          matrix,
+          pedestrians,
+          life,
+          living,
+          premium,
+          services,
+        } of cityFrameNodes) {
+          // The same live objects are reused after tile wrap, phase shifts
+          // and resets, so quality and collision semantics do not change.
           if (sceneryTheme !== 'city' || !tile.visible) continue;
-          if (sceneryTheme === 'city') {
-            animateCityBillboards(tile, travel);
-            animateCityTraffic(tile.getObjectByName('city-active-traffic'), travel);
-            animateCityUrbanDrones(tile.getObjectByName('city-urban-drones'), travel);
-            animateCity30(tile.getObjectByName('city-matrix-streets'), travel);
-            updateCity32Living(tile.getObjectByName('city32-living-metropolis'), travel);
-            updateCity33Premium(tile.getObjectByName('city33-premium-urban-life'), travel);
-            if (dynamicFlight)
-              updateCity35LivedIn(tile.getObjectByName('city35-lived-in-metropolis'), travel);
-          }
-          for (const vehicle of tile.getObjectByName('city-urban-life').children) {
-            if (vehicle.userData.role === 'maglev-infrastructure') continue;
-            if (vehicle.userData.role === 'maglev-crossing') {
-              // Deterministic lateral traversal, looping only outside the
-              // visible 266-unit overhead span; freezes whenever playing=false.
-              vehicle.position.x = -75 + ((travel * 0.46) % 150);
-            } else if (vehicle.userData.role === 'maglev') {
-              const side = vehicle.userData.side;
-              // An introductory, camera-visible pass on the east line begins
-              // within the first moments. A second west train follows later.
-              // Both are aligned to their own suspended guideways.
-              vehicle.position.z =
-                side > 0
-                  ? -215 - ((travel * 0.18 + 20) % 1470)
-                  : -375 - ((travel * 0.35 + 60) % 1470);
-            } else {
+          animateCityBillboards(tile, travel);
+          animateCityMaglevTrains(life, scenicTravel);
+          animateCityTraffic(traffic, travel);
+          animateCityUrbanDrones(drones, travel);
+          animateCity30(matrix, travel);
+          animateCity122StreetLife(pedestrians, travel);
+          updateCity32Living(living, travel);
+          updateCity33Premium(premium, travel);
+          if (services) updateCity35LivedIn(services, travel);
+          for (const vehicle of life.children) {
+            if (vehicle.userData.role === 'maglev-horizontal') continue;
+            if (vehicle.userData.role === 'evacuation') {
               const i = vehicle.userData.index;
               const ascent = ((travel * 0.23 + i * 212) % 1700) / 1700;
               const side = i % 2 ? 1 : -1;
@@ -2619,6 +2685,7 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
               vehicle.scale.setScalar(1 - ascent * 0.45);
             }
           }
+          syncCityEvacuationFleet(life);
         }
         for (let g of near) {
           g.position.z += scenicDelta;
@@ -2677,8 +2744,9 @@ export function createWorld(scene, random = Math.random, dynamicFlight = false) 
         updateCity33Premium(tile.getObjectByName('city33-premium-urban-life'), 0);
         if (dynamicFlight)
           updateCity35LivedIn(tile.getObjectByName('city35-lived-in-metropolis'), 0);
-        const cross = tile.getObjectByName('city32-cross-city-maglev-train');
-        if (cross) cross.position.x = -75;
+        const life = tile.getObjectByName('city-urban-life');
+        animateCityMaglevTrains(life, 0);
+        syncCityEvacuationFleet(life);
       }
       cityHorizon.position.set(0, 0, sceneryTheme === 'city' ? -900 : 0);
       cityHorizon.visible = sceneryTheme === 'city';
@@ -2739,7 +2807,40 @@ export function bossModel() {
   g.add(h);
   return g;
 }
+// Composer budget is based on CSS area rather than momentary adaptive DPR.
+// On large desktop canvases 2x MSAA combined with High DPR retains thin
+// facade edges without paying for a 4x 3.7-million-pixel framebuffer.
+export function postFxTargetPlan(
+  cssWidth,
+  cssHeight,
+  pixelRatio,
+  { coarsePointer = false, bloomDivisor = 3 } = {},
+) {
+  const w = Math.max(1, Math.round(cssWidth * pixelRatio));
+  const h = Math.max(1, Math.round(cssHeight * pixelRatio));
+  const samples = coarsePointer || cssWidth * cssHeight >= 1_000_000 ? 2 : 4;
+  const desiredW = Math.max(1, Math.round(w / bloomDivisor));
+  const desiredH = Math.max(1, Math.round(h / bloomDivisor));
+  // Fullscreen bloom remains two soft Gaussian passes with its original
+  // threshold and strength; only oversized intermediate texture area is
+  // bounded (fewer fragment shades, texture writes and memory bandwidth).
+  const bloomAreaLimit = 300_000;
+  const shrink = Math.min(1, Math.sqrt(bloomAreaLimit / (desiredW * desiredH)));
+  const bloomWidth = Math.max(1, Math.floor(desiredW * shrink));
+  const bloomHeight = Math.max(1, Math.floor(desiredH * shrink));
+  return {
+    width: w,
+    height: h,
+    samples,
+    bloomWidth,
+    bloomHeight,
+    renderPixels: w * h,
+    bloomPixels: bloomWidth * bloomHeight,
+  };
+}
+
 export function postProcessor(renderer, scene, camera, { coarsePointer = false } = {}) {
+  const owned = createOwnedResourceScope();
   const targetType = renderer.extensions.has('EXT_color_buffer_float')
     ? T.HalfFloatType
     : T.UnsignedByteType;
@@ -2774,10 +2875,19 @@ export function postProcessor(renderer, scene, camera, { coarsePointer = false }
       ),
   });
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), blur);
+  // Only these resources belong exclusively to this compositor. The renderer,
+  // the gameplay scene and any shared enemy materials are intentionally excluded.
+  owned.own(full);
+  owned.own(a);
+  owned.own(b);
+  owned.own(blur);
+  owned.own(final);
+  owned.own(quad.geometry);
   passScene.add(quad);
   let bw = 1,
     bh = 1,
-    bloomDivisor = 3;
+    bloomDivisor = 3,
+    targetBudget = null;
   // On touch GPUs a multi-pass blur is often a larger cost than extra mesh
   // detail. Keep actual scene lights/materials, but avoid full-screen bloom.
   let direct = coarsePointer;
@@ -2795,14 +2905,29 @@ export function postProcessor(renderer, scene, camera, { coarsePointer = false }
     getFrameCost() {
       return { ...sceneCost };
     },
+    getTargetBudget() {
+      return targetBudget ? { ...targetBudget, direct } : null;
+    },
     resize(w, h) {
       if (direct) return;
-      let pr = renderer.getPixelRatio();
-      full.setSize(Math.round(w * pr), Math.round(h * pr));
-      bw = Math.max(1, Math.round((w * pr) / bloomDivisor));
-      bh = Math.max(1, Math.round((h * pr) / bloomDivisor));
+      const planned = postFxTargetPlan(w, h, renderer.getPixelRatio(), {
+        coarsePointer,
+        bloomDivisor,
+      });
+      // MSAA only changes when viewport class changes, never when adaptive
+      // resolution steps up/down. Dispose the previous GPU attachment if
+      // sample count changed but the physical dimensions stayed identical.
+      if (full.samples !== planned.samples) {
+        const sameSize = full.width === planned.width && full.height === planned.height;
+        full.samples = planned.samples;
+        if (sameSize) full.dispose();
+      }
+      full.setSize(planned.width, planned.height);
+      bw = planned.bloomWidth;
+      bh = planned.bloomHeight;
       a.setSize(bw, bh);
       b.setSize(bw, bh);
+      targetBudget = planned;
     },
     render() {
       if (direct) {
@@ -2829,6 +2954,12 @@ export function postProcessor(renderer, scene, camera, { coarsePointer = false }
       renderer.setRenderTarget(null);
       renderer.render(passScene, passCam);
       return sceneCost;
+    },
+    destroy() {
+      // Disposing render targets also disposes their internally owned textures.
+      // Do not recursively dispose the live game scene or shared objects.
+      passScene.remove(quad);
+      return owned.dispose();
     },
   };
 }

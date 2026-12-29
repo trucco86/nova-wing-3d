@@ -19,12 +19,18 @@ import {
   radarGradient,
   wrapAngle,
 } from './tactics.js';
-import { createEvolution } from './evolution.js';
+import {
+  createFlightEvolution,
+  disposeFlightEvolution,
+  evolutionVisualStage,
+} from './evolution.js';
 import { createCockpit } from './cockpit.js';
 import { createPilotRelay } from './pilot-relay.js';
 import { routeAt, createRouteRenderer } from './route.js';
 import { stagePerspectiveAt } from './stage-variety.js';
 import { chooseBossIntent, bossMeleeHit, bossMeleePose } from './boss-combat-ai.js';
+import { createPilotPatternReader, adaptiveFighterRole } from './pilot-pattern.js';
+import { hostileShotHitsShip } from './hostile-hit.js';
 import { bossRadarPlan, renderBossRadar } from './boss-radar.js';
 import { SKINS, readCosmetics, skinPurchase } from './customization.js';
 import {
@@ -39,6 +45,7 @@ import {
 import { createArcade, drawArcade } from './arcade.js';
 import { isGameKey, protectFlightSurface } from './input.js';
 import * as T from 'three';
+import { cityRoadObstacleAt } from './city-road-obstacles.js';
 import {
   SECTORS,
   PILOTS,
@@ -59,7 +66,8 @@ import {
   projectileHitsApproachingObstacle,
 } from './flight.js';
 import { resolveCitySolidContact } from './city-collision.js';
-import { createOrbitalLaunch } from './orbital-launch.js';
+import { createObstacleShipResolver } from './obstacle-ship-contact.js';
+import { createOrbitalLaunch, ORBITAL_LAUNCH } from './orbital-launch.js';
 import { initialJourney, advanceJourney, journeyPhaseAt } from './stage-journey.js';
 import { saturnObstacleKindAt } from './saturn-ring-passage.js';
 import { advanceOmegaRearResponse, chaseOmegaOffset } from './omega-hunt.js';
@@ -67,11 +75,17 @@ import { ARRIVAL_SECONDS } from './destination-arrival.js';
 import { MARS_TOUCHDOWN_SECONDS } from './mars-descent.js';
 import { marsSandstormAt, createMarsDustCoating, setMarsDustCoating } from './mars-sandstorm.js';
 import { marsBossAltitudeConstraint } from './mars-boss-ground.js';
-import { warpExitAt, createWarpStreaks, updateWarpStreaks } from './warp-departure.js';
+import {
+  warpExitAt,
+  victoryDialogueAt,
+  VICTORY_EXIT_SECONDS,
+  createWarpStreaks,
+  updateWarpStreaks,
+} from './warp-departure.js';
 import { createAsteroidInterior } from './asteroid-interior.js';
 import { measurePilotHull, projectPilotHull } from './asteroid-course.js';
 import { createMarvinRival } from './marvin-rival.js';
-import { bossDepartureAt } from './boss-departure.js';
+import { bossDepartureAt, orbitalBossPosition } from './boss-departure.js';
 import {
   europaBossMinimumCenterHeight,
   europaBossArenaHeight,
@@ -99,15 +113,23 @@ import {
   isGroundSector,
 } from './encounters.js';
 import { createMusic } from './audio.js';
-import { stageOneEncounterWindows, stageOneCombatDensity } from './stage-one-pacing.js';
+import { createPlasmaChainEffects, plasmaChainTargets } from './plasma-chain.js';
+import {
+  stageOneEncounterWindows,
+  stageOneCombatDensity,
+  fitOrbitalFormationLane,
+} from './stage-one-pacing.js';
 import { configurePlaybackAudioSession } from './audio-session.js';
 import { loadSettings, storeSettings, readSettings, uiText } from './ui-preferences.js';
-import { createAdaptiveGraphics, graphicsPixelRatioLimit } from './graphics-quality.js';
+import { createHapticFeedback } from './haptic-feedback.js';
+import { createAdaptiveGraphics, graphicsBudgetTransition } from './graphics-quality.js';
 import { createFrameAudit, formatFrameAudit } from './frame-audit.js';
 import { createHostileProjectilePool } from './hostile-projectile-pool.js';
 import { createParticlePool } from './particle-pool.js';
 import { createHudWriteGuard } from './hud-write-guard.js';
 import { createRenderCostAudit } from './render-cost-audit.js';
+import { createReusableObstaclePool } from './reusable-obstacle-pool.js';
+import { createGpuMemoryAudit, formatGpuMemoryAudit } from './gpu-memory-audit.js';
 import { createReflexBoost, nearbyHostileThreats } from './reflex-boost.js';
 import { robotAttackPose, robotEyeBurstReady, ROBOT_EYE_WARNING_SECONDS } from './robot-assault.js';
 import { bossBatteryPlan, batteryForSignature, sourceHardpointName } from './boss-hardpoints.js';
@@ -125,6 +147,7 @@ import { createAudioCues } from './audio-cues.js';
 import { createMechaThrusterAudio } from './mecha-thruster-audio.js';
 import { updateMechaPose, resetMechaPose, selectMechaTarget } from './mecha-motion.js';
 import { prewarmSceneShaders } from './scene-prewarm.js';
+import { scheduleIdlePrewarm } from './obstacle-idle-prewarm.js';
 import {
   mechaMultiLockCapacity,
   availableMechaTargets,
@@ -146,6 +169,12 @@ import {
   sabotageTargetOpen,
   sabotageRadarTarget,
 } from './devastador-sabotage.js';
+import {
+  DEVASTADOR_ACCESS_THRESHOLD,
+  DEVASTADOR_ACCESS_MODULES,
+  shouldEnterDevastadorReactorAccess,
+  reactorModulesComplete,
+} from './devastador-reactor-access.js';
 import { animatePremiumMecha } from './mecha-premium.js';
 import { createMechaDashTrail } from './mecha-dash-trail.js';
 import {
@@ -168,6 +197,9 @@ import {
 } from './city-destruction.js';
 import {
   evolvedShotColor,
+  blueRingPodReward,
+  blueRingsUntilPod,
+  weaponVisualScale,
   dockedPodPower,
   podLaserMultiplier,
   lockLaserCount,
@@ -176,13 +208,33 @@ import {
 } from './combat-progression.js';
 import { createFiveCatsSquad } from './five-cats-runtime.js';
 import { renderRadioSpeaker, renderCinematicPortrait } from './radio-portraits.js';
-import { SQUAD_SPECIALS } from './five-cats-squad.js';
+import { SQUAD_SPECIALS, SQUAD_INTRO_DURATION } from './five-cats-squad.js';
+import { CINEMATIC_FLEET } from './cinematic-formation.js';
+import {
+  createFirstStageLaunchIntro,
+  shouldRenderPlayerDuringLaunch,
+} from './stage-one-launch-intro.js';
 import { combatFeedback } from './combat-feedback.js';
 import { shouldWarnBoss } from './boss-telegraph.js';
-import { FIGHTER_ROLES, fighterMotion, fighterAdvance, fighterAimOffsets } from './enemy-roles.js';
-import { fighterWaveAt } from './sector-waves.js';
+import { bossEncounterGate, SUBBOSS_BOSS_RECOVERY_SECONDS } from './encounter-separation.js';
+import {
+  FIGHTER_ROLES,
+  fighterMotion,
+  fighterAdvance,
+  fighterAimOffsets,
+  specialistFighterProfile,
+} from './enemy-roles.js';
+import { createSpecialistFighter } from './airborne-specialists.js';
+import {
+  createUrbanEnemyVehicle,
+  urbanVehicleProfile,
+  urbanVehiclePose,
+  urbanFighterSize,
+} from './urban-enemy-vehicles.js';
+import { fighterWaveAt, fighterWaveSize } from './sector-waves.js';
 import {
   fighterAllowedDuringArrival,
+  LATE_ARRIVAL_FIGHTER_CAP,
   arrivalFighterDepth,
   fighterArrivalAge,
   fighterMayFireAtDepth,
@@ -191,11 +243,19 @@ import {
 import {
   subbossProfile,
   subbossMotion,
+  subbossAimOffsets,
   subbossCooldown,
   subbossWindup,
   firstSubbossDeparture,
 } from './subboss-tactics.js';
 import { PET_ITEMS, readPetCare, collectPetItem } from './pet-collectibles.js';
+import {
+  SCORE_RULES,
+  stageClock,
+  comboBonus,
+  nearMissCrossing,
+  scoreStageClear,
+} from './stage-scoring.js';
 import { createPetPickup } from './pet-visuals.js';
 import { pickupStep } from './pickup-assist.js';
 import { createI18n } from './i18n.js';
@@ -241,10 +301,14 @@ export function createGame({
   document = globalThis.document,
   window = globalThis.window,
   rendererFactory = (options) => new T.WebGLRenderer(options),
+  cinematicStageFactory = createCinematicStage,
   requestFrame = globalThis.requestAnimationFrame,
   now = () => performance.now(),
   random = Math.random,
   autoLoop = true,
+  // Real play opens a campaign briefing before the first or resumed sector.
+  // Headless test harnesses can opt in without enabling animation frames.
+  preflightMap = autoLoop,
   spawnEncounters = true,
   // QA fixtures may inspect destruction without spawning hostile formations;
   // ordinary gameplay inherits the normal encounter toggle.
@@ -254,10 +318,15 @@ export function createGame({
   nativeLifecycle = false,
   onStageStarted = () => {},
   onStageFinished = () => {},
+  // The stage-04 exploration UI is not wired on production; no callback leaves current gameplay untouched.
+  onReactorAccessRequested = null,
 } = {}) {
   const { innerWidth, innerHeight, devicePixelRatio = 1 } = window;
   const frameAudit = createFrameAudit();
   const renderCostAudit = createRenderCostAudit();
+  const gpuMemoryAudit = createGpuMemoryAudit();
+  let gpuMemoryAuditRecording = false;
+  let gpuMemoryFrameCount = 0;
   let frameAuditContext = null;
   let pausePanel = 'controls';
   const matchMedia = (q) => window.matchMedia(q);
@@ -273,6 +342,7 @@ export function createGame({
     clamp = T.MathUtils.clamp,
     rnd = (a, b) => a + random() * (b - a);
   const hud = createHudWriteGuard($);
+  const haptics = createHapticFeedback(window);
   document.body.classList.add('menu');
   let renderer;
   try {
@@ -293,6 +363,9 @@ export function createGame({
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   const scene = new T.Scene();
+  // Only immutable standard obstacle clones can be recycled. Their geometry
+  // and materials belong to shared templates; do not dispose on release.
+  const obstaclePool = createReusableObstaclePool({ create: createObstacle });
   const camera = new T.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 2500);
   camera.position.set(0, 10, 32);
   camera.lookAt(0, 7, -50);
@@ -319,6 +392,7 @@ export function createGame({
     arcadeDone = false;
   const world = createWorld(scene, random, dynamicFlight),
     post = postProcessor(renderer, scene, camera, { coarsePointer: coarsePointer.matches });
+  const firstStageIntro = dynamicFlight ? createFirstStageLaunchIntro(scene, camera) : null;
   let lastFrameCost = { drawCalls: null, triangles: null, postPasses: 0 };
   post.resize(innerWidth, innerHeight);
   const dashTrail = createMechaDashTrail(scene);
@@ -328,6 +402,8 @@ export function createGame({
   const marvinRival = dynamicFlight ? createMarvinRival(scene) : null;
   let journey = initialJourney(0);
   let asteroidWallCooldown = 0;
+  let asteroidWallContacts = 0;
+  let asteroidCourseContacts = 0;
   const buildingMat = metal('#173344');
   const green = glowMaterial('#64ffe4', 4),
     enemyOrbMat = glowMaterial('#ff5065', 3);
@@ -353,6 +429,15 @@ export function createGame({
   const citySolidFrom = new T.Vector3();
   const citySolidTo = new T.Vector3();
   const citySolidOrigin = new T.Vector3();
+  // Reuse immutable-by-contract scratch vectors on every orbit/shot frame.
+  // crossesSolid and applyAxisAngle read these vectors without modifying them.
+  const projectileOrbitAxis = new T.Vector3(0, 1, 0);
+  const podCollisionHalf = new T.Vector3(1.6, 1.6, 1.6);
+  // Immutable extents reused for each shot; collision and impact helpers only read them.
+  const rivalCollisionHalf = new T.Vector3(13, 10, 16);
+  const bossWeakpointCollisionHalf = new T.Vector3(5, 5, 5);
+  const bossHullCollisionHalf = new T.Vector3(45, 20, 4);
+  const resolveObstacleShipContact = createObstacleShipResolver();
   let cityImpactCount = 0;
   scene.add(player);
   player.position.set(0, 6, 9);
@@ -381,7 +466,9 @@ export function createGame({
       player.scale.x,
     );
   }
-  function asteroidImpact() {
+  function asteroidImpact(source = 'wall') {
+    if (source === 'course') asteroidCourseContacts++;
+    else asteroidWallContacts++;
     if (asteroidWallCooldown > 0) return;
     asteroidWallCooldown = 1.25;
     hit(12);
@@ -405,8 +492,21 @@ export function createGame({
         createWing(pilot) {
           const wing = fighter();
           wing.name = 'five-cats-wingman-' + pilot.id;
-          wing.userData.paint?.forEach((material) => material.color.set(pilot.color));
-          wing.scale.setScalar(1.1);
+          const identity = CINEMATIC_FLEET.find(({ id }) => id === pilot.id);
+          const model = createShipModule(identity?.model ?? 'nova7');
+          const palette = shipColorAt(identity?.color ?? 'polar');
+          // The same fighter and ship-module geometry as the real playable craft.
+          // Wingmates keep their own established ship models and paint.
+          scaleFighterVisual(wing, 1.02);
+          model.scale.setScalar(1.02);
+          model.traverse((part) => {
+            if (part.material?.userData.paintModule) part.material.color.set(palette.color);
+          });
+          wing.userData.paint?.forEach((material) =>
+            material.color.set(material.userData.paintAccent ? palette.accent : palette.color),
+          );
+          wing.userData.launchModule = model;
+          wing.add(model);
           return wing;
         },
         fireFrom(origin, target, damage, element, charged, source = 'squad-support') {
@@ -615,6 +715,7 @@ export function createGame({
     for (const part of shipParts) part.visible = !robotMode;
     // shipParts captured the original module; every replacement must also follow the transformation.
     shipModule.visible = !robotMode;
+    if (evolution) evolution.visible = !robotMode;
     $('robotTouch').ariaPressed = String(robotMode);
     $('robotTouch').textContent = robotMode ? 'NAVE' : 'ROBÔ';
     syncDodgeControl();
@@ -679,6 +780,7 @@ export function createGame({
     petWave = 0,
     obstacleCd = 0,
     invuln = 0,
+    spawnVisibilityGrace = 0,
     roll = 0,
     rollCd = 0,
     rollHeld = false,
@@ -688,7 +790,6 @@ export function createGame({
     dashSide = 1,
     boosting = false,
     boostNeedsRelease = false,
-    orbitalAlertElapsed = 0,
     bossHp = 200,
     bossCd = 0,
     msgTime = 0,
@@ -708,10 +809,12 @@ export function createGame({
     podCount = 0,
     blueRings = 0,
     charge = 0,
+    chargeHeldSeconds = 0,
     chargeLatch = false,
     podsDetached = false,
     podCd = 0,
     subDone = false,
+    subbossClearedAt = null,
     rivalDone = false,
     baseDone = false,
     groundCd = 5,
@@ -725,6 +828,7 @@ export function createGame({
     menuThemePlaying = false,
     cinematic = null,
     cinematicStage = null,
+    skipGesture = null,
     bossVolley = 0,
     bossCombat = null,
     collapse = null,
@@ -744,6 +848,7 @@ export function createGame({
     marsPendingRoll = false,
     marsStormDamageCooldown = 0,
     warpDeparture = false,
+    victoryRadioBeat = -1,
     sectorStart = null,
     confirmation = null,
     settingsOpen = false,
@@ -758,7 +863,8 @@ export function createGame({
     barrier = 0,
     stasis = 0,
     berserk = 0,
-    bossHitPulse = 0;
+    bossHitPulse = 0,
+    bossCounterTime = 0;
   let weakpointEvidence = [];
   let evolution = null,
     evolutionStage = -1,
@@ -778,6 +884,8 @@ export function createGame({
     reactorGridSeconds = 0,
     reactorGridCompleted = false,
     reactorGridWave = 0,
+    reactorAccessStarted = false,
+    reactorAccessComplete = false,
     pickupFeedbackTime = 0;
   const tactics = () => bossTacticsAt(sectorIndex, bossCombat?.age ?? 0, bossCombat?.phase ?? 1);
   const relativeOrbit = () =>
@@ -809,12 +917,19 @@ export function createGame({
       : 1;
   const selectedWeapon = () => ARSENAL[dynamicFlight ? strategy.arsenal : 0];
   function evolve() {
-    if (!dynamicFlight || evolutionStage === stage()) return;
-    evolutionStage = stage();
-    if (evolution) player.remove(evolution);
-    evolution = createEvolution(evolutionStage);
-    player.add(evolution);
-    evolution.visible = !robotMode;
+    const nextStage = stage();
+    if (!dynamicFlight || evolutionStage === nextStage) return;
+    evolutionStage = nextStage;
+    // Progression beyond the cosmetic cap must not reallocate GPU geometry.
+    if (!evolution || evolution.userData.visualStage !== evolutionVisualStage(nextStage)) {
+      if (evolution) {
+        player.remove(evolution);
+        disposeFlightEvolution(evolution);
+      }
+      evolution = createFlightEvolution(nextStage);
+      player.add(evolution);
+      evolution.visible = !robotMode;
+    }
     setFighterEvolution(shipModule, evolutionStage);
     player.scale.setScalar(heroVisualScale(evolutionStage));
   }
@@ -833,11 +948,31 @@ export function createGame({
     if (!dynamicFlight || state !== 'playing') return;
     const available = ARSENAL.filter((w) => w.stage <= stage()).length;
     strategy.arsenal = (strategy.arsenal + 1) % available;
+    // The tactical pause freezes the simulation HUD loop. Selection feedback
+    // is UI-only and must update immediately while the battle stays frozen.
+    if (rpgTacticalPaused)
+      $('arsenalSwitch').textContent =
+        coarsePointer.matches && window.innerWidth <= 900
+          ? 'ARMA ' + selectedWeapon().name
+          : 'F · ' + selectedWeapon().name;
     message('ARMA · ' + selectedWeapon().name);
   }
   function cycleSpecial() {
     if (!dynamicFlight || state !== 'playing') return;
     strategy.special = (strategy.special + 1) % SPECIALS.filter((w) => w.stage <= stage()).length;
+    if (rpgTacticalPaused) {
+      const selected = SPECIALS[strategy.special].name;
+      $('specialSwitch').textContent =
+        coarsePointer.matches && window.innerWidth <= 900 ? 'RPG ' + selected : 'H · ' + selected;
+      $('quickRpg').setAttribute('data-selected', selected);
+      // The pause freezes the normal HUD refresh; the chosen spell can have
+      // a different energy cost and must not reuse a stale disabled state.
+      $('specialCast').disabled = specialCd > 0 || arcana < SPECIALS[strategy.special].cost;
+      $('specialCast').setAttribute(
+        'aria-label',
+        'Ativar ' + selected + ', energia ' + Math.floor(arcana),
+      );
+    }
   }
   function castSquadSpecial(kind) {
     if (!dynamicFlight || state !== 'playing' || !squad) return false;
@@ -884,6 +1019,11 @@ export function createGame({
     }
     message('ESPECIAL · ' + spell.name);
     return true;
+  }
+  function castBerserkFromMenu() {
+    if (state !== 'playing' || stage() < SPECIALS[3].stage) return false;
+    strategy.special = 3;
+    return castSpecial();
   }
   function activateQaBerserk() {
     // Repeatable QA action: genuine Berserk spell, isolated from campaign saves,
@@ -1016,6 +1156,10 @@ export function createGame({
     $('squadSelection').setAttribute?.('data-pilot', pilot.id);
     $('squadSelection').setAttribute?.('data-ship', pilotLoadout.ship);
     $('squadSelection').setAttribute?.('data-ship-color', pilotLoadout.color);
+    $('squadSelection').setAttribute?.(
+      'data-ship-evolution',
+      String(state === 'menu' ? stageAt(readSave(storage)?.strategy?.xp ?? 0) : stage()),
+    );
     $('profileAvatar').style.setProperty?.('--pilot', pilot.color);
     $('profileAvatar').textContent = '';
     $('profileAvatar').setAttribute?.('data-pilot', pilot.id);
@@ -1228,7 +1372,12 @@ export function createGame({
       petCare = result.care;
       score += result.points;
       credits += Math.ceil(result.points / 2);
-      message(result.message + ' RESGATADO · CUIDE DOS FIVE CATS');
+      if (stagePerformance) stagePerformance.petItems++;
+      if (result.perk.type === 'shield') hp = Math.min(maxHp(), hp + result.perk.amount);
+      if (result.perk.type === 'energy') energy = Math.min(100, energy + result.perk.amount);
+      if (result.perk.type === 'xp') gainXP(result.perk.amount);
+      // The small existing pickup flash already announces the loot.
+      // Do not add a full-width radio alert over the flying corridor.
       cue(result.audioCue);
       return;
     }
@@ -1236,11 +1385,18 @@ export function createGame({
       if (dynamicFlight) gainXP(4);
       else weapon = Math.min(5, weapon + 1);
       blueRings++;
-      if (blueRings % (dynamicFlight ? 6 : 3) === 0) podCount = Math.min(3, podCount + 1);
+      const beforePods = podCount;
+      if (blueRingPodReward(blueRings, dynamicFlight)) podCount = Math.min(3, podCount + 1);
       syncPods();
       message(
         dynamicFlight
-          ? 'XP +4 · EVOLUÇÃO ' + (stage() + 1) + ' · PODS ' + podCount
+          ? podCount > beforePods
+            ? 'POD ' + podCount + (podsDetached ? ' LIBERADO' : ' ACOPLADO') + ' · XP +4'
+            : 'XP +4 · EVOLUÇÃO ' +
+              (stage() + 1) +
+              (podCount < 3
+                ? ' · POD EM ' + blueRingsUntilPod(blueRings) + ' ANÉIS'
+                : ' · PODS MÁX.')
           : 'ARMA ' + WEAPONS[weapon] + ' · PODS ' + podCount,
       );
     } else {
@@ -1253,6 +1409,15 @@ export function createGame({
   function recordStageResult(outcome = 'cleared') {
     if (!dynamicFlight || developerSession || stageResultSent) return;
     stageResultSent = true;
+    if (outcome === 'cleared' && stagePerformance) {
+      const bonuses = scoreStageClear({
+        seconds: elapsed,
+        baselineSeconds: current().duration,
+        damageTaken: stagePerformance.damageTaken,
+      });
+      stagePerformance.bonuses = bonuses;
+      score += bonuses.total;
+    }
     try {
       Promise.resolve(
         onStageFinished({
@@ -1270,6 +1435,10 @@ export function createGame({
           bombsUsed: stagePerformance?.bombsUsed !== false,
           kills: stagePerformance?.kills ?? 0,
           rings: stagePerformance?.rings ?? 0,
+          maxCombo: stagePerformance?.maxCombo ?? 0,
+          nearMisses: stagePerformance?.nearMisses ?? 0,
+          petItems: stagePerformance?.petItems ?? 0,
+          scoreBonuses: stagePerformance?.bonuses ?? null,
           squadSpecialUsed: stagePerformance?.squadSpecialUsed === true,
         }),
       ).catch(() => {});
@@ -1281,6 +1450,10 @@ export function createGame({
   // keyboard focus in browsers that retain controls underneath the shop panel.
   // CSS provides the visual fallback and always keeps the hangar in front.
   function setIntermissionUI(active) {
+    if (active) {
+      $('strategyDrawer').open = false;
+      setRpgTacticalPaused(false);
+    }
     document.body.classList[active ? 'add' : 'remove']('intermission-active');
     for (const id of [
       'hud',
@@ -1315,10 +1488,25 @@ export function createGame({
     keys.clear();
     touchFire = touchBoost = false;
     charge = 0;
+    chargeHeldSeconds = 0;
     music?.start(sectorIndex, 'victory');
     $('bossHUD').hidden = true;
     $('shop').hidden = false;
     $('shopTitle').textContent = 'SETOR ' + String(sectorIndex + 1).padStart(2, '0') + ' LIBERTADO';
+    const bonuses = stagePerformance?.bonuses ?? { speed: 0, pristine: 0 };
+    $('stageScoreBreakdown').textContent =
+      'TEMPO ' +
+      stageClock(elapsed) +
+      ' · RAPIDEZ +' +
+      bonuses.speed +
+      ' · SEM DANO +' +
+      bonuses.pristine +
+      ' · COMBO ×' +
+      (stagePerformance?.maxCombo ?? 0) +
+      ' · ESQUIVAS ' +
+      (stagePerformance?.nearMisses ?? 0) +
+      ' · ITENS ' +
+      (stagePerformance?.petItems ?? 0);
     $('shopNext').textContent = 'PRÓXIMO: ' + SECTORS[sectorIndex + 1].name;
     $('campaignMap').hidden = true;
     renderShop();
@@ -1334,7 +1522,7 @@ export function createGame({
     return shopLevel(k) >= SHOP[k].max;
   }
   function renderShop() {
-    $('shopCredits').textContent = credits + ' CR · ' + score + ' ACERTOS · ' + bombs + ' BOMBAS';
+    $('shopCredits').textContent = credits + ' CR · ' + score + ' PONTOS · ' + bombs + ' BOMBAS';
     renderSkins();
     for (const k of Object.keys(SHOP)) {
       const level = shopLevel(k);
@@ -1388,22 +1576,58 @@ export function createGame({
     saveCheckpoint(sectorIndex + 1);
     return true;
   }
-  function showCampaignMap() {
-    if (state !== 'shop' || !appActive) return;
+  let campaignMapOrigin = 'hangar';
+  function openCampaignMap(origin) {
+    if (!appActive) return;
+    campaignMapOrigin = origin;
     state = 'map';
     $('shop').hidden = true;
-    drawCampaignMap(document, SECTORS, sectorIndex + 1);
+    // First launch or Continue uses the current sector. After a completed
+    // stage, the hangar points to the *next* unlocked destination.
+    drawCampaignMap(document, SECTORS, sectorIndex + (origin === 'hangar' ? 1 : 0));
+    $('mapBack').textContent = localization.translate(
+      origin === 'preflight' ? 'VOLTAR AO MENU' : 'VOLTAR AO HANGAR',
+    );
+    $('mapLaunch').textContent = localization.translate(
+      origin === 'preflight' ? 'INICIAR MISSÃO ↗' : 'INICIAR PRÓXIMA FASE ↗',
+    );
     $('campaignMap').hidden = false;
+    $('mapLaunch').focus?.({ preventScroll: true });
+  }
+  function showCampaignMap() {
+    if (state !== 'shop' || !appActive) return;
+    openCampaignMap('hangar');
   }
   function backToShop() {
     if (state !== 'map') return;
-    state = 'shop';
     $('campaignMap').hidden = true;
+    if (campaignMapOrigin === 'preflight') {
+      // A preflight briefing precedes the very first mission and Continue.
+      // Back does not change the checkpoint or pretend a hangar was earned.
+      campaignMapOrigin = 'hangar';
+      state = 'menu';
+      setIntermissionUI(false);
+      document.body.classList.remove('ranking-intermission');
+      document.body.classList.add('menu');
+      $('menu').hidden = false;
+      $('continue').hidden = !readSave(storage);
+      $('start').focus?.({ preventScroll: true });
+      return;
+    }
+    state = 'shop';
     $('shop').hidden = false;
     renderShop();
   }
   function nextSector() {
     if (!['shop', 'map'].includes(state) || !appActive) return;
+    if (state === 'map' && campaignMapOrigin === 'preflight') {
+      // Do not increment: the player has not yet started the selected sector.
+      campaignMapOrigin = 'hangar';
+      $('campaignMap').hidden = true;
+      resumeAudio();
+      enterSector(false);
+      return;
+    }
     $('campaignMap').hidden = true;
     resumeAudio();
     sectorIndex++;
@@ -1418,7 +1642,6 @@ export function createGame({
     setIntermissionUI(false);
     document.body.classList.remove('ranking-intermission');
     orbitalLaunchSequence.reset();
-    orbitalAlertElapsed = 0;
     reflexBoost.reset();
     heroEffects.reset();
     $('launchBoostNotice').hidden = true;
@@ -1474,7 +1697,11 @@ export function createGame({
     asteroidInterior?.reset(sectorIndex === 2);
     marvinRival?.reset();
     asteroidWallCooldown = 0;
-    squad?.begin(sectorIndex === 0 && enableSquadIntro && !skipSquadIntro);
+    asteroidWallContacts = 0;
+    asteroidCourseContacts = 0;
+    const showLaunch = sectorIndex === 0 && enableSquadIntro && !skipSquadIntro;
+    squad?.begin(showLaunch);
+    firstStageIntro?.reset(showLaunch, pilotLoadout.pilot);
     skipSquadIntro = false;
     lastStage = -1;
     elapsed = 0;
@@ -1499,11 +1726,15 @@ export function createGame({
     lastRangedCycle = bossIntentCycle = -1;
     bossMeleeResolved = false;
     bossIntent = null;
+    bossCounterTime = 0;
+    pilotPatternReader.reset();
     renderBossRadar(document, null);
     reactorGridSeconds = 0;
     reactorGridCompleted = false;
     reactorGridWave = 0;
-    specialCd = barrier = stasis = berserk = bossHitPulse = 0;
+    reactorAccessStarted = false;
+    reactorAccessComplete = false;
+    specialCd = barrier = stasis = berserk = bossHitPulse = bossCounterTime = 0;
     weakpointEvidence = [];
     podsDetached = false;
     podMode = 'docked';
@@ -1511,6 +1742,7 @@ export function createGame({
     podCd = 0;
     obstacleCd = 9;
     subDone = rivalDone = false;
+    subbossClearedAt = null;
     baseDone = sectorIndex === 1;
     // The first ground patrol enters before the suspended-train warning.
     groundCd = dynamicFlight && sectorIndex === 0 ? 3.6 : 5;
@@ -1523,8 +1755,10 @@ export function createGame({
     bossHp = 1400 + sectorIndex * 170;
     shotCd = 0;
     charge = 0;
+    chargeHeldSeconds = 0;
     chargeLatch = false;
     invuln = 3;
+    spawnVisibilityGrace = 3;
     energy = 100;
     hp = Math.min(maxHp(), hp + 30);
     if (resupply) bombs = Math.min(dynamicFlight ? 8 : 5, bombs + 1);
@@ -1556,10 +1790,13 @@ export function createGame({
     settingsOpen = false;
     document.body.classList[current().theme === 'city' ? 'add' : 'remove']('city-bright');
     document.body.classList.add('in-mission', 'stage-intro');
-    stageIntroTime = 3;
+    document.body.classList.toggle('launch-cinematic', showLaunch);
+    $('launchSkip').hidden = !showLaunch;
+    stageIntroTime = firstStageIntro?.active ? SQUAD_INTRO_DURATION : 3;
     pickupFeedbackTime = 0;
     $('pickupFlash').hidden = true;
     $('aimReticle').hidden = true;
+    $('urbanSubbossMarker').hidden = true;
     $('sectorLabel').textContent =
       (sectorIndex < 5 ? 'BLOCO I · ASCENSÃO' : 'BLOCO II · DEVASTADOR') +
       ' / ' +
@@ -1595,6 +1832,13 @@ export function createGame({
     stageResultSent = false;
     stagePerformance = {
       damageTaken: false,
+      combo: 0,
+      maxCombo: 0,
+      lastKillAt: -Infinity,
+      lastNearMissAt: -Infinity,
+      nearMisses: 0,
+      petItems: 0,
+      bonuses: null,
       bombsUsed: false,
       kills: 0,
       rings: 0,
@@ -1690,13 +1934,62 @@ export function createGame({
       $('aimReticle').style.top = (((1 - target.y) / 2) * window.innerHeight).toFixed(1) + 'px';
     }
   }
-  function pickupFeedback(kind) {
+  const urbanMarkerPoint = new T.Vector3();
+  function updateUrbanSubbossMarker() {
+    const marker = $('urbanSubbossMarker');
+    const target =
+      dynamicFlight &&
+      state === 'playing' &&
+      !rpgTacticalPaused &&
+      sectorIndex === 0 &&
+      orbitalLaunchSequence.snapshot().phase === 'city' &&
+      enemies.find((e) => !e.dead && e.kind === 'subboss' && e.o.position.z > -160);
+    if (!target) {
+      if (!marker.hidden) marker.hidden = true;
+      return;
+    }
+    camera.updateMatrixWorld();
+    urbanMarkerPoint.copy(target.o.position);
+    const depth = clamp(-urbanMarkerPoint.z, 0, 950);
+    const curve = (depth * depth) / (1 + depth * 0.002);
+    urbanMarkerPoint.x += route.turn * 0.0012 * curve;
+    urbanMarkerPoint.y += route.ascent * 0.001 * curve;
+    urbanMarkerPoint.project(camera);
+    const visible =
+      urbanMarkerPoint.z >= -1 &&
+      urbanMarkerPoint.z <= 1 &&
+      Number.isFinite(urbanMarkerPoint.x) &&
+      Number.isFinite(urbanMarkerPoint.y) &&
+      Math.abs(urbanMarkerPoint.x) <= 1 &&
+      Math.abs(urbanMarkerPoint.y) <= 1;
+    marker.hidden = !visible;
+    if (visible) {
+      hud.style('urbanSubbossMarker', 'left', ((urbanMarkerPoint.x + 1) * 50).toFixed(1) + '%');
+      hud.style('urbanSubbossMarker', 'top', ((1 - urbanMarkerPoint.y) * 50).toFixed(1) + '%');
+    }
+  }
+  function pickupFeedback(kind, podAcquired = false) {
     const element = $('pickupFlash');
     const pet = kind.startsWith('pet:');
+    const catLoot = pet ? PET_ITEMS.find((item) => item.id === kind.slice(4)) : null;
+    const perkLabel =
+      catLoot?.perk?.type === 'xp' ? 'XP' : catLoot?.perk?.type === 'shield' ? 'ESCUDO' : 'ENERGIA';
     element.textContent = pet
-      ? '✦ ' + (PET_ITEMS.find((item) => item.id === kind.slice(4))?.name ?? 'ITEM') + ' +1'
+      ? '✦ ' +
+        (catLoot?.name ?? 'ITEM') +
+        ' +' +
+        (catLoot?.points ?? 0) +
+        ' PTS · ' +
+        perkLabel +
+        ' +' +
+        (catLoot?.perk?.amount ?? 0)
       : kind === 'blue'
-        ? '✦ XP +4 · PODS'
+        ? podAcquired
+          ? '✦ POD ' + podCount + (podsDetached ? ' LIBERADO' : ' ACOPLADO')
+          : dynamicFlight
+            ? '✦ XP +4' +
+              (podCount < 3 ? ' · POD EM ' + blueRingsUntilPod(blueRings) : ' · PODS MÁX.')
+            : '✦ ARMA ' + WEAPONS[weapon]
         : '✦ ESCUDO +25';
     element.style.color = kind === 'blue' ? '#75c8ff' : kind === 'shield' ? '#92ff97' : '#ffd994';
     element.hidden = false;
@@ -1711,6 +2004,9 @@ export function createGame({
   }
   function dispose(o) {
     scene.remove(o);
+    // Safe only for explicitly leased immutable obstacle clones.
+    // All enemies, bosses, shots and special stage props keep their own path.
+    obstaclePool.release(o);
   }
   function explode(pos, n = 16, color = 0xffa04a, playGenericSound = true) {
     if (playGenericSound && n >= 12 && dynamicFlight) cue('explosion');
@@ -1737,8 +2033,11 @@ export function createGame({
       return;
     const receivedDamage = d * (dynamicFlight ? difficultyProfile(settings.difficulty).damage : 1);
     hp = Math.max(0, hp - receivedDamage);
-    if (stagePerformance && receivedDamage > 0) stagePerformance.damageTaken = true;
-    if (settings.vibration) window.navigator?.vibrate?.(45);
+    if (stagePerformance && receivedDamage > 0) {
+      stagePerformance.damageTaken = true;
+      stagePerformance.combo = 0;
+    }
+    if (settings.vibration) haptics.pulse(45);
     if (dynamicFlight && hp > 0 && hp / maxHp() <= 0.25) {
       $('criticalWarning').hidden = false;
       cue('critical');
@@ -1774,6 +2073,7 @@ export function createGame({
         keys.clear();
         touchFire = touchBoost = false;
         charge = 0;
+        chargeHeldSeconds = 0;
         music?.pause();
         message(
           'NAVE AVARIADA · ' +
@@ -1787,12 +2087,22 @@ export function createGame({
     if (e.dead) return;
     explode(e.o.position, e.kind === 'subboss' ? 48 : 16);
     if (e.kind === 'subboss') {
+      subbossClearedAt = elapsed;
       $('subHUD').hidden = true;
       music?.start(sectorIndex);
       message('CRUZADOR DESTRUÍDO / ROTA LIBERADA');
     }
     score += e.elite ? 15 : 1;
-    if (stagePerformance) stagePerformance.kills++;
+    if (stagePerformance) {
+      stagePerformance.kills++;
+      stagePerformance.combo =
+        elapsed - stagePerformance.lastKillAt <= SCORE_RULES.comboWindowSeconds
+          ? stagePerformance.combo + 1
+          : 1;
+      stagePerformance.maxCombo = Math.max(stagePerformance.maxCombo, stagePerformance.combo);
+      stagePerformance.lastKillAt = elapsed;
+      score += comboBonus(stagePerformance.combo);
+    }
     gainXP(e.elite ? 8 : 1);
     credits += e.elite ? 90 : 12;
     if (e.kind === 'base') {
@@ -1836,14 +2146,20 @@ export function createGame({
     sound(230, 0.25, 'sine');
     return true;
   }
+  function syncBombHud() {
+    hud.text('bombs', '◆ '.repeat(bombs) || '—');
+    hud.text('bombTouchCount', String(bombs));
+    const touch = $('bombTouch');
+    if (String(touch.getAttribute?.('data-count') ?? touch['data-count']) !== String(bombs))
+      touch.setAttribute('data-count', bombs);
+  }
   function bomb() {
     if (state !== 'playing' || bombs <= 0) return;
     bombs--;
     // HUD acknowledgement must not wait for the next expensive WebGL frame.
     // Under mobile GPU pressure, gameplay input may be received seconds before
     // the render loop next paints, so reflect the actual consumable immediately.
-    $('bombs').textContent = '◆ '.repeat(bombs) || '—';
-    $('bombTouch').setAttribute?.('data-count', bombs);
+    syncBombHud();
     if (stagePerformance) {
       stagePerformance.bombsUsed = true;
       if (boss) stagePerformance.primaryOnly = false;
@@ -1852,7 +2168,11 @@ export function createGame({
     for (let e of enemies)
       if (!e.dead) {
         if (e.kind === 'subboss') {
-          damageEnemy(e, 90 * bombPower, 'kinetic');
+          damageEnemy(
+            e,
+            (dynamicFlight ? 150 : 90) * bombPower,
+            dynamicFlight ? 'plasma-bomb' : 'kinetic',
+          );
           explode(e.o.position, 20);
           if (e.life <= 0) kill(e);
         } else kill(e);
@@ -1861,7 +2181,14 @@ export function createGame({
     hostile = [];
     if (boss) {
       explode(boss.position, 40);
-      damageBoss(35 * bombPower);
+      damageBoss(
+        dynamicFlight ? 175 * bombPower : 35,
+        null,
+        'kinetic',
+        false,
+        'weak',
+        dynamicFlight ? 'plasma-bomb' : 'weapon',
+      );
     }
     $('flash').style.background = '#baffff';
     $('flash').style.opacity = '.35';
@@ -1882,6 +2209,7 @@ export function createGame({
   }
   const shotMaterials = ARSENAL.map((w) => glowMaterial(w.color, 3));
   const bossShotMaterials = BOSS_WEAPON_COLORS.map((color) => glowMaterial(color, 3.8));
+  const pilotPatternReader = createPilotPatternReader();
   const hostileShotPool = createHostileProjectilePool({
     scene,
     geometry: orbGeo,
@@ -1905,7 +2233,35 @@ export function createGame({
           : stage() >= 4
             ? upgradedShotMaterials[0]
             : shotMaterials[strategy.arsenal];
+  const plasmaArcGeometry = new T.BufferGeometry();
+  const arcVertices = [];
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    const point = (radius, twist, z) => [
+      Math.cos(a + twist) * radius,
+      Math.sin(a + twist) * radius,
+      z,
+    ];
+    const vertices = [
+      point(0.35, 0, 0),
+      point(1.1, 0.25, 0.3),
+      point(0.85, -0.35, -0.3),
+      point(1.6, 0.15, 0.15),
+    ];
+    for (let j = 1; j < vertices.length; j++) arcVertices.push(...vertices[j - 1], ...vertices[j]);
+  }
+  plasmaArcGeometry.setAttribute('position', new T.Float32BufferAttribute(arcVertices, 3));
+  const plasmaArcMaterial = new T.LineBasicMaterial({
+    color: '#bdfaff',
+    transparent: true,
+    opacity: 0.95,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+  });
   const scatterShotMaterial = glowMaterial('#ffba70', 3);
+  const plasmaChainEffects = dynamicFlight ? createPlasmaChainEffects(scene) : null;
+  let plasmaChainHits = 0;
+  let plasmaChainDamage = 0;
   function impact(position, dealt = 1, { bossHit = false, weak = false, heavy = false } = {}) {
     if (!dynamicFlight) return;
     const feedback = combatFeedback(dealt, { boss: bossHit, weak });
@@ -1999,7 +2355,10 @@ export function createGame({
           b.travelled = 0;
           b.life = SCATTER_LIFETIME;
         }
-        b.o.scale.setScalar(mechaShotScale(podsDetached ? 1 : 1 + podCount * 0.22, robotMode));
+        b.o.scale.setScalar(
+          mechaShotScale(podsDetached ? 1 : 1 + podCount * 0.22, robotMode) *
+            (scatter ? 1 : weaponVisualScale(stage())),
+        );
         if (robotMode) b.source = 'mecha-heavy';
       }
     }
@@ -2169,28 +2528,35 @@ export function createGame({
   }
   function enemy(kind = 'fighter', assignedSlot = null) {
     const airborneRobot = kind === 'hover-walker';
-    const ground = kind === 'tank' || kind === 'walker' || airborneRobot;
-    const roleIndex = assignedSlot?.role
-      ? FIGHTER_ROLES.indexOf(assignedSlot.role)
-      : (fighterSerial + sectorIndex) % 3;
+    const vehicle = urbanVehicleProfile(kind);
+    const ground = kind === 'tank' || kind === 'walker' || airborneRobot || Boolean(vehicle);
+    const role = assignedSlot?.role ?? FIGHTER_ROLES[(fighterSerial + sectorIndex) % 3];
+    const roleIndex = FIGHTER_ROLES.indexOf(role);
     const tacticalFighter = dynamicFlight && kind === 'fighter';
+    const specialist = tacticalFighter ? specialistFighterProfile(role) : null;
     const subbossTactic = dynamicFlight && kind === 'subboss' ? subbossProfile(sectorIndex) : null;
     if (tacticalFighter) fighterSerial++;
-    let o = ground
-      ? createGroundEnemy(
-          airborneRobot ? 'walker' : kind,
-          dynamicFlight ? (groundWave + sectorIndex) % 3 : -1,
-        )
-      : kind === 'subboss'
-        ? createSubboss(sectorIndex)
-        : fighter(
-            true,
-            dynamicFlight
-              ? tacticalFighter
-                ? roleIndex
-                : (Math.floor(elapsed / 3) + sectorIndex) % 3
-              : -1,
-          );
+    const fighterSize =
+      tacticalFighter && sectorIndex === 0 && enableCitySetpieces ? urbanFighterSize(role) : 1;
+    let o = specialist
+      ? createSpecialistFighter(role)
+      : vehicle
+        ? createUrbanEnemyVehicle(kind)
+        : ground
+          ? createGroundEnemy(
+              airborneRobot ? 'walker' : kind,
+              dynamicFlight ? (groundWave + sectorIndex) % 3 : -1,
+            )
+          : kind === 'subboss'
+            ? createSubboss(sectorIndex)
+            : fighter(
+                true,
+                dynamicFlight
+                  ? tacticalFighter
+                    ? roleIndex
+                    : (Math.floor(elapsed / 3) + sectorIndex) % 3
+                  : -1,
+              );
     if (kind === 'base') {
       o = new T.Group();
       o.add(box(8, 12, 9, buildingMat, 0, -4, 0));
@@ -2200,7 +2566,13 @@ export function createGame({
     }
     const elite = !ground && kind !== 'fighter';
     o.scale.setScalar(
-      ground || kind === 'subboss' ? 1 : elite ? 1.6 : tacticalFighter ? 1.3 : 0.65,
+      specialist || ground || kind === 'subboss'
+        ? 1
+        : elite
+          ? 1.6
+          : tacticalFighter
+            ? 1.3 * fighterSize
+            : 0.65,
     );
     o.rotation.y = ground || kind === 'subboss' ? 0 : Math.PI;
     const x =
@@ -2213,13 +2585,50 @@ export function createGame({
           : ground
             ? -7
             : kind === 'subboss'
-              ? 10
+              ? dynamicFlight
+                ? clamp(player.position.y, 10, verticalFlightLimit() - 14)
+                : 10
               : dynamicFlight && sectorIndex === 0
                 ? rnd(12, 24)
                 : rnd(1, 19));
+    const urbanContact =
+      dynamicFlight &&
+      sectorIndex === 0 &&
+      enableCitySetpieces &&
+      (tacticalFighter ||
+        kind === 'subboss' ||
+        (orbitalLaunchSequence.snapshot().phase === 'orbit' && ['rival', 'base'].includes(kind)));
+    const cityAnchor = urbanContact ? new T.Vector2(player.position.x, player.position.y) : null;
+    // Apply the fitted lane only to new orbital formations, so fighters
+    // already crossing the atmosphere never snap to a new coordinate.
+    const orbitFormation =
+      tacticalFighter && urbanContact && orbitalLaunchSequence.snapshot().phase === 'orbit';
+    const orbitalSpread = clamp(camera.aspect * 24, 8, 18);
     o.position.set(
-      x,
-      y,
+      orbitFormation
+        ? fitOrbitalFormationLane(
+            cityAnchor.x,
+            clamp(x, -15, 15),
+            -flightLimit(),
+            flightLimit(),
+            orbitalSpread,
+          )
+        : urbanContact
+          ? clamp(
+              cityAnchor.x + (kind === 'subboss' ? 0 : clamp(x, -15, 15)),
+              -flightLimit(),
+              flightLimit(),
+            )
+          : x,
+      orbitFormation
+        ? fitOrbitalFormationLane(cityAnchor.y, y - 18, 2, verticalFlightLimit(), 8)
+        : urbanContact
+          ? clamp(
+              cityAnchor.y + (kind === 'subboss' ? 4 : clamp(y - 22, -8, 10)),
+              2,
+              verticalFlightLimit(),
+            )
+          : y,
       tacticalFighter ? arrivalFighterDepth(sectorIndex, assignedSlot?.arrivalIndex) : -200,
     );
     if (assignedSlot?.europaBreach)
@@ -2232,10 +2641,13 @@ export function createGame({
         const muzzle = new T.Mesh(muzzleGeometry, muzzleMaterial);
         muzzle.name = side < 0 ? 'enemy-muzzle-left' : 'enemy-muzzle-right';
         muzzle.position.set(
-          side * (ground ? 1.8 : 2.7),
-          ground ? 0.2 : 0,
-          ground ? 11.8 : kind === 'subboss' ? 13 : kind === 'base' ? 6 : -3.7,
+          side * (specialist?.muzzleX ?? vehicle?.muzzleX ?? (ground ? 1.8 : 2.7)),
+          specialist?.muzzleY ?? (ground ? 0.2 : 0),
+          specialist?.muzzleZ ??
+            vehicle?.muzzleZ ??
+            (ground ? 11.8 : kind === 'subboss' ? 13 : kind === 'base' ? 6 : -3.7),
         );
+        if (role === 'scout' && specialist) muzzle.scale.setScalar(0.55);
         mount.add(muzzle);
       }
     }
@@ -2253,12 +2665,16 @@ export function createGame({
     }
     scene.add(o);
     const attackGlow = tacticalFighter
-      ? halo(['#ff7c69', '#65e6ff', '#ffc45e'][roleIndex], 8, 0.85)
+      ? halo(specialist?.color ?? ['#ff7c69', '#65e6ff', '#ffc45e'][roleIndex], 8, 0.85)
       : subbossTactic
         ? halo(subbossTactic.color, 12, 0.9)
         : null;
     if (attackGlow) {
-      attackGlow.position.set(0, tacticalFighter ? 1 : 2, tacticalFighter ? -5 : 16);
+      attackGlow.position.set(
+        0,
+        tacticalFighter ? 1 : 2,
+        specialist?.muzzleZ ?? (tacticalFighter ? -5 : 16),
+      );
       attackGlow.visible = false;
       o.add(attackGlow);
     }
@@ -2271,25 +2687,32 @@ export function createGame({
     const initialCooldown = rnd(1, 3);
     enemies.push({
       o,
-      role: tacticalFighter ? FIGHTER_ROLES[roleIndex] : null,
+      role: tacticalFighter ? role : null,
+      specialist,
       arrivalIndex: assignedSlot?.arrivalIndex ?? 0,
       europaBreach: assignedSlot?.europaBreach ?? null,
       subbossTactic,
+      cityAnchor,
+      orbitFormation,
       attackGlow,
       x,
       y,
       phase,
-      cd: tacticalFighter ? 1.2 : subbossTactic ? 1.6 : initialCooldown,
+      cd:
+        specialist?.firstShot ??
+        vehicle?.firstShot ??
+        (tacticalFighter ? 1.2 : subbossTactic ? 1.6 : initialCooldown),
+      volley: 0,
       life:
         kind === 'subboss'
           ? dynamicFlight
             ? 360 + sectorIndex * 90
             : 180 + sectorIndex * 40
           : ground
-            ? (kind === 'walker' ? 28 : 14) + sectorIndex * 3
+            ? (vehicle?.life ?? (kind === 'walker' ? 28 : 14)) + sectorIndex * 3
             : elite
               ? 35 + sectorIndex * 8
-              : 2 + Math.floor(sectorIndex / 3),
+              : (specialist?.life ?? 2) + Math.floor(sectorIndex / 3),
       variant: (groundWave + sectorIndex) % 5,
       age: 0,
       combatPhase: 1,
@@ -2299,20 +2722,33 @@ export function createGame({
         kind === 'subboss' ? (dynamicFlight ? 360 + sectorIndex * 90 : 180 + sectorIndex * 40) : 1,
       ground,
       airborneRobot,
-      hitY: airborneRobot ? 0 : kind === 'walker' ? 18 : kind === 'tank' ? 5 : 0,
-      half: new T.Vector3(
-        ground
-          ? kind === 'walker'
-            ? 10
-            : 6
-          : kind === 'subboss'
-            ? 16
-            : tacticalFighter
-              ? 5.5
-              : 3.4,
-        ground ? (kind === 'walker' ? 10 : 3) : kind === 'subboss' ? 5 : tacticalFighter ? 2.6 : 2,
-        ground ? 8 : tacticalFighter ? 4.5 : 3,
-      ),
+      hitY: vehicle?.hitY ?? (airborneRobot ? 0 : kind === 'walker' ? 18 : kind === 'tank' ? 5 : 0),
+      half: specialist
+        ? new T.Vector3(...specialist.half)
+        : vehicle
+          ? new T.Vector3(...vehicle.half)
+          : new T.Vector3(
+              ground
+                ? kind === 'walker'
+                  ? 10
+                  : 6
+                : kind === 'subboss'
+                  ? 16
+                  : tacticalFighter
+                    ? 5.5
+                    : 3.4,
+              ground
+                ? kind === 'walker'
+                  ? 10
+                  : 3
+                : kind === 'subboss'
+                  ? 5
+                  : tacticalFighter
+                    ? 2.6
+                    : 2,
+              ground ? 8 : tacticalFighter ? 4.5 : 3,
+            ).multiplyScalar(fighterSize),
+      vehicle,
       dead: false,
       elite,
       kind,
@@ -2362,7 +2798,110 @@ export function createGame({
       });
     });
   }
+  // Suspends the same stage-04 mission while another renderer owns the pilot exploration.
+  // A missing renderer callback leaves the existing game path completely unchanged.
+  function startReactorAccess() {
+    if (
+      typeof onReactorAccessRequested !== 'function' ||
+      reactorAccessStarted ||
+      reactorAccessComplete ||
+      state !== 'playing' ||
+      sectorIndex !== 3
+    )
+      return false;
+    releaseControls();
+    touchFire = touchBoost = false;
+    let accepted = false;
+    try {
+      accepted =
+        onReactorAccessRequested({
+          sector: 3,
+          modules: DEVASTADOR_ACCESS_MODULES,
+          complete: finishReactorAccess,
+          abort: abortReactorAccess,
+        }) === true;
+    } catch (error) {
+      // An unavailable exploration renderer must not crash or silently soft-lock the campaign.
+      console.error('Devastador reactor access:', error);
+    }
+    if (!accepted) {
+      message('ACESSO AO REATOR INDISPONÍVEL · MISSÃO PAUSADA · REINICIE OU SAIA');
+      pause();
+      return false;
+    }
+    reactorAccessStarted = true;
+    state = 'reactor-access';
+    music?.pause();
+    mechaEngine?.silence();
+    $('bossIncoming').hidden = true;
+    $('strategyControls').hidden = true;
+    message('DEVASTADOR · ATIVE OS 3 MÓDULOS PARA ACESSAR O NÚCLEO', 'calvin');
+    return true;
+  }
+
+  function finishReactorAccess(activated) {
+    if (state !== 'reactor-access' || !reactorModulesComplete(activated)) return false;
+    reactorAccessComplete = true;
+    reactorAccessStarted = false;
+    state = 'playing';
+    // Three activated modules are the final reactor gate. The existing boss
+    // begins its long-range approach on the next flight frame, without a
+    // redundant empty segment or a second artificial warning countdown.
+    elapsed = Math.max(elapsed, current().duration);
+    bossWarned = true;
+    bossWarningTime = 0;
+    // Exploring the station already separated this beat from the midstage
+    // encounter, even though mission time was frozen during disembark.
+    subDone = true;
+    subbossClearedAt = Math.min(
+      subbossClearedAt ?? elapsed,
+      elapsed - SUBBOSS_BOSS_RECOVERY_SECONDS,
+    );
+    releaseControls();
+    invuln = Math.max(invuln, 4);
+    music?.resume();
+    $('strategyControls').hidden = !dynamicFlight;
+    message('OS 3 MÓDULOS FORAM ATIVADOS · NÚCLEO EXPOSTO · PREPARE-SE!', 'bia');
+    return true;
+  }
+
+  function abortReactorAccess() {
+    if (state !== 'reactor-access') return false;
+    reactorAccessStarted = false;
+    state = 'playing';
+    // Pause instead of allowing an unfinished gate to be bypassed.
+    pause();
+    return true;
+  }
+
+  function enterReactorAccessForQA() {
+    if (
+      !developerAvailable ||
+      !developerSession ||
+      sectorIndex !== 3 ||
+      state !== 'playing' ||
+      developerScenario?.encounter !== 'stage'
+    )
+      return false;
+    elapsed = Math.max(elapsed, current().duration * DEVASTADOR_ACCESS_THRESHOLD);
+    for (const e of enemies) dispose(e.o);
+    enemies = [];
+    subDone = true;
+    subbossClearedAt = elapsed;
+    return startReactorAccess();
+  }
+
   function makeBoss() {
+    // The live reactor is locked until the three interior modules are complete.
+    // Direct boss QA remains independent; legacy gameplay has no callback.
+    if (
+      dynamicFlight &&
+      sectorIndex === 3 &&
+      typeof onReactorAccessRequested === 'function' &&
+      !reactorAccessComplete &&
+      !(developerSession && developerScenario?.encounter === 'boss')
+    )
+      return;
     if (dynamicFlight && sectorIndex === 2) {
       journey = advanceJourney(journey, 'arenaReached');
       asteroidInterior.setPhase(journey.phase);
@@ -2456,17 +2995,21 @@ export function createGame({
     if (stagePerformance && source !== 'weapon') stagePerformance.primaryOnly = false;
     boss.updateMatrixWorld(true);
     const parts = boss.userData.parts.filter((p) => p.hp > 0);
-    const spendDamage = (value, chargedShot) =>
-      source === 'squad-plasma' || source === 'squad-overdrive'
+    const squadSuper = source === 'squad-plasma' || source === 'squad-overdrive';
+    const spendDamage = (value, chargedShot) => {
+      if (source === 'plasma-bomb') return bossCombat.spendBomb(value);
+      if (source.endsWith('overcharge')) return bossCombat.spendOvercharge(value);
+      return squadSuper
         ? bossCombat.spendSquadSpecial(value)
         : bossCombat.spend(value, chargedShot);
+    };
     if (hitZone === 'hull' && boss.userData.sabotage) return 0;
     if (hitZone === 'hull' && dynamicFlight) {
       // Hull plating absorbs most damage but does not make ordinary hits meaningless.
       // Generators must still be destroyed and the exposed core gets the final blow.
-      const chip =
-        spendDamage(amount * 0.75, charged) * bossDamageMultipliers('hull', parts.length);
-      const floor = bossCombat.max * (parts.length > 0 ? 0.72 : 0.12);
+      const hullRatio = bossDamageMultipliers('hull', parts.length) * (squadSuper ? 3.6 : 1);
+      const chip = spendDamage(amount * 0.75, charged) * hullRatio;
+      const floor = bossCombat.max * (parts.length > 0 ? (squadSuper ? 0.55 : 0.72) : 0.12);
       const dealt = Math.min(chip, Math.max(0, bossCombat.hp - floor));
       bossCombat.damage(dealt);
       bossHp = bossCombat.hp;
@@ -2477,7 +3020,8 @@ export function createGame({
     if (dynamicFlight)
       amount =
         elementalDamage(amount, element, weaknessAt(sectorIndex, bossCombat.phase)) *
-        (tactics().vulnerable ? 1.5 : 1);
+        (tactics().vulnerable ? 1.5 : 1) *
+        (bossCounterTime > 0 ? 1.35 : 1);
     let part = target
       ? parts.find((p) =>
           dynamicFlight
@@ -2579,13 +3123,20 @@ export function createGame({
         arr.length = 0;
       }
       collapseTime = collapseBurst = 0;
+      victoryRadioBeat = -1;
       collapseFinal = false;
       warpDeparture = false;
       collapse = createCollapse(boss.position, { final: sectorIndex === SECTORS.length - 1 });
       scene.add(collapse);
       music?.start(sectorIndex, 'collapse');
       $('bossState').textContent = 'COLAPSO DO REATOR';
-      $('attackWarning').setAttribute?.('data-severity', 'danger');
+      // Ordinary boss victory is a safe cinematic: the reactor cue is
+      // informational so the Five Cats radio can actually be heard/read.
+      // Devastador keeps its separate danger-first emergency escape.
+      $('attackWarning').setAttribute?.(
+        'data-severity',
+        dynamicFlight && !boss.userData.sabotage ? 'info' : 'danger',
+      );
       $('attackWarning').textContent = 'REATOR INSTÁVEL / AFASTE-SE';
       reticle.visible = false;
       player.visible = true;
@@ -2607,7 +3158,16 @@ export function createGame({
       }
     }
     collapseTime += dt;
-    if (dynamicFlight) {
+    // The regular victory has one deterministic radio speaker at a time.
+    // The Devastador finale already has its own five-cat evacuation dialogue.
+    if (dynamicFlight && !boss?.userData.sabotage) {
+      const beat = victoryDialogueAt(collapseTime);
+      if (beat && beat.index !== victoryRadioBeat) {
+        victoryRadioBeat = beat.index;
+        message(beat.text, beat.speaker);
+      }
+    }
+    if (dynamicFlight && !boss?.userData.sabotage) {
       const jump = warpExitAt(collapseTime, boostRequested());
       if (jump.active && !warpDeparture) {
         warpDeparture = true;
@@ -2699,7 +3259,9 @@ export function createGame({
     const vibration = collapseFinal ? Math.max(0, 1 - (collapseTime - 4.7) / 2) : 0.15;
     camera.position.x += Math.sin(collapseTime * 35) * vibration * 0.8;
     camera.position.y += Math.cos(collapseTime * 27) * vibration * 0.4;
-    if (collapseTime >= COLLAPSE_SECONDS) {
+    const victoryExitSeconds =
+      dynamicFlight && !boss.userData.sabotage ? VICTORY_EXIT_SECONDS : COLLAPSE_SECONDS;
+    if (collapseTime >= victoryExitSeconds) {
       if (boss.userData.sabotage) {
         document.body.classList.remove('devastador-escape');
         document.body.classList.remove('devastador-warp');
@@ -2738,10 +3300,15 @@ export function createGame({
     $('result').hidden = false;
     $('resultTitle').textContent = win ? 'A TERRA ESTÁ LIVRE' : 'NAVE ABATIDA';
     $('resultText').textContent =
-      `${score} acertos · ${Math.floor(totalTime / 60)}m ${String(Math.floor(totalTime % 60)).padStart(2, '0')}s de voo. ${win ? 'Marvin derrotado. Os suprimentos estão de volta. Five Cats, missão cumprida.' : 'Use o giro para bloquear disparos e os anéis para recuperar escudo.'}`;
+      `${score} pontos · ${Math.floor(totalTime / 60)}m ${String(Math.floor(totalTime % 60)).padStart(2, '0')}s de voo. ${win ? 'Marvin derrotado. Os suprimentos estão de volta. Five Cats, missão cumprida.' : 'Use o giro para bloquear disparos e os anéis para recuperar escudo.'}`;
     $('resultLabel').textContent = win ? 'MISSÃO CUMPRIDA' : 'TENTE NOVAMENTE';
   }
   function clearWorld() {
+    if (firstStageIntro?.active) {
+      firstStageIntro.finish();
+      document.body.classList.remove('launch-cinematic');
+      $('launchSkip').hidden = true;
+    }
     prepareGeneration++;
     bossShadersWarm = false;
     if (preparedBoss) {
@@ -2761,6 +3328,9 @@ export function createGame({
         else if (arr === particles) particlePool.release(e);
         else dispose(e.o);
       }
+    plasmaChainEffects?.clear();
+    plasmaChainHits = 0;
+    plasmaChainDamage = 0;
     enemies = [];
     shots = [];
     hostile = [];
@@ -2774,6 +3344,8 @@ export function createGame({
     boss = null;
   }
   function start(resume = false, restart = null, skipSquad = false, developerRun = false) {
+    $('strategyDrawer').open = false;
+    setRpgTacticalPaused(false);
     skipSquadIntro = skipSquad;
     if (!appActive) return;
     developerSession = developerAvailable && developerRun;
@@ -2867,7 +3439,12 @@ export function createGame({
     settingsOpen = false;
     unlockAudio();
     menuThemePlaying = false;
-    enterSector(false);
+    if (dynamicFlight && preflightMap && !developerSession) {
+      setIntermissionUI(true);
+      openCampaignMap('preflight');
+    } else {
+      enterSector(false);
+    }
     // The selected Five Cats pilot is already the active player on frame zero.
     // Do not leave the previous/default pilot on the HUD until the first tick.
     $('pilotName').textContent =
@@ -2928,7 +3505,7 @@ export function createGame({
     ])
       $(id).value = value;
     if (scenario.encounter !== 'stage') {
-      if (scenario.sector === 0) {
+      if (scenario.sector === 0 && scenario.encounter !== 'subboss') {
         // Advance the genuine orbital state machine, never bypass the main campaign gate.
         orbitalLaunchSequence.advance({
           seconds: 23,
@@ -2954,6 +3531,7 @@ export function createGame({
       }
       // Keep the test focused on its selected encounter, not ambient enemies/pickups.
       subDone = rivalDone = baseDone = tunnelDone = arcadeDone = true;
+      subbossClearedAt = elapsed;
       spawnCd = groundCd = obstacleCd = ringCd = petCd = Infinity;
       if (scenario.encounter === 'subboss') {
         elapsed = current().duration * 0.25;
@@ -2995,17 +3573,84 @@ export function createGame({
       ' · SEM RANK';
     return true;
   }
+  let rpgTacticalPaused = false;
+  let rpgFrozenFrames = 0;
+  function setRpgTacticalPaused(active) {
+    // Tactical pause is independent of the game's ordinary Pause screen.
+    if (active && (!dynamicFlight || state !== 'playing' || !coarsePointer.matches)) return false;
+    if (rpgTacticalPaused === !!active) return rpgTacticalPaused;
+    rpgTacticalPaused = !!active;
+    rpgFrozenFrames = 0;
+    document.body.classList.toggle('rpg-tactical-paused', rpgTacticalPaused);
+    if (rpgTacticalPaused) {
+      releaseControls();
+      music?.pause();
+      mechaEngine?.silence();
+      audioCues?.silence();
+    } else if (state === 'playing' && appActive) music?.resume();
+    return rpgTacticalPaused;
+  }
+  // A skip is a one-shot handoff. Only suppress a following pointer click
+  // near the same point for a short time; keyboard and different controls
+  // remain usable immediately.
+  function rememberSkipGesture(event) {
+    if (
+      !event ||
+      (!event.pointerType && !(event.detail > 0)) ||
+      !Number.isFinite(event.clientX) ||
+      !Number.isFinite(event.clientY)
+    )
+      return;
+    skipGesture = { x: event.clientX, y: event.clientY, at: now() };
+  }
+  function repeatedSkipGesture(event) {
+    if (!skipGesture || !event || (!event.pointerType && !(event.detail > 0))) return false;
+    const age = now() - skipGesture.at;
+    return (
+      age >= 0 &&
+      age < 450 &&
+      Math.hypot(event.clientX - skipGesture.x, event.clientY - skipGesture.y) <= 32
+    );
+  }
+  function completeStageOneLaunch() {
+    squad?.skipIntro();
+    firstStageIntro?.finish();
+    releaseControls();
+    flightCamera.reset(player.position);
+    stageIntroTime = 0;
+    document.body.classList.remove('stage-intro', 'launch-cinematic');
+    $('launchSkip').hidden = true;
+    $('game').focus?.({ preventScroll: true });
+  }
+  function skipStageOneLaunch(event) {
+    if (
+      !appActive ||
+      state !== 'playing' ||
+      !firstStageIntro?.active ||
+      !(squad?.snapshot().intro > 0)
+    )
+      return false;
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    completeStageOneLaunch();
+    rememberSkipGesture(event);
+    return true;
+  }
   function pause() {
+    $('strategyDrawer').open = false;
+    setRpgTacticalPaused(false);
     if (!appActive) return;
     if (['playing', 'collapsing', 'respawning', 'arcade'].includes(state)) {
       pausedFrom = state;
       releaseControls();
       state = 'paused';
+      $('launchSkip').hidden = true;
       $('bossIncoming').hidden = true;
       music?.pause();
       mechaEngine?.silence();
       audioCtx?.suspend?.().catch(() => {});
       $('pauseMenu').hidden = false;
+      $('strategyControls').hidden = true;
       $('pauseConfirmPanel').hidden = true;
       $('pauseActions').hidden = false;
       confirmation = null;
@@ -3019,8 +3664,10 @@ export function createGame({
     } else if (state === 'paused' && !settingsOpen && !confirmation) {
       resumeAudio();
       state = pausedFrom;
+      $('launchSkip').hidden = !(state === 'playing' && squad?.snapshot().intro > 0);
       $('bossIncoming').hidden = state !== 'playing' || bossWarningTime <= 0;
       $('pauseMenu').hidden = true;
+      $('strategyControls').hidden = !dynamicFlight || state !== 'playing';
       $('pause').textContent = 'Ⅱ';
       if (!(dynamicFlight && coarsePointer.matches && stageIntroTime > 0 && msgTime > 0))
         message('Missão retomada.');
@@ -3040,6 +3687,8 @@ export function createGame({
   }
   function exitToMenu() {
     if (state !== 'paused') return;
+    $('strategyDrawer').open = false;
+    setRpgTacticalPaused(false);
     releaseControls();
     music?.pause();
     clearWorld();
@@ -3054,7 +3703,7 @@ export function createGame({
     settingsOpen = false;
     stageIntroTime = 0;
     setIntermissionUI(false);
-    document.body.classList.remove('in-mission', 'stage-intro', 'city-bright');
+    document.body.classList.remove('in-mission', 'stage-intro', 'launch-cinematic', 'city-bright');
     document.body.classList.add('menu');
     for (const id of [
       'pauseMenu',
@@ -3108,6 +3757,15 @@ export function createGame({
       renderFrameAudit();
     }
   }
+  function captureGpuMemory(phase) {
+    return gpuMemoryAudit.capture(renderer, {
+      sector: sectorIndex + 1,
+      phase,
+      // performance.memory is optional and browser-specific; this is JS heap,
+      // not VRAM. No unsupported browser is assigned a guessed memory value.
+      jsHeapBytes: window.performance?.memory?.usedJSHeapSize ?? null,
+    });
+  }
   function renderFrameAudit() {
     const result = frameAudit.report();
     const renderCost = renderCostAudit.report();
@@ -3124,6 +3782,8 @@ export function createGame({
         width: window.innerWidth,
         height: window.innerHeight,
         dpr: window.devicePixelRatio ?? 1,
+        // High mode may render internally below physical DPR. Show both.
+        renderDpr: renderer.getPixelRatio?.() ?? null,
         ...frameAuditContext,
       }) +
       '\n' +
@@ -3170,21 +3830,35 @@ export function createGame({
               : 'Passes pós-processamento (pico)') +
           ': ' +
           renderCost.maxPostPasses
-        : '');
+        : '') +
+      '\n' +
+      formatGpuMemoryAudit(gpuMemoryAudit.report(), { language: settings.language });
     $('auditStart').disabled = result.active;
     $('auditStop').disabled = !result.active;
     $('auditCopy').disabled = result.frames === 0;
   }
+  let appliedGraphicsBudget = null;
   function applyRenderBudget(budget) {
-    heroEffects.setQuality(budget.quality, coarsePointer.matches);
-    pixelLimit =
-      graphicsPixelRatioLimit(budget.quality, {
-        coarsePointer: coarsePointer.matches,
-      }) * budget.resolutionScale;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio ?? 1, pixelLimit));
-    world.setGraphicsQuality(budget.quality);
-    post.setGraphicsQuality(budget.quality);
-    post.resize(window.innerWidth, window.innerHeight);
+    const transition = graphicsBudgetTransition(appliedGraphicsBudget, budget, {
+      coarsePointer: coarsePointer.matches,
+      devicePixelRatio: window.devicePixelRatio ?? 1,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    });
+    pixelLimit = transition.pixelLimit;
+    // Scenery quality affects thousands of meshes. An adaptive DPR update
+    // must never redo that work while a space-object wave is on screen.
+    if (transition.qualityChanged) {
+      heroEffects.setQuality(budget.quality, coarsePointer.matches);
+      world.setGraphicsQuality(budget.quality);
+      post.setGraphicsQuality(budget.quality);
+    }
+    if (transition.pixelRatioChanged) renderer.setPixelRatio(transition.pixelRatio);
+    // Switching Medium -> High may enable bloom even at the same DPR;
+    // allocate its targets exactly once when that quality state changes.
+    if (transition.pixelRatioChanged || transition.qualityChanged)
+      post.resize(window.innerWidth, window.innerHeight);
+    appliedGraphicsBudget = transition.next;
     if (document.body.dataset) {
       document.body.dataset.graphicsQuality = budget.quality;
       document.body.dataset.graphicsAdaptive = String(budget.adaptive);
@@ -3196,6 +3870,8 @@ export function createGame({
       // render presets. Invalidate both samplers before changing quality.
       frameAudit.clear();
       renderCostAudit.clear();
+      gpuMemoryAudit.clear();
+      gpuMemoryAuditRecording = false;
       frameAuditContext = null;
       activeGraphicsSetting = settings.graphics;
       adaptiveGraphics.reset(settings.graphics);
@@ -3268,6 +3944,12 @@ export function createGame({
       if (typeof settings[key] === 'boolean') $(id).checked = settings[key];
       else $(id).value = String(settings[key]);
     }
+    // A saved vibration preference cannot enable missing browser hardware APIs.
+    // Disable its checkbox with a localized explanation, especially in Safari iOS.
+    $('settingVibration').disabled = !haptics.available;
+    $('settingVibration').checked = haptics.available && settings.vibration;
+    $('vibrationSupportHint').hidden = haptics.available;
+    $('vibrationSupportHint').textContent = uiText(settings.language, 'vibrationUnavailable');
     $('touch').style.opacity = String(settings.opacity);
     // Options controls actual button translucency, not just its parent wrapper.
     $('touch').style.setProperty?.('--nw-touch-preference', String(settings.opacity));
@@ -3313,19 +3995,44 @@ export function createGame({
     $('cinematicSpeaker').textContent = beat.speaker;
     renderCinematicPortrait(document, beat.speaker);
     $('cinematicCaption').textContent = beat.text;
-    cinematicStage?.update(cinematic.elapsed, window.innerWidth, window.innerHeight);
+    try {
+      cinematicStage?.update(cinematic.elapsed, window.innerWidth, window.innerHeight);
+    } catch (error) {
+      releaseCinematicStage();
+      $('cinematicCanvas').hidden = true;
+      console.warn('Nova Wing: cinematic renderer stopped; retaining captions', error);
+    }
     $('cinematicProgress').style.width =
       (Math.min(1, cinematic.elapsed / cinematic.duration) * 100).toFixed(1) + '%';
   }
-  function finishCinematic(skipSquad = false) {
-    if (!cinematic) return;
+  function releaseCinematicStage() {
+    const stage = cinematicStage;
+    cinematicStage = null;
+    // The optional GPU scene must never block mission navigation if its
+    // context was lost or disposal fails.
+    try {
+      stage?.destroy();
+    } catch (error) {
+      console.warn('Nova Wing: cinematic cleanup failed', error);
+    }
+  }
+  function finishCinematic(event) {
+    if (!cinematic || state !== 'menu' || !appActive) return false;
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
     const playMission = cinematic.playMission;
     cinematic = null;
-    cinematicStage?.destroy();
-    cinematicStage = null;
+    releaseCinematicStage();
     $('cinematic').hidden = true;
-    if (playMission) start(false, null, skipSquad);
-    else $('menu').hidden = false;
+    if (playMission) start(false, null, false);
+    else {
+      $('menu').hidden = false;
+      $('watchIntro').focus?.({ preventScroll: true });
+    }
+    // Start may synchronously build the briefing/world. The guard must start
+    // when the new controls become available, not before that work.
+    rememberSkipGesture(event);
+    return true;
   }
   function advanceCinematic(dt) {
     if (!cinematic) return;
@@ -3333,10 +4040,14 @@ export function createGame({
     if (cinematic.elapsed >= cinematic.duration) finishCinematic();
     else updateCinematic();
   }
+  function canUseMenuAction() {
+    return state === 'menu' && appActive && !cinematic && !settingsOpen;
+  }
   function beginCinematic(playMission = true) {
-    if (!dynamicFlight || !appActive) {
+    if (!canUseMenuAction()) return false;
+    if (!dynamicFlight) {
       if (playMission) start();
-      return;
+      return true;
     }
     const introDuration = cinematicDuration(CINEMATICS.intro);
     const scenes = [
@@ -3356,10 +4067,26 @@ export function createGame({
     // stacking contexts otherwise intercept taps meant for the skip action.
     $('menu').hidden = true;
     $('cinematic').hidden = false;
-    if (!cinematicStage) cinematicStage = createCinematicStage($('cinematicCanvas'));
+    const skip = $('cinematicSkip');
+    skip.textContent = localization.translate(
+      playMission ? 'PULAR / INICIAR VOO ↗' : 'VOLTAR AO MENU',
+    );
+    skip.setAttribute(
+      'aria-label',
+      localization.translate(playMission ? 'Pular abertura' : 'VOLTAR AO MENU'),
+    );
+    if (!cinematicStage) {
+      try {
+        cinematicStage = cinematicStageFactory($('cinematicCanvas'));
+      } catch (error) {
+        $('cinematicCanvas').hidden = true;
+        console.warn('Nova Wing: cinematic renderer unavailable', error);
+      }
+    }
     $('cinematic').classList[settings.subtitles ? 'remove' : 'add']('hide-subtitles');
-    $('cinematicSkip').focus?.({ preventScroll: true });
+    skip.focus?.({ preventScroll: true });
     updateCinematic();
+    return true;
   }
   function beginMenuTheme() {
     if (state !== 'menu' || !appActive) return;
@@ -3469,11 +4196,19 @@ export function createGame({
       );
     };
   }
-  $('start').onclick = () => (settings.intro ? beginCinematic() : start());
-  $('continue').onclick = () => start(true);
+  $('start').onclick = (event) => {
+    if (canUseMenuAction() && !repeatedSkipGesture(event))
+      settings.intro ? beginCinematic() : start();
+  };
+  $('continue').onclick = (event) => {
+    if (canUseMenuAction() && !repeatedSkipGesture(event)) start(true);
+  };
   $('menuMusic').onclick = beginMenuTheme;
-  $('watchIntro').onclick = () => beginCinematic(false);
-  $('cinematicSkip').onclick = () => finishCinematic(true);
+  $('watchIntro').onclick = (event) => {
+    if (!repeatedSkipGesture(event)) beginCinematic(false);
+  };
+  $('cinematicSkip').onpointerdown = rememberSkipGesture;
+  $('cinematicSkip').onclick = finishCinematic;
   $('optionsFromMenu').onclick = openSettings;
   $('pauseOptions').onclick = openSettings;
   $('pauseTabControls').onclick = () => showPausePanel('controls');
@@ -3487,12 +4222,18 @@ export function createGame({
     };
     frameAudit.start();
     renderCostAudit.start();
+    gpuMemoryAudit.clear();
+    gpuMemoryAuditRecording = true;
+    gpuMemoryFrameCount = 0;
+    captureGpuMemory('audit-start');
     renderFrameAudit();
   };
   $('auditStop').onclick = () => {
     if (state !== 'paused') return;
     frameAudit.stop();
     renderCostAudit.stop();
+    captureGpuMemory('audit-stop');
+    gpuMemoryAuditRecording = false;
     renderFrameAudit();
   };
   $('auditCopy').onclick = () => {
@@ -3548,13 +4289,19 @@ export function createGame({
       });
       storeSettings(storage, settings);
       applySettings();
+      // Give immediate physical confirmation on browsers that expose haptics.
+      if (key === 'vibration' && settings.vibration) haptics.pulse(40);
     };
   }
   applySettings();
   $('nextSector').onclick = dynamicFlight ? showCampaignMap : nextSector;
   if (!dynamicFlight) $('nextSector').textContent = 'SALTAR PARA O PRÓXIMO SETOR ↗';
-  $('mapBack').onclick = backToShop;
+  $('mapBack').onclick = (event) => {
+    if (!repeatedSkipGesture(event)) backToShop();
+  };
   $('mapLaunch').onclick = nextSector;
+  $('launchSkip').onpointerdown = rememberSkipGesture;
+  $('launchSkip').onclick = skipStageOneLaunch;
   for (const k of Object.keys(SHOP)) $('buy' + k).onclick = () => buy(k);
   $('equipScatter').onclick = equipScatter;
   $('music').onclick = () => {
@@ -3565,6 +4312,8 @@ export function createGame({
   $('arsenalSwitch').onclick = cycleArsenal;
   $('specialSwitch').onclick = cycleSpecial;
   $('specialCast').onclick = castSpecial;
+  $('rpgBerserkCast').onclick = castBerserkFromMenu;
+  $('rpgPodsAction').onclick = togglePods;
   $('plasmaTitan').onclick = () => castSquadSpecial('plasma');
   $('fiveCatsOverdrive').onclick = () => castSquadSpecial('overdrive');
   $('scanBoss').onclick = scanBoss;
@@ -3596,7 +4345,17 @@ export function createGame({
     if (state === 'playing') togglePods();
   };
   $('restart').onclick = start;
-  $('pause').onclick = pause;
+  $('pause').onclick = (event) => {
+    // A fresh desktop click is intentional even if Pause occupies the former
+    // Skip button's position. Keep the guard for double clicks, touch/pen and
+    // compatibility clicks whose origin is ambiguous.
+    const freshMouseClick =
+      event?.detail === 1 &&
+      !event.sourceCapabilities?.firesTouchEvents &&
+      (event.pointerType === 'mouse' ||
+        (!event.pointerType && event.sourceCapabilities?.firesTouchEvents === false));
+    if (freshMouseClick || !repeatedSkipGesture(event)) pause();
+  };
   $('sound').onclick = () => {
     muted = !muted;
     audioCues?.setEnabled(!muted);
@@ -3622,7 +4381,7 @@ export function createGame({
     if (cinematic) {
       if (['Enter', 'Space', 'Escape'].includes(e.code)) {
         e.preventDefault?.();
-        finishCinematic(true);
+        finishCinematic(e);
       }
       return;
     }
@@ -3645,6 +4404,13 @@ export function createGame({
       return;
     }
     if (inFlight() && isGameKey(e)) e.preventDefault();
+    if (rpgTacticalPaused) {
+      if (e.code === 'Escape' || e.code === 'KeyP') {
+        e.preventDefault?.();
+        $('strategyDrawer').open = false;
+      } else if (isGameKey(e)) e.preventDefault?.();
+      return;
+    }
     keys.add(e.code);
     if (e.repeat) return;
     if (e.code === 'KeyF') cycleArsenal();
@@ -3712,7 +4478,10 @@ export function createGame({
     keys.clear();
     touchFire = touchBoost = false;
     charge = 0;
+    chargeHeldSeconds = 0;
     chargeLatch = false;
+    hud.attribute('fireTouch', 'data-overcharge', false);
+    hud.attribute('chargeBar', 'data-overcharge', false);
     stick.x = stick.y = 0;
     stickId = null;
     heldPointers.clear();
@@ -3840,7 +4609,10 @@ export function createGame({
         stick.y;
     rollHeld =
       !robotMode && (rollPointerId !== null || [...rollKeys].some((code) => keys.has(code)));
-    const boostHeld = boostRequested();
+    const orbitalAssist =
+      dynamicFlight && sectorIndex === 0 && orbitalLaunchSequence.snapshot().assistActive;
+    const boostHeld = boostRequested() || orbitalAssist;
+    if (orbitalAssist && energy > 5) boostNeedsRelease = false;
     if (!boostHeld) boostNeedsRelease = false;
     if (boostHeld && energy <= 5 && !boostNeedsRelease) {
       boostNeedsRelease = true;
@@ -3852,17 +4624,19 @@ export function createGame({
     if (dynamicFlight && boosting && !wasBoosting) cue('boostIgnition');
     if (robotMode) animateMechPower(robot, elapsed, boosting, stage(), { x: dx, y: dy }, dt);
     const unfoldProgress = robotTransition / transformDuration;
-    animatePremiumMecha(robot, {
-      progress: robotMode ? 1 - unfoldProgress : 0,
-      level: stage(),
-      time: elapsed,
-      boosting,
-      dash: {
-        active: robotMode && dashRemaining > 0,
-        direction: dashSide,
-        progress: 1 - dashRemaining / MECHA_DASH.duration,
-      },
-    });
+    // Do not animate the hidden premium rig on every spacecraft frame.
+    if (robot.visible || robotTransition > 0)
+      animatePremiumMecha(robot, {
+        progress: robotMode ? 1 - unfoldProgress : 0,
+        level: stage(),
+        time: elapsed,
+        boosting,
+        dash: {
+          active: robotMode && dashRemaining > 0,
+          direction: dashSide,
+          progress: 1 - dashRemaining / MECHA_DASH.duration,
+        },
+      });
     if (robot.visible) {
       // The independently aimed wrists and dual dorsal gimbals belong to
       // updateMechaPose(). Do not overwrite their animation with a legacy rig.
@@ -3884,14 +4658,47 @@ export function createGame({
         boosting,
         chargeBefore: energyBeforeBoost,
         chargeAfter: energy,
+        cityEncounterReady:
+          !enableCitySetpieces ||
+          !spawnEncounters ||
+          (subDone &&
+            Number.isFinite(subbossClearedAt) &&
+            !enemies.some((e) => !e.dead && e.kind === 'subboss')),
       });
       const boostGuide = $('launchBoostNotice');
       const needsBoost = launchState.phase === 'boost' && state === 'playing';
-      if (launchState.phase !== beforeLaunch && needsBoost) orbitalAlertElapsed = 0;
-      if (needsBoost) orbitalAlertElapsed += dt;
-      // The mandatory BOOST stays on the button; the huge stage notice is
-      // merely a short heads-up, never a persistent gameplay obstruction.
-      boostGuide.hidden = !needsBoost || orbitalAlertElapsed > 2.6;
+      const ascending = launchState.phase === 'atmosphere' && state === 'playing';
+      const waitingForRoute =
+        launchState.phase === 'city' &&
+        elapsed >= ORBITAL_LAUNCH.armAfterSeconds &&
+        state === 'playing';
+      if (launchState.phase === 'boost' && beforeLaunch === 'city') {
+        // Refuel once at the launch checkpoint, including pilots who used
+        // their normal boost in the last city fight. Both modes spend it.
+        energy = 100;
+        boostNeedsRelease = false;
+      }
+      boostGuide.hidden = !(needsBoost || ascending || waitingForRoute);
+      if (!boostGuide.hidden) {
+        const title = $('launchBoostTitle');
+        const detail = $('launchBoostDetail');
+        const nextTitle = ascending
+          ? 'SUBIDA ORBITAL'
+          : launchState.assistActive
+            ? 'LANÇAMENTO ASSISTIDO'
+            : needsBoost
+              ? 'ROTA ORBITAL LIBERADA'
+              : 'PRÓXIMO OBJETIVO: ÓRBITA';
+        const nextDetail = ascending
+          ? `ÓRBITA EM ${Math.max(1, Math.ceil(ORBITAL_LAUNCH.atmosphericSeconds - launchState.atmosphereSeconds))}s · ${Math.floor(launchState.amount * 100)}%`
+          : launchState.assistActive
+            ? 'PROPULSORES EM IGNIÇÃO'
+            : needsBoost
+              ? `SEGURE SUPER BOOST · ASSISTÊNCIA EM ${Math.max(1, Math.ceil(ORBITAL_LAUNCH.assistAfterSeconds - launchState.boostWindowSeconds))}s`
+              : 'LIBERE A ROTA: ENFRENTE O SUBCHEFE';
+        if (title.textContent !== nextTitle) title.textContent = nextTitle;
+        if (detail.textContent !== nextDetail) detail.textContent = nextDetail;
+      }
       const boostButton = $('boostTouch');
       if (needsBoost) boostButton.classList.add('launch-required');
       else boostButton.classList.remove('launch-required');
@@ -3899,16 +4706,16 @@ export function createGame({
       if (boostButton.textContent !== nextLabel) boostButton.textContent = nextLabel;
       boostButton.setAttribute(
         'aria-label',
-        needsBoost ? 'Super Boost obrigatório para romper a atmosfera' : 'Ativar boost da nave',
+        needsBoost ? 'Super Boost para romper a atmosfera' : 'Ativar boost da nave',
       );
       if (needsBoost && boosting) document.body.classList.add('orbital-super-boost');
       else document.body.classList.remove('orbital-super-boost');
       if (launchState.phase !== beforeLaunch) {
         if (launchState.phase === 'orbit') cityOrbitReadyAt = elapsed;
         if (launchState.phase === 'boost')
-          message('FUGA ORBITAL · SEGURE SUPER BOOST ATÉ ESGOTAR A ENERGIA', 'jenifer');
+          message('ROTA ORBITAL LIBERADA · SEGURE SUPER BOOST OU AGUARDE A ASSISTÊNCIA', 'jenifer');
         else if (launchState.phase === 'atmosphere')
-          message('IMPULSO ESGOTADO · ATRAVESSANDO A ATMOSFERA', 'jenifer');
+          message('TRAVESSIA ATMOSFÉRICA · RUMO À ÓRBITA', 'jenifer');
         else if (launchState.phase === 'orbit') message('ÓRBITA ALCANÇADA · TERRA À VISTA', 'bob');
       }
     }
@@ -3930,6 +4737,7 @@ export function createGame({
     lastFlightSpeed = speed;
     const holding = keys.has('Space') || touchFire;
     if (holding && marsCleanse === 0) {
+      chargeHeldSeconds = Math.min(10, chargeHeldSeconds + dt);
       charge = Math.min(1.5, charge + dt);
       if (dynamicFlight && charge > 0.15 && charge - dt <= 0.15) cue('plasmaCharge');
       chargeLatch = true;
@@ -3941,12 +4749,13 @@ export function createGame({
         const chargedMuzzle = robotMode
           ? robot.userData.mecha.arms.right.muzzle.getWorldPosition(new T.Vector3())
           : null;
+        const overcharged = dynamicFlight && chargeHeldSeconds >= 10 - 1e-6;
         launchShot(
           0,
           mechaShotDamage((20 + weapon * 12) * weaponPower(), {
             robot: robotMode,
             kind: 'charged',
-          }) * (dynamicFlight ? 1 + charge / 1.5 : 1),
+          }) * (dynamicFlight ? (1 + charge / 1.5) * (overcharged ? 3 : 1.4) : 1),
           true,
           chargedMuzzle,
         );
@@ -3955,14 +4764,29 @@ export function createGame({
           shots.at(-1).o.scale.multiplyScalar(1.3);
           robotFireKick = 0.4;
         }
+        if (overcharged) {
+          const shot = shots.at(-1);
+          shot.source = robotMode ? 'mecha-overcharge' : 'plasma-overcharge';
+          shot.overcharged = true;
+          shot.life = 4;
+          shot.o.scale.multiplyScalar(1.4);
+          const arcs = new T.LineSegments(plasmaArcGeometry, plasmaArcMaterial);
+          arcs.name = 'plasma-overcharge-arcs';
+          shot.o.add(arcs);
+          shot.arcs = arcs;
+        }
         cockpit?.fire();
         heroEffects.pulse({ robot: robotMode, charged: true, color: selectedWeapon().color });
         if (dynamicFlight) cue(robotMode ? 'mechaChargeRelease' : 'plasmaRelease');
         else sound(160, 0.4, 'sawtooth', 0.06);
       }
       charge = 0;
+      chargeHeldSeconds = 0;
       chargeLatch = false;
     }
+    const overchargeReady = dynamicFlight && chargeHeldSeconds >= 10 - 1e-6;
+    hud.attribute('fireTouch', 'data-overcharge', overchargeReady);
+    hud.attribute('chargeBar', 'data-overcharge', overchargeReady);
     const chargePercent = (charge / 1.5) * 100;
     $('chargeBar').style.width = chargePercent + '%';
     $('fireTouch').style.setProperty?.('--meter', chargePercent + '%');
@@ -3982,7 +4806,7 @@ export function createGame({
       marsStormDamageCooldown = 3.2;
       hit(6);
       shake = Math.max(shake, 0.28);
-      if (settings.vibration) window.navigator?.vibrate?.(70);
+      if (settings.vibration) haptics.pulse(70);
     }
     player.position.x = clamp(
       player.position.x +
@@ -4032,7 +4856,7 @@ export function createGame({
       if (wall.collided) {
         player.position.x = wall.x;
         player.position.y = wall.y;
-        asteroidImpact();
+        asteroidImpact('wall');
       }
     }
     if (dashStart) dashTrail.emit(dashStart, player.position);
@@ -4081,18 +4905,20 @@ export function createGame({
       }
       const contact = asteroidInterior.course.constrain(previousPlayer, player.position, half);
       player.position.set(contact.x, contact.y, contact.z);
-      if (contact.collided) asteroidImpact();
+      if (contact.collided) asteroidImpact('course');
     }
-    // Keep transformation and flight-mech readable even during the initial
-    // invulnerability flicker. Damage protection is unchanged; ordinary ship
-    // mode retains the original blink feedback when invulnerable.
-    player.visible =
-      cameraMode !== 'cockpit' &&
-      (robotMode ||
-        robotTransition > 0 ||
-        boosting ||
-        invuln <= 0 ||
-        Math.floor(invuln * 12) % 2 === 0);
+    // The launch intro owns the camera and must keep the real fighter visible.
+    // Spawn invulnerability remains active, but its blink feedback starts only
+    // after the cinematic handoff to playable flight.
+    player.visible = shouldRenderPlayerDuringLaunch({
+      launchActive: firstStageIntro?.active,
+      spawnGraceRemaining: spawnVisibilityGrace,
+      cameraMode,
+      robotMode,
+      robotTransition,
+      boosting,
+      invuln,
+    });
     flightCamera.update(
       dt,
       player.position,
@@ -4103,7 +4929,10 @@ export function createGame({
     );
     // Keep a true solid in the game world but render the nearby underside
     // translucent when it would eclipse the pilot and the gameplay corridor.
-    if (dynamicFlight) world.updateCityCameraOcclusion(camera.position, player.position, dt);
+    if (dynamicFlight) {
+      world.updateCityCameraOcclusion(camera.position, player.position, dt);
+      world.updateCitySkylineDetail(camera, renderer.domElement?.height);
+    }
     if (robotMode) updateMechaLock(dt, dx, dy);
     mechaEngine?.update({
       dt,
@@ -4182,10 +5011,14 @@ export function createGame({
         pilot: pilotLoadout.pilot,
         aspect: camera.aspect,
       });
+      const remaining = squad.snapshot().intro;
+      if (remaining > 0) firstStageIntro?.update(SQUAD_INTRO_DURATION - remaining, camera.aspect);
+      else completeStageOneLaunch();
       return;
     }
     elapsed += dt;
     totalTime += dt;
+    pilotPatternReader.sample(player.position, dt, boosting);
     updateCityStageSetpieces();
     const marsArrival = dynamicFlight && sectorIndex === 1 ? world.setMarsDescent(elapsed) : null;
     const marsTransit = !!marsArrival && !marsArrival.combatReady;
@@ -4212,6 +5045,7 @@ export function createGame({
         marsCleanse = 3;
         marsPendingRoll = false;
         charge = 0;
+        chargeHeldSeconds = 0;
         chargeLatch = false;
         $('attackWarning').setAttribute?.('data-severity', 'warning');
         $('attackWarning').textContent = robotMode
@@ -4402,6 +5236,7 @@ export function createGame({
       specialCd = specialCd - dt < 1e-6 ? 0 : specialCd - dt;
       berserk = Math.max(0, berserk - dt);
       bossHitPulse = Math.max(0, bossHitPulse - dt);
+      bossCounterTime = Math.max(0, bossCounterTime - dt);
       if (berserk > 0) document.body.classList.add('berserk-active');
       else document.body.classList.remove('berserk-active');
       const team = squad?.snapshot();
@@ -4441,6 +5276,23 @@ export function createGame({
           ' · ' +
           Math.floor(arcana);
       $('specialCast').disabled = specialCd > 0 || arcana < SPECIALS[strategy.special].cost;
+      const berserkUnlocked = stage() >= SPECIALS[3].stage;
+      $('rpgBerserkCast').disabled =
+        !berserkUnlocked || specialCd > 0 || arcana < SPECIALS[3].cost || berserk > 0;
+      $('rpgBerserkCast').textContent = !berserkUnlocked
+        ? 'BERSERK · EV ' + (SPECIALS[3].stage + 1)
+        : berserk > 0
+          ? 'BERSERK ATIVO'
+          : specialCd > 0
+            ? 'RECARGA · ' + Math.ceil(specialCd) + 's'
+            : 'ATIVAR BERSERK · ' + SPECIALS[3].cost;
+      $('rpgBerserkHint').textContent = !berserkUnlocked
+        ? 'Desbloqueia ao atingir evolução ' + (SPECIALS[3].stage + 1)
+        : 'Potência +60% por ' + SPECIALS[3].duration + 's · Gasto ' + SPECIALS[3].cost;
+      $('rpgPodsAction').disabled = podCount === 0;
+      $('rpgPodsAction').textContent = podCount
+        ? (podsDetached ? 'RECOLHER' : 'SOLTAR') + ' PODS · ' + podCount
+        : 'PODS NÃO DISPONÍVEIS';
       $('quickRpg').setAttribute('data-selected', SPECIALS[strategy.special].name);
       $('specialCast').setAttribute(
         'aria-label',
@@ -4480,6 +5332,7 @@ export function createGame({
             ? ' · ESTASE ' + Math.ceil(stasis) + 's'
             : '');
     }
+    spawnVisibilityGrace = Math.max(0, spawnVisibilityGrace - dt);
     invuln -= dt;
     rollCd -= dt;
     // Dash timer is advanced inside piloting, never by a separate wall clock.
@@ -4512,25 +5365,54 @@ export function createGame({
       spawnCd = Math.max(spawnCd, 1.35);
     // Keep the authored train and Super Boost readable; allow a short recovery
     // after reaching real orbit, then stage combat in separate beats.
+    const scriptedUrbanSubboss = dynamicFlight && sectorIndex === 0 && enableCitySetpieces;
     const cityPacing = stageOneEncounterWindows(
       elapsed,
       sectorIndex === 0 ? orbitalLaunchSequence.snapshot().phase : 'city',
       cityOrbitReadyAt,
       dynamicFlight && sectorIndex === 0 && enableCitySetpieces,
+      sectorIndex === 0 ? orbitalLaunchSequence.snapshot().atmosphereSeconds : 0,
     );
+    const combatDeadline =
+      spawnEncounters && scriptedUrbanSubboss && cityOrbitReadyAt !== null
+        ? Math.max(current().duration, cityOrbitReadyAt + 39)
+        : current().duration;
+    const cityAerialCombat =
+      scriptedUrbanSubboss && (cityPacing.ascentScout || cityPacing.ascentCombat);
+    const encounterWindow = scriptedUrbanSubboss
+      ? !boss && !bossWarned && (elapsed < combatDeadline || cityAerialCombat)
+      : elapsed < current().duration;
     const quietFirstSubboss =
-      (dynamicFlight && firstSubbossQuiet(sectorIndex, elapsed, current().duration)) ||
+      (!enableCitySetpieces &&
+        !cityPacing.ascentCombat &&
+        dynamicFlight &&
+        firstSubbossQuiet(sectorIndex, elapsed, current().duration)) ||
       cityPacing.subbossIntroQuiet;
     const quietCityWreck = cityPacing.exclusiveTransit;
+    // A skilled pilot may clear a whole formation before it even reaches the
+    // camera. Re-arm the existing director earlier only during active orbit;
+    // do not bypass cadence/cap logic, elite encounters or the boss warning.
+    if (
+      scriptedUrbanSubboss &&
+      cityPacing.orbitAge !== null &&
+      !quietCityWreck &&
+      encounterWindow &&
+      !enemies.some((e) => !e.dead && !e.ground && e.o.position.z < -15)
+    ) {
+      spawnCd = Math.min(spawnCd, 1.1);
+    }
     if (quietFirstSubboss) spawnCd = Math.max(2.4, spawnCd);
     if (
       spawnEncounters &&
       fighterAllowedDuringArrival(sectorIndex, elapsed, arrivalTransit) &&
       !europaTunnelCrossing &&
-      elapsed < current().duration &&
+      encounterWindow &&
       spawnCd <= 0 &&
       !quietFirstSubboss &&
-      !quietCityWreck
+      (!quietCityWreck ||
+        cityPacing.trainEscort ||
+        cityPacing.ascentScout ||
+        cityPacing.ascentCombat)
     ) {
       const cityDensity =
         dynamicFlight && sectorIndex === 0
@@ -4538,16 +5420,46 @@ export function createGame({
               settings.difficulty,
               cityPacing.orbitAge !== null,
               enemies.filter((target) => !target.dead && target.kind === 'fighter').length,
+              cityPacing.ascentScout || cityPacing.ascentCombat,
             )
           : null;
-      const count = cityDensity?.count ?? 2 + Math.floor(sectorIndex / 4);
+      const activeFighters = enemies.filter(
+        (target) => !target.dead && target.kind === 'fighter',
+      ).length;
+      // The short city opening must include a lighter patrol: the urban cap
+      // would otherwise flatten the first three global wave sizes into pairs.
+      const requested =
+        scriptedUrbanSubboss &&
+        !cityPacing.exclusiveTransit &&
+        orbitalLaunchSequence.snapshot().phase === 'city' &&
+        fighterWaveSerial === 1
+          ? 1
+          : fighterWaveSize(fighterWaveSerial);
+      // Keep early patrols lighter than arena waves during the planetary reveal.
+      const activeLimit = arrivalTransit && sectorIndex >= 3 ? LATE_ARRIVAL_FIGHTER_CAP : 8;
+      // The introductory scout is a single aircraft, even on hard mode.
+      const scoutLimit =
+        cityPacing.ascentScout || cityPacing.trainEscort ? 1 - activeFighters : Infinity;
+      const count = dynamicFlight
+        ? Math.max(
+            0,
+            Math.min(requested, cityDensity?.count ?? activeLimit - activeFighters, scoutLimit),
+          )
+        : 2 + Math.floor(sectorIndex / 4);
       // When the GPU-safe active cap is reached, retry later instead of
       // allocating another overlapping formation or skipping a wave cycle.
       if (count > 0) {
         if (dynamicFlight) {
           const wave = fighterWaveAt(sectorIndex, fighterWaveSerial++, count);
-          lastFighterWave = { name: wave.name, rhythm: wave.rhythm, cycle: wave.cycle };
-          wave.slots.forEach((slot, arrivalIndex) => enemy('fighter', { ...slot, arrivalIndex }));
+          lastFighterWave = { name: wave.name, rhythm: wave.rhythm, cycle: wave.cycle, count };
+          const recentPattern = pilotPatternReader.snapshot();
+          wave.slots.forEach((slot, arrivalIndex) =>
+            enemy('fighter', {
+              ...slot,
+              role: adaptiveFighterRole(slot.role, recentPattern, wave.cycle, arrivalIndex),
+              arrivalIndex,
+            }),
+          );
           if (wave.cycle === 0 && sectorIndex > 0) message('FORMAÇÃO INIMIGA · ' + wave.name);
         } else {
           for (let i = 0; i < count; i++) enemy();
@@ -4565,16 +5477,18 @@ export function createGame({
       spawnEncounters &&
       !arrivalTransit &&
       !europaTunnelCrossing &&
-      !quietCityWreck &&
+      (!quietCityWreck || scriptedUrbanSubboss) &&
       cityPacing.canSpawnSubboss &&
       // In the asteroid sector, the subboss must follow the completed
       // obstacle course, never appear inside its narrow passages.
       (sectorIndex !== 2 || !dynamicFlight || asteroidInterior.course.snapshot().complete) &&
       !subDone &&
-      elapsed >
-        (sectorIndex === 1 && dynamicFlight
-          ? MARS_TOUCHDOWN_SECONDS + (current().duration - MARS_TOUCHDOWN_SECONDS) * 0.22
-          : current().duration * 0.22)
+      (scriptedUrbanSubboss
+        ? !obstacles.some(({ o, life }) => life > 0 && o.userData.kind === 'city-hanging-train')
+        : elapsed >
+          (sectorIndex === 1 && dynamicFlight
+            ? MARS_TOUCHDOWN_SECONDS + (current().duration - MARS_TOUCHDOWN_SECONDS) * 0.22
+            : current().duration * 0.22))
     ) {
       subDone = true;
       enemy('subboss');
@@ -4586,7 +5500,7 @@ export function createGame({
       spawnEncounters &&
       !arrivalTransit &&
       !europaTunnelCrossing &&
-      cityPacing.canSpawnSubboss &&
+      cityPacing.canSpawnRival &&
       !rivalDone &&
       elapsed >
         (sectorIndex === 1 && dynamicFlight
@@ -4614,6 +5528,26 @@ export function createGame({
       message('BASE-SERVIDOR / ELIMINE A TORRE PARA RECEBER SUPRIMENTOS');
     }
     groundCd -= dt;
+    // One airborne mech patrol at a time intercepts the climb from deep space.
+    // Actual city tanks remain on streets; never move heavy ground units into orbit.
+    if (
+      dynamicFlight &&
+      spawnEncounters &&
+      sectorIndex === 0 &&
+      cityPacing.ascentCombat &&
+      !quietFirstSubboss &&
+      groundCd <= 0
+    ) {
+      const activeMechs = enemies.filter((target) => !target.dead && target.airborneRobot).length;
+      if (activeMechs === 0) {
+        groundWave++;
+        enemy('hover-walker', {
+          x: groundWave % 2 ? -23 : 23,
+          y: Math.max(12, Math.min(verticalFlightLimit() - 6, player.position.y + 5)),
+        });
+      }
+      groundCd = 11.5;
+    }
     if (
       dynamicFlight &&
       spawnEncounters &&
@@ -4621,7 +5555,7 @@ export function createGame({
       orbitalLaunch &&
       !quietCityWreck &&
       !quietFirstSubboss &&
-      elapsed < current().duration * 0.97 &&
+      (scriptedUrbanSubboss ? encounterWindow : elapsed < current().duration * 0.97) &&
       groundCd <= 0
     ) {
       // Orbital patrols share the same GPU-safe active-fighter budget as the
@@ -4649,12 +5583,39 @@ export function createGame({
       !quietCityWreck &&
       (!dynamicFlight || sectorIndex !== 0 || elapsed < current().duration * 0.56)
     ) {
-      groundWave++;
-      enemy(groundWave % 2 ? 'tank' : 'walker');
-      groundCd =
-        dynamicFlight && sectorIndex === 0
-          ? stageOneCombatDensity(settings.difficulty).groundInterval
-          : 6;
+      const scriptedCity = dynamicFlight && sectorIndex === 0 && enableCitySetpieces;
+      const active = scriptedCity
+        ? enemies.filter((target) => !target.dead && target.ground).length
+        : 0;
+      // Do not consume a patrol while its preceding pair still occupies the street.
+      // Retry within the existing train gate; never carry the pair into orbit.
+      if (scriptedCity && active > 0) {
+        groundCd = 0.25;
+      } else {
+        groundWave++;
+        if (scriptedCity) {
+          const lane = groundWave % 2 ? -17 : 17;
+          const patrol =
+            groundWave === 1
+              ? ['tank', 'motorcycle']
+              : groundWave === 2
+                ? ['walker', 'armored-car']
+                : ['tank'];
+          patrol.forEach((kind, index) => enemy(kind, { x: index === 0 ? lane : -lane }));
+        } else {
+          enemy(
+            dynamicFlight && sectorIndex === 0
+              ? ['tank', 'walker', 'hover-walker'][(groundWave - 1) % 3]
+              : groundWave % 2
+                ? 'tank'
+                : 'walker',
+          );
+        }
+        groundCd =
+          dynamicFlight && sectorIndex === 0
+            ? stageOneCombatDensity(settings.difficulty).groundInterval
+            : 6;
+      }
     }
     if (
       spawnEncounters &&
@@ -4687,21 +5648,54 @@ export function createGame({
         message('FENDA GLACIAL · TÚNEL PROTEGIDO · SIGA A ABERTURA');
       } else message('TÚNEL INDUSTRIAL / SIGA AS SETAS E ELIMINE A DEFESA TERRESTRE');
     }
+    const activeSubboss = enemies.some((e) => !e.dead && e.kind === 'subboss');
+    if (
+      shouldEnterDevastadorReactorAccess({
+        sector: sectorIndex,
+        elapsed,
+        duration: current().duration,
+        completed: reactorAccessComplete,
+        active: reactorAccessStarted,
+        boss: !!boss,
+        subbossActive: activeSubboss,
+        subbossResolved: !spawnEncounters || (subDone && Number.isFinite(subbossClearedAt)),
+        encounter: developerSession ? developerScenario?.encounter : 'stage',
+        dynamicFlight: dynamicFlight && typeof onReactorAccessRequested === 'function',
+      })
+    ) {
+      if (startReactorAccess() || state !== 'playing') return;
+    }
     const bossBlocked =
-      enemies.some((e) => !e.dead && e.kind === 'subboss') ||
+      (dynamicFlight &&
+        sectorIndex === 3 &&
+        typeof onReactorAccessRequested === 'function' &&
+        !reactorAccessComplete &&
+        !(developerSession && developerScenario?.encounter === 'boss')) ||
+      activeSubboss ||
       obstacles.some((o) => o.o.userData.kind === 'tunnel') ||
       (dynamicFlight &&
         sectorIndex === 2 &&
         (!asteroidInterior.course.snapshot().complete || (spawnEncounters && !subDone)));
-    if (
-      (sectorIndex !== 0 || !dynamicFlight || orbitalLaunchSequence.snapshot().complete) &&
-      shouldWarnBoss({
+    const bossSeparated =
+      !spawnEncounters ||
+      bossEncounterGate({
         elapsed,
-        duration: current().duration,
+        subbossStarted: subDone,
+        subbossClearedAt,
+        activeSubboss,
+        blocked: bossBlocked,
+      });
+    if (
+      bossSeparated &&
+      (sectorIndex !== 0 || !dynamicFlight || orbitalLaunchSequence.snapshot().complete) &&
+      (shouldWarnBoss({
+        elapsed,
+        duration: combatDeadline,
         warned: bossWarned,
         boss: !!boss,
         blocked: bossBlocked,
-      })
+      }) ||
+        (elapsed >= combatDeadline && !bossWarned && !boss))
     ) {
       bossWarned = true;
       bossWarningTime = 3.5;
@@ -4714,12 +5708,7 @@ export function createGame({
       bossWarningTime = Math.max(0, bossWarningTime - dt);
       if (bossWarningTime === 0) $('bossIncoming').hidden = true;
     }
-    if (
-      elapsed >= current().duration &&
-      !boss &&
-      !enemies.some((e) => !e.dead && e.kind === 'subboss') &&
-      !bossBlocked
-    )
+    if (elapsed >= combatDeadline && !boss && bossSeparated && bossWarned && bossWarningTime === 0)
       makeBoss();
     const phase = boss
       ? 3
@@ -4804,13 +5793,37 @@ export function createGame({
         if (e.kind === 'subboss')
           e.combatPhase = e.life > e.maxLife * 0.65 ? 1 : e.life > e.maxLife * 0.3 ? 2 : 3;
       }
+      const urbanContact = e.cityAnchor;
+      if (urbanContact) {
+        // The mobile chase camera follows the pilot's lateral and vertical movement.
+        // Smoothly intercept that lane rather than fighting at the world origin.
+        e.cityAnchor.x = T.MathUtils.damp(e.cityAnchor.x, player.position.x, 6, hostileDt);
+        e.cityAnchor.y = T.MathUtils.damp(e.cityAnchor.y, player.position.y, 6, hostileDt);
+      }
       if (e.role) {
         const approachAge = fighterArrivalAge(sectorIndex, e.age, e.arrivalIndex);
         const flightStep = approachAge > 0 ? hostileDt : 0;
-        e.o.position.z = fighterAdvance(e.o.position.z, approachAge, flightStep, speed);
+        e.o.position.z = fighterAdvance(e.o.position.z, approachAge, flightStep, speed, e.role);
       } else if (e.subbossTactic) {
-        const motion = subbossMotion(sectorIndex, e.age, e.combatPhase, e.x, e.y);
-        e.o.position.set(motion.x, motion.y, motion.z);
+        const motion = subbossMotion(
+          sectorIndex,
+          e.age,
+          e.combatPhase,
+          urbanContact ? 0 : e.x,
+          urbanContact ? 0 : e.y,
+        );
+        if (urbanContact) {
+          const lateral = clamp(camera.aspect * 32, 10, 22);
+          e.o.position.set(
+            clamp(
+              e.cityAnchor.x + clamp(motion.x, -lateral, lateral),
+              -flightLimit(),
+              flightLimit(),
+            ),
+            clamp(e.cityAnchor.y + 4 + motion.y, 2, verticalFlightLimit()),
+            motion.z,
+          );
+        } else e.o.position.set(motion.x, motion.y, motion.z);
         e.o.rotation.z = motion.bank;
       } else
         e.o.position.z +=
@@ -4818,7 +5831,7 @@ export function createGame({
           (e.kind === 'subboss'
             ? Math.max(0, (-85 - e.o.position.z) * 1.4)
             : e.ground
-              ? speed
+              ? speed * (e.vehicle?.speed ?? 1)
               : e.elite
                 ? e.o.position.z < -55
                   ? speed
@@ -4838,7 +5851,31 @@ export function createGame({
               ? -1
               : e.y + Math.sin(elapsed + e.phase) * 2;
       }
+      if (urbanContact && !e.role && !e.subbossTactic) {
+        e.o.position.x = clamp(
+          e.cityAnchor.x + clamp(e.o.position.x, -20, 20),
+          -flightLimit(),
+          flightLimit(),
+        );
+        e.o.position.y = clamp(
+          e.cityAnchor.y + (e.kind === 'base' ? -6 : 6 + Math.sin(e.age * 2) * 4),
+          2,
+          verticalFlightLimit(),
+        );
+      }
+      if (e.vehicle) {
+        const pose = urbanVehiclePose(e.kind, e.x, e.age);
+        e.o.position.x = pose.x;
+        e.o.rotation.z = pose.bank;
+      }
       if (e.airborneRobot) {
+        if (sectorIndex === 0 && (cityPacing.ascentCombat || cityPacing.orbitAge !== null))
+          e.y = T.MathUtils.damp(
+            e.y,
+            Math.max(12, Math.min(verticalFlightLimit() - 6, player.position.y + 5)),
+            3.2,
+            hostileDt,
+          );
         e.o.rotation.z = Math.sin(e.age * 0.85 + e.phase) * 0.12;
         e.o.traverse((part) => {
           if (part.name === 'enemy-hover-thruster')
@@ -4846,11 +5883,50 @@ export function createGame({
         });
       }
       if (e.role) {
-        const motion = fighterMotion(e.role, e.age, e.x, e.y, player.position.x, e.phase);
-        e.o.position.x = motion.x;
-        e.o.position.y = motion.y;
+        const motion = fighterMotion(
+          e.role,
+          e.age,
+          urbanContact ? clamp(e.x, -15, 15) : e.x,
+          urbanContact ? clamp(e.y - 22, -8, 10) : e.y,
+          urbanContact ? 0 : player.position.x,
+          e.phase,
+          urbanContact ? 0 : player.position.y,
+        );
+        if (urbanContact) {
+          const lateral = clamp(camera.aspect * 32, 10, 22);
+          if (e.orbitFormation) {
+            e.o.position.x = fitOrbitalFormationLane(
+              e.cityAnchor.x,
+              motion.x,
+              -flightLimit(),
+              flightLimit(),
+              clamp(camera.aspect * 24, 8, 18),
+            );
+            e.o.position.y = fitOrbitalFormationLane(
+              e.cityAnchor.y,
+              4 + motion.y,
+              2,
+              verticalFlightLimit(),
+              8,
+            );
+          } else {
+            e.o.position.x = clamp(
+              e.cityAnchor.x + clamp(motion.x, -lateral, lateral),
+              -flightLimit(),
+              flightLimit(),
+            );
+            e.o.position.y = clamp(e.cityAnchor.y + 4 + motion.y, 2, verticalFlightLimit());
+          }
+        } else {
+          e.o.position.x = motion.x;
+          e.o.position.y = motion.y;
+        }
         e.o.rotation.z = motion.bank;
-        e.attackGlow.visible = e.cd <= 0.55 && e.cd > 0 && e.o.position.z < -15;
+        e.attackGlow.visible =
+          e.cd <= 0.55 &&
+          e.cd > 0 &&
+          e.o.position.z < -15 &&
+          (!e.specialist || fighterMayFireAtDepth(sectorIndex, e.o.position.z));
         e.attackGlow.scale.setScalar(6 + Math.sin(e.age * 20) * 2);
       }
       if (e.europaBreach) {
@@ -4873,6 +5949,7 @@ export function createGame({
           ? firstSubbossDeparture(sectorIndex, e.age)
           : null;
       if (departure?.complete) {
+        subbossClearedAt = elapsed;
         dispose(e.o);
         e.dead = true;
         $('subHUD').hidden = true;
@@ -4931,7 +6008,10 @@ export function createGame({
             e.cd <= ROBOT_EYE_WARNING_SECONDS &&
             e.cd > 0,
         );
-      e.cd -= hostileDt * (e.chilled > 0 ? 0.5 : 1);
+      // Specialists charge only after reaching attack range; distant late-sector
+      // spawns must not silently consume the player's reaction window.
+      if (!e.specialist || fighterMayFireAtDepth(sectorIndex, e.o.position.z))
+        e.cd -= hostileDt * (e.chilled > 0 ? 0.5 : 1);
       if (
         e.cd <= 0 &&
         e.o.position.z < -15 &&
@@ -4947,21 +6027,32 @@ export function createGame({
           // arbitrary offset under the body. Genuine collision is unchanged.
           for (const eye of eyes) bullet(eye, player.position.clone(), 'eye-ray');
           fireGroundRobotEyes(e.o, e.age);
-        } else
-          for (const offset of introductorySubboss
+        } else {
+          const muzzles = hostileMuzzles(e);
+          const offsets = introductorySubboss
             ? [0]
-            : e.role
-              ? fighterAimOffsets(e.role)
-              : e.subbossTactic
-                ? e.subbossTactic.aim
-                : [0])
+            : e.vehicle
+              ? e.vehicle.offsets
+              : e.role
+                ? fighterAimOffsets(e.role, e.volley)
+                : e.subbossTactic
+                  ? subbossAimOffsets(sectorIndex, e.volley)
+                  : [0];
+          offsets.forEach((offset, index) => {
+            const side = e.specialist
+              ? (index + e.volley) % 2
+              : e.vehicle
+                ? index % 2
+                : Math.abs(Math.round(offset)) % 2;
             bullet(
-              hostileMuzzles(e)[Math.abs(Math.round(offset)) % 2] ??
-                hostileMuzzles(e)[0] ??
-                e.o.position.clone(),
+              muzzles[side] ?? muzzles[0] ?? e.o.position.clone(),
               player.position.clone().add(new T.Vector3(offset, 0, 0)),
               e.subbossTactic?.spell ?? '',
             );
+          });
+        }
+        // Advance only on a real firing event, never on a paused frame or warmup.
+        if (!introductorySubboss && (e.role || e.subbossTactic)) e.volley++;
         if (e.attackGlow) e.attackGlow.visible = false;
         if (e.kind === 'subboss' && !introductorySubboss)
           for (const target of encounterPattern(
@@ -4981,10 +6072,11 @@ export function createGame({
               ? subbossCooldown(sectorIndex, e.combatPhase) * (introductorySubboss ? 1.5 : 1)
               : 1.5
             : e.role
-              ? 1.8
+              ? (e.specialist?.cooldown ?? 1.8)
               : e.kind === 'walker' || e.airborneRobot
                 ? 2.9 - (e.variant % 3) * 0.18
-                : 2.3) * (dynamicFlight ? difficultyProfile(settings.difficulty).shotDelay : 1);
+                : (e.vehicle?.cooldown ?? 2.3)) *
+          (dynamicFlight ? difficultyProfile(settings.difficulty).shotDelay : 1);
       }
       if (
         crossesSolid(
@@ -4998,6 +6090,13 @@ export function createGame({
         kill(e);
       }
       if (e.o.position.z > 40) {
+        if (e.kind === 'subboss') {
+          // A subboss leaving past the player's camera also resolves the encounter.
+          // Without this timestamp, the final encounter could stay blocked forever.
+          subbossClearedAt = elapsed;
+          $('subHUD').hidden = true;
+          music?.start(sectorIndex);
+        }
         dispose(e.o);
         e.dead = true;
       }
@@ -5016,9 +6115,9 @@ export function createGame({
           for (const shot of [...shots, ...hostile]) {
             shot.o.position
               .sub(boss.position)
-              .applyAxisAngle(new T.Vector3(0, 1, 0), -turn)
+              .applyAxisAngle(projectileOrbitAxis, -turn)
               .add(boss.position);
-            if (shot.v) shot.v.applyAxisAngle(new T.Vector3(0, 1, 0), -turn);
+            if (shot.v) shot.v.applyAxisAngle(projectileOrbitAxis, -turn);
           }
         renderBossRadar(document, null);
         $('battleRadar').style.background = 'conic-gradient(#3fc6df, #fda664, #304d63, #3fc6df)';
@@ -5050,10 +6149,10 @@ export function createGame({
           for (const b of [...shots, ...hostile]) {
             b.o.position
               .sub(boss.position)
-              .applyAxisAngle(new T.Vector3(0, 1, 0), -turn)
+              .applyAxisAngle(projectileOrbitAxis, -turn)
               .add(boss.position);
             if (!b.v) b.v = new T.Vector3(0, 0, -190);
-            b.v.applyAxisAngle(new T.Vector3(0, 1, 0), -turn);
+            b.v.applyAxisAngle(projectileOrbitAxis, -turn);
           }
         boss.userData.parts.forEach((p, i) => {
           const open = bossTargetOpen(i) && p.hp > 0;
@@ -5078,6 +6177,8 @@ export function createGame({
       let radarPlan = null;
       if (dynamicFlight && !boss.userData.sabotage) {
         const t = tactics();
+        const orbitalBossFlight =
+          sectorIndex === 0 && orbitalLaunchSequence.snapshot().phase === 'orbit';
         if (t.state === 'windup' && bossIntentCycle !== t.cycle) {
           bossIntent = chooseBossIntent({
             sector: sectorIndex,
@@ -5089,6 +6190,9 @@ export function createGame({
             boosting,
             robot: robotMode,
             generators: boss.userData.parts.map((part) => part.hp > 0),
+            pilotPattern: pilotPatternReader.snapshot(),
+            previousKind: bossIntent?.kind ?? null,
+            flightCeiling: orbitalBossFlight ? verticalFlightLimit() : undefined,
           });
           bossIntentCycle = t.cycle;
           bossMeleeResolved = false;
@@ -5111,11 +6215,27 @@ export function createGame({
             t.state,
           );
         }
+        const tacticalY =
+          launchPose.y +
+          (sectorIndex === 7 ? boss.userData.omegaPursuit.y : 0) +
+          (bossIntent ? (bossIntent.targetY - launchPose.y) * (meleePose.track ?? 0) : 0);
+        const tacticalX =
+          launchPose.x +
+          (sectorIndex === 7 ? boss.userData.omegaPursuit.x : 0) +
+          (bossIntent ? (bossIntent.targetX - launchPose.x) * (meleePose.track ?? 0) : 0);
+        const orbitalPose = orbitalBossFlight
+          ? orbitalBossPosition(
+              launchPose,
+              { x: tacticalX, y: tacticalY },
+              player.position,
+              bossCombat.age,
+            )
+          : null;
         boss.position.set(
-          launchPose.x + (sectorIndex === 7 ? boss.userData.omegaPursuit.x : 0),
+          orbitalPose?.x ?? tacticalX,
           sectorIndex === 5
             ? europaBossArenaHeight(launchPose.y, boss.userData.europaMinimumCenterY)
-            : launchPose.y + (sectorIndex === 7 ? boss.userData.omegaPursuit.y : 0),
+            : (orbitalPose?.y ?? tacticalY),
           sectorIndex === 5 ? europaBossArenaDepth(launchPose.z) : launchPose.z + meleePose.lunge,
         );
         // Use the same center for both inverse world frame and final camera
@@ -5165,10 +6285,15 @@ export function createGame({
             explode(player.position.clone(), 8, 0xff8060);
             cue('armorHit');
           } else {
+            const disarmed = boss.userData.parts.every((part) => part.hp === 0);
+            if (!disarmed) {
+              bossCounterTime = 4.5;
+              tacticEnergy = Math.min(3, tacticEnergy + 0.5);
+            }
             message(
-              boss.userData.parts.every((part) => part.hp === 0)
+              disarmed
                 ? 'ARMAS DESTRUÍDAS · ATAQUE CANCELADO'
-                : 'ESQUIVA TÁTICA · ATAQUE DO CHEFE EVITADO',
+                : 'ESQUIVA PERFEITA · CONTRA-ATAQUE 4s · DANO +35%',
             );
           }
         }
@@ -5190,19 +6315,22 @@ export function createGame({
                   boss.position.x +
                     (bossIntent.kind === 'reactor-vent' ? bossIntent.ventSide * 38 : 0),
                 originY: signatureOrigin?.y ?? boss.position.y,
+                flightCeiling: orbitalBossFlight ? verticalFlightLimit() : undefined,
               })
             : null;
         renderBossRadar(document, radarPlan);
         $('battleRadar').style.background = radarPlan ? '#071b20' : radarGradient(t);
         $('radarPlayer').style.transform = 'rotate(' + orbitAngle + 'rad)';
         $('tacticState').textContent =
-          t.state === 'windup'
-            ? '⚠ ' + t.name
-            : t.vulnerable
-              ? 'CONTRA-ATAQUE'
-              : inDanger(orbitAngle, t)
-                ? 'RISCO'
-                : 'COBERTURA';
+          bossCounterTime > 0
+            ? 'CONTRA-ATAQUE ' + Math.ceil(bossCounterTime) + 's · +35% DANO'
+            : t.state === 'windup'
+              ? '⚠ ' + t.name
+              : t.vulnerable
+                ? 'CONTRA-ATAQUE'
+                : inDanger(orbitAngle, t)
+                  ? 'RISCO'
+                  : 'COBERTURA';
         const objective = bossRadarTarget(
           sectorIndex,
           boss.userData.parts,
@@ -5497,7 +6625,36 @@ export function createGame({
       const previousShot = b.o.position.clone();
       b.previousPosition = previousShot;
       const prev = b.o.position.z;
-      if (b.homing) {
+      if (b.overcharged) {
+        let target = null;
+        let nearest = Infinity;
+        const consider = (point) => {
+          if (point.z >= previousShot.z) return;
+          const distance = point.distanceToSquared(previousShot);
+          if (distance < nearest) {
+            nearest = distance;
+            target = point;
+          }
+        };
+        if (boss) {
+          boss.updateMatrixWorld(true);
+          const parts = boss.userData.parts;
+          if (parts.some((p) => p.hp > 0)) {
+            parts.forEach((p, i) => {
+              if (p.hp > 0 && bossTargetOpen(i)) consider(p.mesh.getWorldPosition(new T.Vector3()));
+            });
+          } else if (bossCoreOpen()) consider(boss.userData.core.getWorldPosition(new T.Vector3()));
+        } else
+          for (const e of enemies)
+            if (!e.dead) consider(e.o.position.clone().add(new T.Vector3(0, e.hitY, 0)));
+        if (!b.v) b.v = new T.Vector3(0, 0, -190);
+        if (target)
+          b.v
+            .lerp(target.sub(previousShot).normalize().multiplyScalar(190), 1 - Math.exp(-7 * dt))
+            .normalize()
+            .multiplyScalar(190);
+        b.arcs.rotation.z += dt * 12;
+      } else if (b.homing) {
         const enemy = boss ? null : enemies.find((e) => !e.dead);
         const weakPart = boss?.userData.parts.find(
           (p, i) => p.hp > 0 && (!dynamicFlight || bossTargetOpen(i)),
@@ -5556,12 +6713,9 @@ export function createGame({
       }
       if (b.life > 0 && dynamicFlight && !boss) {
         const rival = marvinRival?.target();
-        if (
-          rival &&
-          crossesSolid(previousShot, b.o.position, rival, new T.Vector3(13, 10, 16), 0.5)
-        ) {
+        if (rival && crossesSolid(previousShot, b.o.position, rival, rivalCollisionHalf, 0.5)) {
           const dealt = marvinRival.hit(b.damage ?? 2);
-          impact(impactPoint(previousShot, b.o.position, rival, new T.Vector3(13, 10, 16)), dealt, {
+          impact(impactPoint(previousShot, b.o.position, rival, rivalCollisionHalf), dealt, {
             bossHit: true,
             weak: false,
             heavy: b.source?.startsWith('mecha-'),
@@ -5589,18 +6743,62 @@ export function createGame({
           const weak = Math.abs(e.o.position.x - b.o.position.x) < 1.2;
           const effective =
             (b.damage ?? 2) * (b.scatter ? scatterDamageFactor(b.travelled ?? 0) : 1);
-          const dealt = damageEnemy(e, effective * (weak ? 2 : 1), b.element);
-          impact(
-            impactPoint(
-              previousShot,
-              b.o.position,
-              e.o.position.clone().add(new T.Vector3(0, e.hitY, 0)),
-              e.half,
-            ),
-            dealt,
-            { weak: weak && dealt > 0, heavy: b.source?.startsWith('mecha-') },
+          const contact = impactPoint(
+            previousShot,
+            b.o.position,
+            e.o.position.clone().add(new T.Vector3(0, e.hitY, 0)),
+            e.half,
           );
+          const dealt = damageEnemy(e, effective * (weak ? 2 : 1), b.element);
+          impact(contact, dealt, {
+            weak: weak && dealt > 0,
+            heavy: b.source?.startsWith('mecha-'),
+          });
           b.pierced.add(e);
+          if (b.overcharged && b.life > 0 && !b.plasmaChainSpent && dealt > 0 && !boss) {
+            b.plasmaChainSpent = true;
+            // Reuse the ordinary collision & damage path: the discharge cannot
+            // damage elites or tunnel through solid structures.
+            const candidates = enemies
+              .filter(
+                (target) =>
+                  !target.dead &&
+                  !target.elite &&
+                  !b.pierced.has(target) &&
+                  target.o.position.z < player.position.z - 4,
+              )
+              .map((target) => ({
+                id: target,
+                position: target.o.position.clone().add(new T.Vector3(0, target.hitY, 0)),
+              }));
+            const visible = (from, to) =>
+              !projectileOccluded(from, to) &&
+              !(
+                sectorIndex === 0 &&
+                world.cityRoadActive() &&
+                world
+                  .cityHazards()
+                  .some(
+                    (hazard) =>
+                      hazard.active &&
+                      hazard.solid &&
+                      crossesSolid(from, to, hazard.center, hazard.half, 0.2),
+                  )
+              );
+            const links = visible(previousShot, contact)
+              ? plasmaChainTargets(contact, candidates, b.damage, visible)
+              : [];
+            for (const link of links) {
+              b.pierced.add(link.id);
+              const healthBefore = Math.max(0, link.id.life);
+              const damage = damageEnemy(link.id, link.damage, 'electric');
+              if (damage <= 0) continue;
+              plasmaChainHits++;
+              plasmaChainDamage += Math.min(healthBefore, damage);
+              plasmaChainEffects?.emit(link.from, link.to);
+              impact(link.to, damage);
+            }
+          }
           if (b.element !== 'void') b.life = 0;
           if (e.life <= 0) kill(e);
           break;
@@ -5626,7 +6824,7 @@ export function createGame({
           : [boss.userData.core];
         for (const mesh of targets) {
           const center = mesh.getWorldPosition(new T.Vector3());
-          if (crossesSolid(previousShot, b.o.position, center, new T.Vector3(5, 5, 5), 0.5)) {
+          if (crossesSolid(previousShot, b.o.position, center, bossWeakpointCollisionHalf, 0.5)) {
             const dealt = damageBoss(
               (b.damage ?? 2) * (b.scatter ? scatterDamageFactor(b.travelled ?? 0) : 1),
               center,
@@ -5635,18 +6833,22 @@ export function createGame({
               'weak',
               b.source,
             );
-            impact(impactPoint(previousShot, b.o.position, center, new T.Vector3(5, 5, 5)), dealt, {
-              bossHit: true,
-              weak: dealt > 0,
-              heavy: b.source?.startsWith('mecha-'),
-            });
+            impact(
+              impactPoint(previousShot, b.o.position, center, bossWeakpointCollisionHalf),
+              dealt,
+              {
+                bossHit: true,
+                weak: dealt > 0,
+                heavy: b.source?.startsWith('mecha-'),
+              },
+            );
             b.life = 0;
 
             break;
           }
         }
         // Hull catches missed/armored shots behind the forward weak-point volumes.
-        const hull = new T.Vector3(45, 20, 4);
+        const hull = bossHullCollisionHalf;
         if (b.life > 0 && crossesSolid(previousShot, b.o.position, boss.position, hull, 0.2)) {
           const dealt = damageBoss(
             (b.damage ?? 2) * (b.scatter ? scatterDamageFactor(b.travelled ?? 0) : 1),
@@ -5684,23 +6886,46 @@ export function createGame({
         continue;
       }
       if (
-        podMeshes.some((p) =>
-          crossesSolid(from, b.o.position, p.position, new T.Vector3(1.6, 1.6, 1.6), 0.5),
-        )
+        podMeshes.some((p) => crossesSolid(from, b.o.position, p.position, podCollisionHalf, 0.5))
       ) {
         b.life = 0;
         podBlocks++;
         explode(b.o.position, 3, 0x70cfff);
         continue;
       }
-      if (b.o.position.distanceTo(player.position) < 2.1) {
+      if (
+        hostileShotHitsShip(
+          from,
+          b.o.position,
+          player.position,
+          b.o.scale.x,
+          robotMode,
+          previousPlayer,
+        )
+      ) {
         hit(b.spell === 'fire' ? 14 : 10);
         b.life = 0;
         if (roll > 0) explode(b.o.position, 5, 0x77ffff);
+      } else if (
+        dynamicFlight &&
+        b.life > 0 &&
+        stagePerformance &&
+        invuln <= 0 &&
+        barrier <= 0 &&
+        elapsed - stagePerformance.lastNearMissAt >= SCORE_RULES.nearMissCooldownSeconds &&
+        nearMissCrossing(from, b.o.position, player.position)
+      ) {
+        // Reward only a projectile that actually crossed close to the player.
+        // The hit and occlusion tests above take precedence over near misses.
+        stagePerformance.lastNearMissAt = elapsed;
+        stagePerformance.nearMisses++;
+        score += SCORE_RULES.nearMissPoints;
       }
     }
     ringCd -= dt;
-    if (spawnEncounters && !arrivalTransit && ringCd < 0 && elapsed < current().duration) {
+    const stageOnePickup = dynamicFlight && sectorIndex === 0;
+    const pickupCeiling = stageOnePickup ? verticalFlightLimit() - 2 : 42;
+    if (spawnEncounters && !arrivalTransit && ringCd < 0 && encounterWindow) {
       const kind = ringWave++ % 2 === 0 ? 'blue' : 'shield';
       const o = createPickup(kind);
       const extent = Math.max(0, flightLimit() - 2);
@@ -5709,14 +6934,21 @@ export function createGame({
         dynamicFlight
           ? clamp(player.position.x + rnd(-spread, spread), -extent, extent)
           : rnd(-extent, extent),
-        dynamicFlight ? clamp(player.position.y + rnd(-8, 8), 2, 42) : rnd(2, 18),
+        dynamicFlight ? clamp(player.position.y + rnd(-8, 8), 2, pickupCeiling) : rnd(2, 18),
         -170,
       );
       scene.add(o);
-      rings.push({ o, life: 10, kind });
+      rings.push({
+        o,
+        life: 10,
+        kind,
+        flightOffset: stageOnePickup
+          ? new T.Vector2(o.position.x - player.position.x, o.position.y - player.position.y)
+          : null,
+      });
       ringCd = 6;
     }
-    if (dynamicFlight && spawnEncounters && !arrivalTransit && elapsed < current().duration) {
+    if (dynamicFlight && spawnEncounters && !arrivalTransit && encounterWindow) {
       petCd -= dt;
       if (petCd <= 0) {
         const id = PET_ITEMS[petWave++ % PET_ITEMS.length].id;
@@ -5725,16 +6957,41 @@ export function createGame({
         const spread = Math.min(16, camera.aspect * 17 - 2);
         o.position.set(
           clamp(player.position.x + rnd(-spread, spread), -extent, extent),
-          clamp(player.position.y + rnd(-7, 7), 2, 42),
+          clamp(player.position.y + rnd(-7, 7), 2, pickupCeiling),
           -160,
         );
         scene.add(o);
-        rings.push({ o, life: 12, kind: 'pet:' + id });
+        rings.push({
+          o,
+          life: 12,
+          kind: 'pet:' + id,
+          flightOffset: stageOnePickup
+            ? new T.Vector2(o.position.x - player.position.x, o.position.y - player.position.y)
+            : null,
+        });
         petCd = 9;
       }
     }
     for (let r of rings) {
       const extent = Math.max(0, flightLimit() - 2);
+      if (
+        r.flightOffset &&
+        orbitalLaunchSequence.snapshot().phase !== 'city' &&
+        r.o.position.z < player.position.z - 38
+      ) {
+        r.o.position.x = T.MathUtils.damp(
+          r.o.position.x,
+          clamp(player.position.x + r.flightOffset.x, -extent, extent),
+          2.8,
+          dt,
+        );
+        r.o.position.y = T.MathUtils.damp(
+          r.o.position.y,
+          clamp(player.position.y + r.flightOffset.y, 2, pickupCeiling),
+          2.8,
+          dt,
+        );
+      }
       r.o.position.x = clamp(r.o.position.x, -extent, extent);
       const result = pickupStep({
         position: r.o.position,
@@ -5750,8 +7007,9 @@ export function createGame({
         score += 3;
         r.life = 0;
         explode(r.o.position, 3, r.kind === 'blue' ? 0x61b9ff : 0x9affb5);
+        const previousPods = podCount;
         collect(r.kind);
-        pickupFeedback(r.kind);
+        pickupFeedback(r.kind, podCount > previousPods);
       }
       if (r.o.position.z > 40) r.life = 0;
     }
@@ -5799,17 +7057,23 @@ export function createGame({
       const space = dynamicFlight && (orbitalLaunch || !isGroundSector(current()));
       // No stray carrier colliders in the quiet Saturn approach/arena.
       const kinds = ['satellite', 'carrier', 'debris'];
+      const road =
+        dynamicFlight && sectorIndex === 0 && !space
+          ? cityRoadObstacleAt(elapsed, rnd(0, 1))
+          : null;
       const kind =
         sectorIndex === 7
           ? saturnHazard
           : space
             ? kinds[Math.floor(elapsed / 8) % kinds.length]
-            : Math.floor(elapsed / 8) % 2
-              ? 'gantry'
-              : 'reactor';
-      const o = createObstacle(kind);
+            : road
+              ? road.kind
+              : Math.floor(elapsed / 8) % 2
+                ? 'gantry'
+                : 'reactor';
+      const o = obstaclePool.acquire(kind);
       o.position.set(
-        kind === 'gantry' ? 0 : kind === 'reactor' ? rnd(-20, 20) : rnd(-10, 10),
+        road ? road.x : kind === 'gantry' ? 0 : kind === 'reactor' ? rnd(-20, 20) : rnd(-10, 10),
         kind === 'satellite' || kind === 'debris' ? rnd(-3, 3) : 0,
         -230,
       );
@@ -5849,13 +7113,29 @@ export function createGame({
         }
         updateEuropaTunnelBreach(obstacle.o, dt);
       }
-      const from = previousPlayer
-        .clone()
-        .sub(obstacle.o.position)
-        .add(new T.Vector3(0, 0, travel));
-      const to = player.position.clone().sub(obstacle.o.position);
-      if (
-        obstacle.o.userData.solids.some((solid) =>
+      let collidedWithObstacle;
+      if (dynamicFlight) {
+        // A damage event is not a physical collision. Keep the ship outside the
+        // moving obstacle's *visible* solid parts, including during boost.
+        // The resolver follows the obstacle's previous and current Z position;
+        // openings in compound tunnel geometry remain open.
+        collidedWithObstacle = resolveObstacleShipContact(
+          previousPlayer,
+          player.position,
+          obstacle.o,
+          travel,
+          {
+            radius: shipCollisionMargin(robotMode, rollHeld),
+            laneLimit: flightLimit(),
+            maxY: verticalFlightLimit(),
+          },
+        );
+      } else {
+        // Preserve the classic 2D rules and its original damage-only behavior.
+        const from = previousPlayer.clone().sub(obstacle.o.position);
+        from.z += travel;
+        const to = player.position.clone().sub(obstacle.o.position);
+        collidedWithObstacle = obstacle.o.userData.solids.some((solid) =>
           crossesSolid(
             from,
             to,
@@ -5863,9 +7143,9 @@ export function createGame({
             solid.half,
             shipCollisionMargin(robotMode, rollHeld),
           ),
-        )
-      )
-        hit(30);
+        );
+      }
+      if (collidedWithObstacle) hit(30);
       // Stop allied and hostile rounds at actual solid geometry, not after it.
       for (const b of [...shots, ...hostile]) {
         if (b.life <= 0 || !b.previousPosition) continue;
@@ -5908,10 +7188,10 @@ export function createGame({
       'CUIDADOS · ' + PET_ITEMS.map(({ id, name }) => name + ' ' + petCare[id]).join(' / '),
     );
     hud.text('score', String(score).padStart(3, '0'));
-    hud.text('bombs', '◆ '.repeat(bombs) || '—');
+    hud.text('stageClock', stageClock(elapsed) + ' · COMBO ×' + (stagePerformance?.combo ?? 0));
+    syncBombHud();
     hud.style('energy', 'width', energy + '%');
     hud.cssVar('boostTouch', '--meter', energy + '%');
-    hud.attribute('bombTouch', 'data-count', bombs);
     hud.style('progress', 'width', Math.min(100, (elapsed / current().duration) * 100) + '%');
     const integrity = boss
       ? bossIntegrityRatio(boss.userData.parts, bossHp, bossCombat?.max ?? 1400)
@@ -5923,6 +7203,18 @@ export function createGame({
   let last = now();
   function tick(dt, nowMs) {
     if (!appActive) return;
+    // Only the exploration renderer should draw during the stage-04 walk segment.
+    if (state === 'reactor-access') return;
+    if (rpgTacticalPaused && state === 'playing') {
+      hud.hidden('urbanSubbossMarker', true);
+      // Freeze all combat clock, physics, weapons and enemies. Keep an
+      // occasional identical WebGL frame alive under the translucent menu.
+      if (rpgFrozenFrames++ % 4 === 0) {
+        routeRenderer?.prepare();
+        post.render();
+      }
+      return;
+    }
     heroEffects.tick(dt, state === 'playing' || state === 'collapsing');
     const now = nowMs;
     if (cinematic && state === 'menu') advanceCinematic(dt);
@@ -5983,7 +7275,7 @@ export function createGame({
               ? undefined
               : asteroidPilotHalf(pendingAsteroidTransform),
         });
-        if (contact?.collided) asteroidImpact();
+        if (contact?.collided) asteroidImpact('course');
         if (
           pendingAsteroidTransform !== null &&
           !asteroidInterior.course.overlaps(
@@ -6018,6 +7310,7 @@ export function createGame({
         );
         f.position.z = 2.3 + 1.7 * f.scale.y;
       }
+      plasmaChainEffects?.update(dt);
       for (let i = particles.length - 1; i >= 0; i--) {
         let p = particles[i];
         p.life -= dt;
@@ -6197,12 +7490,9 @@ export function createGame({
       hud.style('weakCue' + i, 'top', ((1 - marker.y) * window.innerHeight) / 2 + 'px');
     }
     hud.disabled('cameraView', state !== 'playing');
-    hud.hidden(
-      'strategyControls',
-      !dynamicFlight ||
-        !['playing', 'paused'].includes(state) ||
-        (state === 'paused' && pausedFrom !== 'playing'),
-    );
+    // The ordinary PAUSE modal owns the full viewport. Never expose the
+    // radial RPG trigger above it, even if the paused mission was playable.
+    hud.hidden('strategyControls', !dynamicFlight || state !== 'playing');
     const qaBerserkVisible = developerAvailable && developerSession && state === 'playing';
     hud.hidden('qaBerserkDock', !qaBerserkVisible);
     if (qaBerserkVisible) {
@@ -6258,6 +7548,7 @@ export function createGame({
       }
       for (; count < 4; count++) $('cockpitBlip' + count).hidden = true;
     }
+    updateUrbanSubbossMarker();
     // The opaque web cover/hangar owns the menu frame; keep the live GPU idle.
     if (!(dynamicFlight && state === 'menu' && document.body.classList.contains('showroom-web'))) {
       routeRenderer?.prepare();
@@ -6275,7 +7566,8 @@ export function createGame({
   }
   function loop(time) {
     if (!running) return;
-    const renderingFlight = appActive && !document.hidden && state === 'playing';
+    const renderingFlight =
+      appActive && !document.hidden && state === 'playing' && !rpgTacticalPaused;
     frameAudit.sample(time, renderingFlight);
     const nextBudget = adaptiveGraphics.sample(time, renderingFlight);
     if (nextBudget) applyRenderBudget(nextBudget);
@@ -6284,15 +7576,73 @@ export function createGame({
     tick(dt, time);
     // Read renderer counters only after this frame rendered. No extra WebGL calls.
     renderCostAudit.sample(lastFrameCost, renderingFlight && state === 'playing');
+    // Sample resource counts once per 120 active frames; no extra WebGL query.
+    if (gpuMemoryAuditRecording && renderingFlight && ++gpuMemoryFrameCount % 120 === 0)
+      captureGpuMemory('flight');
     requestFrame(loop);
   }
   if (autoLoop) requestFrame(loop);
+  // Prebuild first enemy roles and ascending-space obstacles while the pilot
+  // is reading the menu, campaign map or upgrade hangar. Idle callbacks with a
+  // timeout can execute on an active gameplay frame, so eligibility is checked
+  // AGAIN inside the callback and no shader/model construction runs in flight.
+  // The actual enemies and collision objects are still spawned by normal logic.
+  // QA harnesses (autoLoop=false) remain deterministic and unscheduled.
+  const cancelObstacleWarmup =
+    dynamicFlight && autoLoop
+      ? scheduleIdlePrewarm({
+          kinds: [
+            'fighter',
+            'tank',
+            'walker',
+            'satellite',
+            'carrier',
+            'debris',
+            'city-transit-wreck',
+            'city-road-checkpoint',
+            'gantry',
+            'reactor',
+            'tunnel',
+          ],
+          canPrime: (deadline) =>
+            (state === 'menu' || state === 'map' || state === 'shop') &&
+            !document.hidden &&
+            (typeof deadline?.timeRemaining !== 'function' || deadline.timeRemaining() >= 4),
+          prime: (kind) => {
+            const preview =
+              kind === 'fighter'
+                ? fighter(true, 0)
+                : kind === 'tank' || kind === 'walker'
+                  ? createGroundEnemy(kind, 0)
+                  : createObstacle(kind);
+            return prewarmSceneShaders(renderer, preview, camera, scene);
+          },
+          schedule: (callback) =>
+            typeof window.requestIdleCallback === 'function'
+              ? { mode: 'idle', id: window.requestIdleCallback(callback, { timeout: 2500 }) }
+              : { mode: 'timer', id: setTimeout(callback, 700) },
+          cancel: (pending) => {
+            if (pending.mode === 'idle') window.cancelIdleCallback?.(pending.id);
+            else clearTimeout(pending.id);
+          },
+        })
+      : () => {};
   addEventListener('resize', () => {
     const { innerWidth: w, innerHeight: h, devicePixelRatio: p = 1 } = window;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    // Preserve the full High scene but enforce its pixel-area budget
+    // after an orientation or viewport change.
+    const resized = graphicsBudgetTransition(appliedGraphicsBudget, adaptiveGraphics.current(), {
+      coarsePointer: coarsePointer.matches,
+      devicePixelRatio: p,
+      viewportWidth: w,
+      viewportHeight: h,
+    });
+    pixelLimit = resized.pixelLimit;
+    appliedGraphicsBudget = resized.next;
+    renderer.setPixelRatio(resized.pixelRatio);
     renderer.setSize(w, h);
-    renderer.setPixelRatio(Math.min(p, pixelLimit));
     post.resize(w, h);
   });
   if (document.modelContext?.registerTool) {
@@ -6322,6 +7672,7 @@ export function createGame({
     scanBoss,
     tacticalAction,
     pause,
+    setRpgTacticalPaused,
     setActive,
     fire,
     bomb,
@@ -6339,6 +7690,7 @@ export function createGame({
     selectShipColor,
     nextSector,
     startDeveloperScenario,
+    enterReactorAccessForQA,
     snapshot: () => ({
       state,
       developerAvailable,
@@ -6346,6 +7698,7 @@ export function createGame({
       developerScenario: developerSession ? { ...developerScenario } : null,
       settings: { ...settings },
       pauseDialog: !$('pauseMenu').hidden,
+      rpgTacticalPaused,
       confirmation,
       stageTitleVisible: stageIntroTime > 0,
       strategy: {
@@ -6356,17 +7709,39 @@ export function createGame({
         barrier,
         stasis,
         berserk,
+        bossCounterTime,
         orbitAngle,
       },
       missionCameraSeconds: reactorGridSeconds,
       missionHazardWave: reactorGridWave,
+      reactorAccess: {
+        started: reactorAccessStarted,
+        completed: reactorAccessComplete,
+        required: DEVASTADOR_ACCESS_MODULES.map(({ id }) => id),
+      },
       bossIntent: bossIntent ? { ...bossIntent } : null,
       tactics: { energy: tacticEnergy, scanTime, impactTime, ...(boss ? tactics() : {}) },
       coreAngle: dynamicFlight && boss ? tactics().heading : 0,
       shotPower: shots[0]?.damage ?? 0,
       chargedPower: shots.find((s) => s.charged)?.damage ?? 0,
+      overchargedShots: shots.filter((s) => s.overcharged).length,
+      plasmaChain: {
+        hits: plasmaChainHits,
+        damage: plasmaChainDamage,
+        activeArcs: plasmaChainEffects?.snapshot() ?? 0,
+      },
+      chargeHeldSeconds,
       shotDirections: shots.filter((b) => b.v).map((b) => b.v.toArray()),
-      hostilePositions: hostile.slice(0, 5).map((b) => b.o.position.toArray()),
+      hostilePositions: hostile
+        .map((b) => b.o.position.toArray())
+        .sort((a, b) => {
+          const distance = (point) =>
+            (point[0] - player.position.x) ** 2 +
+            (point[1] - player.position.y) ** 2 +
+            (point[2] - player.position.z) ** 2;
+          return distance(a) - distance(b);
+        })
+        .slice(0, 24),
       // Snapshot-only evidence lets browser QA verify a visible effect without
       // changing the real projectile's collision, timing or position.
       bossShotLinks: hostile
@@ -6380,6 +7755,7 @@ export function createGame({
         })),
       hostileProjectilePool: hostileShotPool.stats(),
       particlePool: particlePool.stats(),
+      obstaclePool: obstaclePool.stats(),
       cameraMode,
       directedShot: flightCamera.getShot(),
       playerVisible: player.visible,
@@ -6387,6 +7763,15 @@ export function createGame({
       orbitalLaunch: orbitalLaunchSequence.snapshot(),
       journey: { ...journey },
       asteroidInterior: asteroidInterior?.snapshot() ?? null,
+      asteroidWallContacts,
+      asteroidCourseContacts,
+      asteroidHull: dynamicFlight
+        ? {
+            ship: projectPilotHull(asteroidShipHull, player.rotation, player.scale.x),
+            robot: projectPilotHull(asteroidRobotHull, player.rotation, player.scale.x),
+            current: asteroidPilotHalf(),
+          }
+        : null,
       marvinRival: marvinRival?.snapshot() ?? null,
       arcade: arcade?.snapshot() ?? null,
       cosmetics: { skin: cosmetics.skin, owned: [...cosmetics.owned] },
@@ -6612,6 +7997,23 @@ export function createGame({
       cityArchitecture: dynamicFlight && sectorIndex === 0 ? world.cityArchitectureSnapshot() : [],
       city35Details: dynamicFlight && sectorIndex === 0 ? world.city35DetailSnapshot() : [],
       cityPhysicalSolids: dynamicFlight && sectorIndex === 0 ? world.cityLocalSolidsSnapshot() : [],
+      cityHazardSolids:
+        dynamicFlight && sectorIndex === 0
+          ? world.cityHazards().map((solid) => ({
+              kind: solid.kind,
+              active: solid.active === true,
+              solid: solid.solid === true,
+              x: solid.center.x,
+              y: solid.center.y,
+              z: solid.center.z,
+              halfX: solid.half.x,
+              halfY: solid.half.y,
+              halfZ: solid.half.z,
+              previousX: solid.previousX ?? solid.center.x,
+              previousY: solid.previousY ?? solid.center.y,
+              previousZ: solid.previousZ ?? solid.center.z,
+            }))
+          : [],
       cityCameraOcclusion:
         dynamicFlight && sectorIndex === 0 ? world.cityCameraOcclusionSnapshot() : [],
       cityImpactCount,
@@ -6621,6 +8023,7 @@ export function createGame({
         .map((e) => ({
           kind: e.kind,
           role: e.role,
+          volley: e.volley,
           tactic: e.subbossTactic?.motion ?? null,
           attack: e.subbossTactic?.attack ?? null,
           charging: e.attackGlow?.visible ?? false,
@@ -6668,6 +8071,7 @@ export function createGame({
                 orbitalLaunchSequence.snapshot().phase,
                 cityOrbitReadyAt,
                 true,
+                orbitalLaunchSequence.snapshot().atmosphereSeconds,
               ),
               triggered: [...cityDestructionTriggered],
               ground: world.cityDestructionGroundState?.() ?? null,
@@ -6680,7 +8084,7 @@ export function createGame({
                   solidCount: o.userData.solids.length,
                   safeLane: o.userData.safeLane,
                   angle: o.userData.nodes.pivot.rotation.z,
-                  laneGuidesVisible: o.userData.nodes.safe.visible,
+                  emergencyLightsVisible: o.userData.nodes.hazardLights.visible,
                   powerlineSparksVisible: o.userData.nodes.sparks?.visible ?? false,
                 })),
             }
@@ -6696,9 +8100,13 @@ export function createGame({
       },
     }),
     destroy() {
+      setRpgTacticalPaused(false);
       running = false;
+      cancelObstacleWarmup();
       frameAudit.clear();
       renderCostAudit.clear();
+      gpuMemoryAudit.clear();
+      gpuMemoryAuditRecording = false;
       frameAuditContext = null;
       document.body.classList.remove(
         'in-mission',
@@ -6711,17 +8119,22 @@ export function createGame({
       music?.destroy();
       audioCues?.destroy();
       mechaEngine?.destroy();
-      cinematicStage?.destroy();
+      releaseCinematicStage();
       localization.destroy();
       cleanups.forEach((fn) => fn());
       clearWorld();
+      obstaclePool.clear();
       hostileShotPool.clear();
       particlePool.clear();
       player.userData.flames.forEach((f) => f.material.dispose());
       cockpit?.destroy();
+      plasmaChainEffects?.destroy();
+      plasmaArcGeometry.dispose();
+      plasmaArcMaterial.dispose();
       shotMaterials.forEach((m) => m.dispose());
       upgradedShotMaterials.forEach((m) => m.dispose());
       squad?.destroy();
+      firstStageIntro?.destroy();
       barrierVisual.geometry.dispose();
       barrierVisual.material.dispose();
       marsDust?.geometry.dispose();
@@ -6732,10 +8145,12 @@ export function createGame({
       dashTrail.destroy();
       asteroidInterior?.destroy();
       player.userData.paint?.forEach((m) => m.dispose());
+      disposeFlightEvolution(evolution);
       shipModule.traverse((o) => {
         o.geometry?.dispose();
         if (o.material?.userData.paintModule) o.material.dispose();
       });
+      post.destroy();
       renderer.dispose?.();
     },
   };

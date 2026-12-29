@@ -1,25 +1,27 @@
 import * as T from 'three';
+import { CITY_NEON_DISTRICTS, CITY_NEON_ACCENTS, cityNeonDistrict } from './city-neon-palette.js';
 
 // City 3.2: all content is fictional, visual-only and deterministic.
 // Materials and textures are allocated once, never in the animation loop.
 export const CITY32_ADS = Object.freeze([
   ['NOVA GRID', 'ENERGIA QUE MOVE MUNDOS', '#58f0ff'],
-  ['CATRONICS', 'TECNOLOGIA FELINA', '#ff79d1'],
+  ['CATRONICS', 'TECNOLOGIA FELINA', '#d8b693'],
   ['ASTRO FUEL', 'MAIS LONGE A CADA SALTO', '#ffc47b'],
-  ['GALAXY BYTE', 'CONECTADOS AO INFINITO', '#a8a1ff'],
+  ['GALAXY BYTE', 'CONECTADOS AO INFINITO', '#a5b4af'],
   ['FIVE CATS ENERGY', 'PODER PARA DECOLAR', '#69ffd8'],
   ['SKYPORT', 'SEU DESTINO COMECA AQUI', '#75baff'],
-  ['AERORAIL', 'CIDADES EM MOVIMENTO', '#f3a6ff'],
+  ['AERORAIL', 'CIDADES EM MOVIMENTO', '#d8c2a4'],
   ['COSMO LINK', 'O UNIVERSO E AGORA', '#66fff0'],
   ['QUANTUM MALL', 'COMPRE NO AMANHA', '#ff9e89'],
   ['NEO CORE', 'O FUTURO EM SUAS MAOS', '#b2ff7c'],
   ['ORBITAL PLAZA', 'UM MUNDO DE EXPERIENCIAS', '#ffe280'],
-  ['NOVA MARKET', 'SEMPRE MAIS PERTO', '#ff85af'],
+  ['NOVA MARKET', 'SEMPRE MAIS PERTO', '#deb48a'],
 ]);
 
 const block = new T.BoxGeometry(1, 1, 1);
 const plane = new T.PlaneGeometry(1, 1);
 const skyBeam = new T.CylinderGeometry(0.3, 8, 145, 10, 1, true);
+const searchlightLampGeometry = new T.SphereGeometry(2.2, 9, 7);
 const neon = new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
 const frame = new T.MeshStandardMaterial({ color: '#587d91', metalness: 0.73, roughness: 0.28 });
 const beamMaterial = new T.MeshBasicMaterial({
@@ -33,8 +35,13 @@ const beamMaterial = new T.MeshBasicMaterial({
 });
 const hull = new T.MeshStandardMaterial({ color: '#c5e5f0', metalness: 0.74, roughness: 0.24 });
 const engine = new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
-const palette = ['#48eaff', '#ff80d4', '#ffa970', '#b694ff', '#70ffd3', '#ffe795'].map(
+const palette = ['#c4c9b8', '#e1b786', '#d8d2c2', '#9fb9b4', '#c4b4a2', '#e8d7a5'].map(
   (c) => new T.Color(c),
+);
+// A city scene can be cloned or rebuilt; sharing immutable GPU resources avoids
+// six redundant sphere buffers per scene without changing each lamp's tint.
+const searchlightLampMaterials = palette.map(
+  (color) => new T.MeshBasicMaterial({ color, toneMapped: false }),
 );
 const transform = new T.Object3D();
 const textureCache = new Map();
@@ -200,7 +207,7 @@ function facadeSigns(parent, buildings) {
       w: Math.min(b.w * 0.83, 15),
       h: 2.3,
       d: 0.35,
-      tint: palette[count % palette.length],
+      tint: count % 2 === 0 ? cityNeonDistrict(b.z).color : cityNeonDistrict(b.z).secondary,
     });
     signs.add(panel);
     count++;
@@ -234,11 +241,7 @@ function nearestCityFacade(buildings, side, targetZ) {
 // Every branded screen and neon storefront is tied to an actual building
 // facade: no advertising panels suspended at arbitrary XYZ coordinates.
 function districtIdentity(parent, buildings) {
-  const districts = [
-    { name: 'corporate', z: -280, color: '#59dcff', secondary: '#a5b9ff', brands: [0, 9] },
-    { name: 'entertainment', z: -865, color: '#ff72d4', secondary: '#ae80ff', brands: [1, 7] },
-    { name: 'transport', z: -1450, color: '#ffca72', secondary: '#80ffa5', brands: [5, 6] },
-  ];
+  const districts = CITY_NEON_DISTRICTS;
   const bands = [];
   const stores = [];
   const vertical = [];
@@ -320,6 +323,8 @@ function searchlightNetwork(parent, buildings) {
   group.name = 'city32-sky-searchlights';
   group.userData.visualOnly = true;
   const beacons = [];
+  const roofMounts = [];
+  let mediumMounts = 0;
   for (let i = 0; i < 6; i++) {
     const tower = new T.Group();
     tower.name = 'city32-searchlight-' + i;
@@ -330,10 +335,18 @@ function searchlightNetwork(parent, buildings) {
     // The base touches a real roof instead of hovering at y=85..123.
     tower.position.set(anchor.x, anchor.h - 7 + 1.05, anchor.z);
     tower.userData.roofY = anchor.h - 7;
-    const base = new T.Mesh(block, frame);
-    base.scale.set(6, 2.1, 6);
-    base.name = 'city32-searchlight-mount';
-    tower.add(base);
+    // The mounts are rigid, stationary and use the same box and material.
+    // Store their existing roof-space transforms in a single GPU batch;
+    // the animated beam/lamp pivots remain on their original tower groups.
+    roofMounts.push({
+      x: tower.position.x,
+      y: tower.position.y,
+      z: tower.position.z,
+      w: 6,
+      h: 2.1,
+      d: 6,
+    });
+    if (i < 3) mediumMounts++;
     const pivot = new T.Group();
     pivot.name = 'city32-searchlight-pivot';
     const beam = new T.Mesh(skyBeam, beamMaterial);
@@ -341,12 +354,11 @@ function searchlightNetwork(parent, buildings) {
     beam.name = 'city32-searchlight-beam';
     beam.userData.visualOnly = true;
     pivot.add(beam);
-    const lamp = new T.Mesh(new T.SphereGeometry(2.2, 9, 7), engine);
+    const lamp = new T.Mesh(
+      searchlightLampGeometry,
+      searchlightLampMaterials[i % searchlightLampMaterials.length],
+    );
     lamp.name = 'city32-searchlight-lamp';
-    lamp.material = new T.MeshBasicMaterial({
-      color: palette[i % palette.length],
-      toneMapped: false,
-    });
     pivot.add(lamp);
     tower.add(pivot);
     group.add(tower);
@@ -360,6 +372,10 @@ function searchlightNetwork(parent, buildings) {
       tint: i % 2 ? '#ff6482' : '#9bdbff',
     });
   }
+  const mounts = instanced('city32-searchlight-roof-mounts', frame, roofMounts, group);
+  mounts.userData.highCount = roofMounts.length;
+  mounts.userData.mediumCount = mediumMounts;
+  mounts.count = mediumMounts;
   instanced('city32-aviation-warning-beacons', neon, beacons, group);
   parent.add(group);
 }
@@ -438,11 +454,14 @@ export function setCity32Quality(root, quality) {
   const air = root.getObjectByName('city32-sky-traffic');
   if (air) for (const mesh of air.children) mesh.count = high ? 18 : 9;
   const beams = root.getObjectByName('city32-sky-searchlights');
-  if (beams)
+  if (beams) {
     for (const tower of beams.children) {
       if (!tower.isGroup) continue;
       tower.visible = high || tower.userData.index < 3;
     }
+    const mounts = beams.getObjectByName('city32-searchlight-roof-mounts');
+    if (mounts) mounts.count = high ? mounts.userData.highCount : mounts.userData.mediumCount;
+  }
   const holo = root.getObjectByName('city32-holographic-signs');
   if (holo)
     holo.children.forEach((p, i) => {
@@ -521,7 +540,7 @@ export function createCity32Skyline() {
           w: w * 0.82,
           h: 0.58,
           d: 0.4,
-          tint: palette[(i + 3 * y + tier) % palette.length],
+          tint: CITY_NEON_ACCENTS[(i + 3 * y + tier) % CITY_NEON_ACCENTS.length],
         });
       }
     }

@@ -47,6 +47,14 @@ function element() {
       contains(n) {
         return classes.has(n);
       },
+      toggle(n, enabled) {
+        if (enabled === undefined) {
+          if (classes.has(n)) classes.delete(n);
+          else classes.add(n);
+        } else if (enabled) classes.add(n);
+        else classes.delete(n);
+        return classes.has(n);
+      },
     },
     setPointerCapture() {},
     getBoundingClientRect() {
@@ -62,11 +70,14 @@ export function harness({
   seed = 42,
   storage,
   nativeLifecycle = false,
+  preflightMap = false,
   coarsePointer = false,
   hostname,
   observeScene = () => {},
+  cinematicStageFactory,
   onStageStarted = () => {},
   onStageFinished = () => {},
+  onReactorAccessRequested = null,
 } = {}) {
   const elements = new Map(
     [
@@ -80,6 +91,7 @@ export function harness({
     hidden: false,
     body: element(),
     createElement: element,
+    createElementNS: element,
     getElementById(id) {
       if (!elements.has(id)) throw new Error('Missing DOM id ' + id);
       return elements.get(id);
@@ -149,7 +161,9 @@ export function harness({
     window,
     document,
     rendererFactory: () => renderer,
+    cinematicStageFactory,
     autoLoop: false,
+    preflightMap,
     now: () => clock * 1000,
     random,
     spawnEncounters,
@@ -159,6 +173,7 @@ export function harness({
     nativeLifecycle,
     onStageStarted,
     onStageFinished,
+    onReactorAccessRequested,
   });
   return {
     game,

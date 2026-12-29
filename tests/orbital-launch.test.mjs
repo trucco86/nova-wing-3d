@@ -10,13 +10,18 @@ import {
   projectileHitsApproachingObstacle,
 } from '../src/flight.js';
 
-test('boost is mandatory; depletion triggers a long atmospheric ascent', (t) => {
+test('manual or assisted boost requires actual depletion before atmospheric ascent', (t) => {
   const launch = createOrbitalLaunch();
   for (let seconds = 1; seconds <= 150; seconds++)
     launch.advance({ seconds, dt: 1, boosting: false, chargeBefore: 100, chargeAfter: 100 });
   assert.equal(launch.snapshot().phase, 'boost');
   assert.equal(launch.snapshot().amount, 0);
   assert.equal(launch.snapshot().complete, false);
+  assert.equal(
+    launch.snapshot().assistActive,
+    true,
+    'the clock requests assistance, not an orbit teleport',
+  );
 
   const h = harness({ spawnEncounters: false });
   t.after(() => h.close());
@@ -32,12 +37,12 @@ test('boost is mandatory; depletion triggers a long atmospheric ascent', (t) => 
   assert.ok(exhausted.orbitalLaunch.exhaustedAt <= 5, 'BOOST must have exhausted');
   assert.ok(exhausted.orbitalLaunch.amount >= ORBITAL_LAUNCH.boostClimbFraction);
   assert.ok(exhausted.orbitalLaunch.amount < 0.28, 'the coasting transition has only just begun');
-  h.advance(19);
+  h.advance(11);
   const halfway = h.game.snapshot();
   assert.equal(halfway.orbitalLaunch.phase, 'atmosphere');
   assert.ok(halfway.orbitalLaunch.amount > 0.5);
   assert.ok(halfway.orbitalLaunch.amount < 1);
-  h.advance(20);
+  h.advance(12);
   assert.equal(h.game.snapshot().orbitalLaunch.phase, 'orbit');
   assert.equal(h.game.snapshot().orbitalLaunch.complete, true);
   assert.equal(launchOrbitReady(h.game.snapshot().orbitalLaunch.amount), true);
@@ -108,10 +113,21 @@ test('urban hazards stop after BOOST-powered orbit; space hazards replace them',
   for (let i = 0; i < 24; i++) {
     h.game.collect('shield');
     h.advance(1);
-    if (h.game.snapshot().obstacleKinds.some((k) => ['gantry', 'reactor'].includes(k)))
+    assert.ok(!h.game.snapshot().obstacleKinds.includes('gantry'));
+    assert.ok(!h.game.snapshot().obstacleKinds.includes('reactor'));
+    if (
+      h.game
+        .snapshot()
+        .obstacleKinds.some((k) => ['city-transit-wreck', 'city-road-checkpoint'].includes(k))
+    )
       cityObjectSeen = true;
   }
   assert.equal(h.game.snapshot().orbitalLaunch.amount, 0);
+  for (let i = 0; i < 40 && h.game.snapshot().orbitalLaunch.phase === 'city'; i++) {
+    h.game.collect('shield');
+    h.advance(1);
+  }
+  assert.equal(h.game.snapshot().orbitalLaunch.phase, 'boost');
   h.key('ShiftLeft', true);
   h.advance(3.5);
   h.key('ShiftLeft', false);
@@ -130,7 +146,9 @@ test('urban hazards stop after BOOST-powered orbit; space hazards replace them',
   assert.ok(cityObjectSeen, 'urban hazards are retained in the city');
   assert.ok(spaceObjectSeen, 'spacecraft and satellites replace urban hazards in orbit');
   assert.equal(
-    h.game.snapshot().obstacleKinds.some((k) => ['gantry', 'reactor'].includes(k)),
+    h.game
+      .snapshot()
+      .obstacleKinds.some((k) => ['city-transit-wreck', 'city-road-checkpoint'].includes(k)),
     false,
   );
 });

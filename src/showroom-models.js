@@ -1,16 +1,19 @@
 import * as T from 'three';
-import { fighter, createShipModule } from './visuals.js';
+import { fighter, createShipModule, setFighterEvolution } from './visuals.js';
+import { createEvolution } from './evolution.js';
+import { createPilotHelmet } from './pilot-helmet.js';
 import { pilotAt, shipColorAt } from './pilots.js';
 
 // Preview resources are private: disposing them must never affect the live fighter.
-export function createShowroomShip(model, color) {
+export function createShowroomShip(model, color, stage = 0) {
   const ship = fighter();
   const module = createShipModule(model);
   const moduleGeometry = new Set();
   module.traverse((o) => {
     if (o.geometry) moduleGeometry.add(o.geometry);
   });
-  ship.add(module);
+  setFighterEvolution(module, stage);
+  ship.add(module, createEvolution(stage));
   const privateMaterials = new Set([
     ...ship.userData.paint,
     ...ship.userData.flames.map((o) => o.material),
@@ -63,6 +66,8 @@ export function createShowroomPilot(id, uniform = 0, earnedMedals = 0) {
   ];
   g.userData.uniformGrade = grade;
   g.userData.medalCount = medalCount;
+  // Keep Five Cats identity stable when the same model disembarks from the ship.
+  g.userData.artIdentity = profile.id;
   g.name = 'pilot-model-' + profile.id;
   const material = (color, metalness = 0.1, roughness = 0.65) =>
     new T.MeshStandardMaterial({ color, metalness, roughness });
@@ -178,6 +183,7 @@ export function createShowroomPilot(id, uniform = 0, earnedMedals = 0) {
     }
   }
   ellipsoid(head, 'nose', pink, 0, -0.14, 0.76, 0.115, 0.07, 0.06);
+  head.add(createPilotHelmet(profile, grade));
   const tailPath = new T.CatmullRomCurve3([
     new T.Vector3(0, -0.4, -0.3),
     new T.Vector3(0.5, -0.5, -0.8),

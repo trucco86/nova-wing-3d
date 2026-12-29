@@ -33,11 +33,106 @@ test('city remains present after one full scenery wrap and reset', () => {
     if (o.isInstancedMesh) count++;
     assert.ok(Number.isFinite(o.position.z));
   });
-  // City 3.2 adds bounded batches for signs, aircraft, holofotes and skyline.
-  // Keep the GPU draw-call budget checked instead of freezing the old count.
+  // QA122 adds seven street batches and one optional High-only shared vent-fog batch per tile.
+  // Verify the new functionality is present, then account for exactly those
+  // sixteen measured batches without changing the historical non-city GPU budget.
+  const streets = ['launch-city', 'launch-city-far'].map((name) =>
+    scene.getObjectByName(name).getObjectByName('city122-lived-in-street-blocks'),
+  );
+  const streetDraws = streets.reduce(
+    (total, root) =>
+      total +
+      root.children.reduce(
+        (n, tier) => n + tier.children.filter((o) => o.isInstancedMesh).length,
+        0,
+      ),
+    0,
+  );
+  assert.equal(
+    streetDraws,
+    16,
+    'seven grounded batches plus one shared high-only vapor batch per tile',
+  );
+  const impactRoot = scene.getObjectByName('city-scripted-destruction');
+  const impactBatches = Object.values(impactRoot.userData.impacts).reduce(
+    (total, impact) => total + impact.children.filter((node) => node.isInstancedMesh).length,
+    0,
+  );
+  assert.equal(impactBatches, 3, 'one pooled shard GPU batch for each authored impact');
+  // QA141 replaces dozens of individual monument Mesh draws with six
+  // InstancedMesh batches and adds two baseline window batches to the deep
+  // skyline. Account for exactly those eight instances rather than masking
+  // a future unbounded increase with an arbitrary upper limit.
+  const citadel = scene.getObjectByName('city-horizon-megastructure');
+  const citadelDraws = [];
+  citadel.traverse((node) => {
+    if (node.isInstancedMesh) citadelDraws.push(node);
+  });
+  assert.equal(citadelDraws.length, 6, 'four medium + two precision monument batches');
+  const deep = scene.getObjectByName('city34-concept-skyline');
+  const mediumWindows = [
+    deep.getObjectByName('city34-facade-baseline-amber'),
+    deep.getObjectByName('city34-facade-baseline-cool'),
+  ];
+  assert.ok(mediumWindows.every((node) => node?.isInstancedMesh && node.count === 42));
+  const qa141Draws = citadelDraws.length + mediumWindows.length;
+  assert.equal(qa141Draws, 8);
+  // QA145 replaces 49 individually drawn shuttles with exactly three
+  // instanced material layers per tile. The instance tally increases by six
+  // even while the real draw budget falls by 92 potential meshes.
+  const evacuationDraws = ['launch-city', 'launch-city-far'].reduce((sum, name) => {
+    const fleet = scene.getObjectByName(name).getObjectByName('city-evacuation-instanced-fleet');
+    assert.ok(fleet?.isGroup);
+    assert.equal(fleet.children.length, 3);
+    return sum + fleet.children.filter((mesh) => mesh.isInstancedMesh).length;
+  }, 0);
+  assert.equal(evacuationDraws, 6);
+  // QA146 also replaces 42 individual static meshes per tile with five
+  // material-accurate instance batches. Count exactly ten *additional*
+  // instanced draws across both city tiles, not an open-ended range.
+  const qa146Batches = ['launch-city', 'launch-city-far'].reduce((total, name) => {
+    const tile = scene.getObjectByName(name);
+    const district = tile.getObjectByName('city-architectural-districts');
+    const adverts = tile.getObjectByName('city-premium-infrastructure');
+    const stations = ['frame', 'cap', 'lowLight'].map((key) =>
+      district.getObjectByName('city-maglev-station-batched-' + key),
+    );
+    const signs = ['frame', 'trim'].map((key) =>
+      adverts.getObjectByName('city-commercial-billboard-batched-' + key),
+    );
+    assert.ok([...stations, ...signs].every((mesh) => mesh?.isInstancedMesh));
+    return total + stations.length + signs.length;
+  }, 0);
+  assert.equal(qa146Batches, 10);
+  // QA158 replaces six individual searchlight roof mounts per city tile with
+  // one static instance batch. Count the two new InstancedMesh objects while
+  // preserving the full six authored mounts and their animated beam pivots.
+  const qa158Batches = ['launch-city', 'launch-city-far'].reduce((total, name) => {
+    const city32 = scene.getObjectByName(name).getObjectByName('city32-living-metropolis');
+    const mounts = city32.getObjectByName('city32-searchlight-roof-mounts');
+    assert.ok(mounts?.isInstancedMesh);
+    assert.equal(mounts.userData.highCount, 6);
+    return total + 1;
+  }, 0);
+  assert.equal(qa158Batches, 2);
   assert.ok(
-    count >= 180 && count <= 260,
-    'City 3.2 keeps extra neon and aerial traffic within a bounded instancing budget',
+    count >=
+      180 +
+        streetDraws +
+        impactBatches +
+        qa141Draws +
+        evacuationDraws +
+        qa146Batches +
+        qa158Batches &&
+      count <=
+        260 +
+          streetDraws +
+          impactBatches +
+          qa141Draws +
+          evacuationDraws +
+          qa146Batches +
+          qa158Batches,
+    'historical instance budget with QA146 and QA158 exact new batches',
   );
   const closeCity = scene.getObjectByName('launch-city');
   const farCity = scene.getObjectByName('launch-city-far');

@@ -22,6 +22,14 @@
 
 ---
 
+## Trailer oficial de gameplay
+
+[![NOVA WING | Trailer Oficial de Gameplay | Five Cats vs. Marvin](docs/images/five-cats-cover.webp)](https://www.youtube.com/watch?v=d3bvL2aXc-4)
+
+**[Assistir ao trailer no YouTube em 4K a 60 fps](https://www.youtube.com/watch?v=d3bvL2aXc-4)**
+
+90 segundos de gameplay com os Five Cats em combate espacial, chefes e habilidades de RPG.
+
 ## Uma história que começou com meus pets
 
 O **Nova Wing** nasceu de uma ideia simples e pessoal: imaginar meus pets como protagonistas de um jogo de naves. **Bia, Jenifer, Christopher, Bob e Calvinho** inspiraram os cinco pilotos do esquadrão **Five Cats**. Já **Marvin**, meu pitbull, ganhou um papel bem diferente na ficção: ele é o grande vilão da aventura.
@@ -182,3 +190,5 @@ Nova Wing 3D is a playable WebGL space shooter and a documented AI-assisted soft
   <strong>Build the idea. Test the behavior. Keep the evidence.</strong><br/>
   <sub>Nova Wing 3D · Five Cats · MIT License · <a href="THIRD_PARTY_NOTICES.md">Third-party notices</a></sub>
 </div>
+
+Current candidate: v1.27.166 (PR #485).

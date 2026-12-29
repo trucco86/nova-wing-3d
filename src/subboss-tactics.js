@@ -123,6 +123,20 @@ export function subbossProfile(index = 0) {
   ];
 }
 
+// Widen/narrow each sector's signature, or alternate the single aimed
+// shots. These patterns are precomputed; damage, cadence and count stay intact.
+const SUBBOSS_VOLLEYS = SUBBOSS_TACTICS.map(({ aim }) => [
+  aim,
+  ...(aim.length === 1
+    ? [[-4], [4]]
+    : [aim.map((offset) => offset * 0.6), aim.map((offset) => offset * 1.3)]),
+]);
+
+export function subbossAimOffsets(index, volley = 0) {
+  const patterns = SUBBOSS_VOLLEYS[SUBBOSS_TACTICS.indexOf(subbossProfile(index))];
+  return patterns[Math.max(0, Math.floor(volley)) % patterns.length] ?? patterns[0];
+}
+
 export function subbossMotion(index, age, phase = 1, originX = 0, originY = 10) {
   const profile = subbossProfile(index);
   const pressure = 1 + (Math.max(1, phase) - 1) * 0.16;
