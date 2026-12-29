@@ -28,7 +28,10 @@ test('Rok does not pull the arena with the pilot during a committed attack', (t)
   assert.equal(first.player.y, first.flightBounds.maxY);
   assert.equal(first.player.x, first.flightBounds.horizontal);
   const origin = center(first);
-  assert.ok(Math.abs(origin.x - first.player.x) < 15, 'first approach reaches pilot at lateral edge');
+  assert.ok(
+    Math.abs(origin.x - first.player.x) < 15,
+    'first approach reaches pilot at lateral edge',
+  );
   assert.ok(Math.abs(origin.y - first.player.y) < 15, 'first approach reaches pilot at altitude');
   h.key('ArrowLeft');
   h.key('ArrowDown');
@@ -40,10 +43,22 @@ test('Rok does not pull the arena with the pilot during a committed attack', (t)
   assert.ok(first.player.y - dodge.player.y > 15, 'pilot changes altitude');
   assert.equal(dodge.bossIntent.targetX, first.bossIntent.targetX);
   assert.equal(dodge.bossIntent.targetY, first.bossIntent.targetY);
-  assert.ok(Math.abs(after.x - origin.x) < 15, 'Rok copied lateral dodge instead of preserving arena');
-  assert.ok(Math.abs(after.y - origin.y) < 15, 'Rok copied vertical dodge instead of preserving arena');
-  assert.ok(Math.abs(after.x - dodge.player.x) > 15, 'lateral exploration opens actual relative space');
-  assert.ok(Math.abs(after.y - dodge.player.y) > 15, 'vertical exploration opens actual relative space');
+  assert.ok(
+    Math.abs(after.x - origin.x) < 15,
+    'Rok copied lateral dodge instead of preserving arena',
+  );
+  assert.ok(
+    Math.abs(after.y - origin.y) < 15,
+    'Rok copied vertical dodge instead of preserving arena',
+  );
+  assert.ok(
+    Math.abs(after.x - dodge.player.x) > 15,
+    'lateral exploration opens actual relative space',
+  );
+  assert.ok(
+    Math.abs(after.y - dodge.player.y) > 15,
+    'vertical exploration opens actual relative space',
+  );
   h.key('ArrowLeft');
   h.key('ArrowDown');
   advance(5);
@@ -55,9 +70,18 @@ test('Rok does not pull the arena with the pilot during a committed attack', (t)
   h.key('KeyJ');
   const orbit = advance(2);
   h.key('KeyJ', false);
-  assert.ok(Math.abs(orbit.strategy.orbitAngle - edge.strategy.orbitAngle) > 0.8, 'orbit stays controllable');
+  assert.ok(
+    Math.abs(orbit.strategy.orbitAngle - edge.strategy.orbitAngle) > 0.8,
+    'orbit stays controllable',
+  );
   const reunion = advance(5);
   const final = center(reunion);
-  assert.ok(Math.abs(final.x - reunion.player.x) < 50, 'Rok reacquires remote flank without pilot returning');
-  assert.ok(Math.abs(final.y - reunion.player.y) < 65, 'Rok reacquires remote altitude without pilot descending');
+  assert.ok(
+    Math.abs(final.x - reunion.player.x) < 50,
+    'Rok reacquires remote flank without pilot returning',
+  );
+  assert.ok(
+    Math.abs(final.y - reunion.player.y) < 65,
+    'Rok reacquires remote altitude without pilot descending',
+  );
 });
