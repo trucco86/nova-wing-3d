@@ -1,0 +1,76 @@
+name: Prepare asteroid field candidate
+on:
+  push:
+    branches: [feat/asteroid-field-impact-lighting]
+    paths: [.github/workflows/asteroid-field-candidate.yml]
+permissions:
+  contents: write
+concurrency:
+  group: asteroid-field-prepare
+  cancel-in-progress: true
+jobs:
+  prepare:
+    if: github.repository == 'trucco86/nova-wing-3d' && github.ref == 'refs/heads/feat/asteroid-field-impact-lighting'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run agent:context -- --mapa
+      - run: npm run release:prepare -- 1.27.199
+      - name: Prepare isolated asteroid field implementation
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          for filename, pairs in {"src/visuals.js":[["        moon.visible = atmosphere.visible = true;\n        moon.position.set(0, -260 - amount * 180, -1000);\n        moon.scale.setScalar(2.6 - amount * 0.8);\n        atmosphere.position.copy(moon.position);\n        atmosphere.scale.copy(moon.scale);","        moon.visible = atmosphere.visible = false;"],["      moon.visible = atmosphere.visible = !active;\n      scene.fog.density = active ? 0.0015 : 0.00045;","      moon.visible = atmosphere.visible = false;\n      scene.fog.density = active ? 0.00115 : 0.00045;"],["    setReactorGrandHall(active) {","    asteroidBackdropState() {\n      return { globeVisible: moon.visible, atmosphereVisible: atmosphere.visible, starsVisible: starfield.visible };\n    },\n    setReactorGrandHall(active) {"],["        sceneryTheme === 'city' || ['fractured-moon', 'ice-world'].includes(signature.globe);","        sceneryTheme !== 'asteroids' && (sceneryTheme === 'city' || ['fractured-moon', 'ice-world'].includes(signature.globe));"],["        hemisphere.intensity = sceneryTheme === 'ice' ? 2.12 : 2.05;","        hemisphere.intensity = sceneryTheme === 'ice' ? 2.12 : sceneryTheme === 'asteroids' ? 2.55 : 2.05;"],["        key.intensity = premiumGrade.key;","        key.intensity = premiumGrade.key + (sceneryTheme === 'asteroids' ? 0.4 : 0);"],["      const mat = metal(sceneryTheme === 'ice' ? '#82bace' : '#293447', 0.6, 0.45),","      const mat = metal(sceneryTheme === 'ice' ? '#82bace' : sceneryTheme === 'asteroids' ? '#6c6c6c' : '#293447', sceneryTheme === 'asteroids' ? 0.15 : 0.6, sceneryTheme === 'asteroids' ? 0.86 : 0.45),"]],"src/asteroid-interior.js":[["export function createAsteroidInterior(scene, { obstacles = false } = {}) {","// Repeated, deterministic contacts between two background rocks. At impact,\n // their centers are exactly two radii apart; they rebound rather than overlap.\nexport function asteroidImpactPose(seconds) {\n  const cycle = Math.floor(Math.max(0, seconds) / 6);\n  const local = Math.max(0, seconds) - cycle * 6;\n  const after = local - 2.7;\n  const side = cycle % 2 === 0 ? -1 : 1;\n  const separation = after < 0 ? 24 + 72 * (-after / 2.7) : 24 + Math.min(66, after * 20);\n  return { cycle, after, side, separation, fragments: after >= 0 && after < 2.2 ? 12 : 0 };\n}\n\nexport function createAsteroidInterior(scene, { obstacles = false } = {}) {"],["    color: '#705769',","    color: '#98847b',"],["    color: '#715763',","    color: '#948079',"],["  const arena = new T.Group();","  // Existing rock geometry/material, one instanced draw for two rocks and\n  // their bounded debris. The setpiece is outside the flight lane.\n  const impactField = new T.InstancedMesh(rockGeometry, rockMaterial, 14);\n  impactField.name = 'asteroid-background-impact';\n  impactField.frustumCulled = false;\n  impactField.instanceMatrix.setUsage(T.DynamicDrawUsage);\n  const impactTransform = new T.Object3D();\n  scene.add(impactField);\n  let impactCount = 0;\n  let lastImpactCycle = -1;\n  let impactFragments = 0;\n\n  function updateImpact(seconds) {\n    const pose = asteroidImpactPose(seconds);\n    const x = pose.side * 112;\n    const z = -315 - (pose.cycle % 2) * 65;\n    impactFragments = pose.fragments;\n    impactField.count = 2 + pose.fragments;\n    for (let i = 0; i < 2; i++) {\n      impactTransform.position.set(x, CENTER_Y + (i ? 1 : -1) * pose.separation / 2, z);\n      impactTransform.scale.setScalar(12);\n      impactTransform.rotation.set(seconds * 0.22, i + seconds * 0.15, i * 2 + seconds * 0.12);\n      impactTransform.updateMatrix();\n      impactField.setMatrixAt(i, impactTransform.matrix);\n    }\n    for (let i = 0; i < pose.fragments; i++) {\n      const angle = i * 2.399963;\n      const distance = 3 + pose.after * (10 + i % 4 * 3);\n      impactTransform.position.set(x + Math.cos(angle) * distance, CENTER_Y + Math.sin(angle) * distance, z - pose.after * (8 + i % 3 * 4));\n      impactTransform.rotation.set(angle + pose.after, pose.after * 1.6, i);\n      impactTransform.scale.setScalar((1.4 + i % 3 * 0.6) * (1 - pose.after / 2.3));\n      impactTransform.updateMatrix();\n      impactField.setMatrixAt(i + 2, impactTransform.matrix);\n    }\n    impactField.instanceMatrix.needsUpdate = true;\n    if (pose.after >= 0 && lastImpactCycle !== pose.cycle) {\n      lastImpactCycle = pose.cycle;\n      impactCount++;\n      return true;\n    }\n    return false;\n  }\n\n  const arena = new T.Group();"],["    arena.visible = next === 'boss';\n    if (next === 'approach') placeApproach();","    arena.visible = next === 'boss';\n    impactField.visible = next === 'approach';\n    if (next === 'approach') {\n      placeApproach();\n      updateImpact(runTime);\n    }"],["      runTime = 0;\n      course.reset();","      runTime = 0;\n      impactCount = impactFragments = 0;\n      lastImpactCycle = -1;\n      course.reset();"],["      let collision = false;\n      if (!tunnel.visible","      let collision = false;\n      let backgroundImpact = false;\n      if (!tunnel.visible"],["      if (phase === 'approach') {\n        placeApproach();","      if (phase === 'approach') {\n        placeApproach();\n        backgroundImpact = updateImpact(runTime);"],["      return { collided: collision };","      return { collided: collision, backgroundImpact };"],["        arenaVisible: arena.visible,","        arenaVisible: arena.visible,\n        impactVisible: impactField.visible,\n        impactCount,\n        impactFragments: impactField.visible ? impactFragments : 0,"],["      scene.remove(mouth, tunnel, arena);","      scene.remove(mouth, tunnel, arena, impactField);\n      impactField.dispose();"]],"src/game.js":[["        if (contact?.collided) asteroidImpact('course');","        if (contact?.collided) asteroidImpact('course');\n        if (contact?.backgroundImpact) shake = Math.max(shake, 0.55);"],["      asteroidInterior: asteroidInterior?.snapshot() ?? null,","      asteroidInterior: asteroidInterior?.snapshot() ?? null,\n      asteroidBackdrop: sectorIndex === 2 ? world.asteroidBackdropState?.() : null,"]]}.items():
+              p = Path(filename)
+              s = p.read_text()
+              for old, new in pairs:
+                  assert s.count(old) == 1, (filename, old)
+                  s = s.replace(old, new)
+              p.write_text(s)
+          for filename, pairs in {"tests/sector-palette.test.mjs":[["city shows its fractured moon only before ascent, without leaking into Mars or Earth orbit","city shows its fractured moon only before ascent, without leaking into Mars, asteroids or Earth orbit"],["  world.setAscent(0.5, true);\n  assert.equal(globe.visible, true, 'space sector may reveal the orbital globe');","  assert.equal(globe.visible, false, 'asteroid field has no background planet');\n  for (const progress of [0, 0.5, 1]) {\n    world.setAscent(progress, true);\n    assert.equal(globe.visible, false, 'approach must not resurrect the generic globe');\n  }\n  world.setAsteroidInterior(true);\n  assert.equal(globe.visible, false, 'interior has no globe');\n  world.setAsteroidInterior(false);\n  assert.equal(globe.visible, false, 'escape must not resurrect the globe');"]],"tests/stage-combat-variety.test.mjs":[["city and asteroid have fractured moons; Europa keeps an uncracked ice globe","only city has a fractured moon; asteroid field has no globe and Europa keeps an uncracked ice globe"],["sector === 0 || sector === 2 || sector === 5","sector === 0 || sector === 5"],["if (sector === 0 || sector === 2) assert.equal(globe.material.uniforms.crackIntensity.value, 1);","if (sector === 0) assert.equal(globe.material.uniforms.crackIntensity.value, 1);"]]}.items():
+              p = Path(filename)
+              s = p.read_text()
+              for old, new in pairs:
+                  assert s.count(old) == 1, (filename, old)
+                  s = s.replace(old, new)
+              p.write_text(s)
+          p = Path('specs/asteroid-field-impact-lighting.md')
+          p.write_text(p.read_text() + '\n- Alteração intencional de contrato: os testes sector-palette e stage-combat-variety exigiam o antigo globo no setor 03; agora devem impedir o retorno do globo em todos os estados, preservando os testes de Lua da cidade e Europa.\n')
+          Path('tests/asteroid-field-impact.test.mjs').write_text("import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport * as T from 'three';\nimport { asteroidImpactPose, createAsteroidInterior } from '../src/asteroid-interior.js';\nimport { harness } from './harness.mjs';\n\ntest('rock pair touches at the sum of its radii and rebounds with bounded fragments', () => {\n  assert.ok(asteroidImpactPose(1).separation > 24);\n  const contact = asteroidImpactPose(2.7);\n  assert.equal(contact.separation, 24);\n  assert.equal(contact.fragments, 12);\n  assert.ok(asteroidImpactPose(3.5).separation > 24);\n  assert.equal(asteroidImpactPose(5).fragments, 0);\n  assert.notEqual(asteroidImpactPose(6).side, contact.side);\n});\n\ntest('impact event occurs once per contact, resets and is hidden indoors', () => {\n  const scene = new T.Scene();\n  const field = createAsteroidInterior(scene);\n  try {\n    field.reset(true);\n    assert.equal(field.snapshot().impactVisible, true);\n    assert.equal(field.update(2.6, 48).backgroundImpact, false);\n    assert.equal(field.update(0.2, 48).backgroundImpact, true);\n    assert.equal(field.update(0.1, 48).backgroundImpact, false);\n    assert.equal(field.snapshot().impactCount, 1);\n    assert.equal(field.snapshot().impactFragments, 12);\n    field.setPhase('transition');\n    assert.equal(field.snapshot().impactVisible, false);\n    assert.equal(field.snapshot().impactFragments, 0);\n    field.reset(true);\n    assert.equal(field.snapshot().impactCount, 0);\n  } finally {\n    field.destroy();\n  }\n});\n\ntest('stage 3 space and arena never show the generic celestial globe', (t) => {\n  const h = harness({ hostname: 'dev.nova-wing-preview.pages.dev' });\n  t.after(() => h.close());\n  assert.equal(h.game.startDeveloperScenario(2, 'boss'), true);\n  for (let i = 0; i < 10; i++) h.advance(0.1);\n  const state = h.game.snapshot();\n  assert.equal(state.asteroidBackdrop.globeVisible, false);\n  assert.equal(state.asteroidBackdrop.atmosphereVisible, false);\n  assert.equal(state.asteroidInterior.impactVisible, false);\n});\n")
+          Path('tests/browser/stage3-asteroid-impact.spec.mjs').write_text("import { expect, test } from '@playwright/test';\ntest('asteroid passage has rock impacts but no celestial globe', async ({ page }, info) => {\n  test.setTimeout(120000);\n  const errors = [];\n  page.on('pageerror', (error) => errors.push(error.message));\n  await page.goto('/__dynamic.html?sector=2&seed=42');\n  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');\n  const advance = (seconds) => page.evaluate((duration) => {\n    const { game, advance } = window.fixture;\n    for (let i = 0; i < duration - 1e-8; i += 0.1) {\n      game.collect('shield');\n      advance(Math.min(0.1, duration - i), { renderAfter: false });\n    }\n    advance(0);\n    return game.snapshot();\n  }, seconds);\n  const approach = await advance(1);\n  expect(approach.asteroidBackdrop.globeVisible).toBe(false);\n  expect(approach.asteroidBackdrop.atmosphereVisible).toBe(false);\n  expect(approach.asteroidInterior.impactVisible).toBe(true);\n  await page.screenshot({ path: info.outputPath('field-before-impact.png') });\n  const impact = await advance(2);\n  expect(impact.asteroidInterior.impactCount).toBe(1);\n  expect(impact.asteroidInterior.impactFragments).toBe(12);\n  expect(impact.asteroidBackdrop.globeVisible).toBe(false);\n  await page.screenshot({ path: info.outputPath('field-rock-collision.png') });\n  expect(errors).toEqual([]);\n});\n")
+          p = Path('releases/v1.27.199.md')
+          p.write_text(p.read_text().replace('Versão em preparação. Descrever mudanças reais e limitações.', 'Asteroides: globo removido; iluminação das rochas mais clara e colisões decorativas com fragmentos e tremor. Candidata sem homologação.'))
+          p = Path('CHANGELOG.md')
+          p.write_text(p.read_text().replace('## 1.27.199 — Candidata em preparação','## 1.27.199 — Cinturão de asteroides (candidata)',1).replace('Candidata não homologada; preencher entregas e evidências antes da publicação.', 'Asteroides: iluminação, remoção do globo e impactos de rochas. Candidata não homologada.', 1))
+          PY
+      - run: npm run format
+      - run: npm run build
+      - run: node --test tests/asteroid-field-impact.test.mjs
+      - run: npm run validate
+      - run: git diff --check
+      - run: npx playwright install chromium
+      - run: npm run test:browser -- tests/browser/stage3-asteroid-impact.spec.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: asteroid-field-evidence
+          path: |
+            test-results/
+            playwright-report/
+            artifacts/
+      - name: Commit validated candidate
+        run: |
+          git config user.name nova-wing-ci
+          git config user.email nova-wing-ci@users.noreply.github.com
+          git add -- src/game.js src/visuals.js src/asteroid-interior.js tests/asteroid-field-impact.test.mjs tests/browser/stage3-asteroid-impact.spec.mjs tests/sector-palette.test.mjs tests/stage-combat-variety.test.mjs specs/asteroid-field-impact-lighting.md package.json package-lock.json ios/App/App.xcodeproj/project.pbxproj CHANGELOG.md releases/v1.27.199.md index.html
+          git diff --cached --check
+          git commit -m 'feat(stage3): asteroid collision setpieces and brighter rock field v1.27.199'
+          git push origin HEAD:refs/heads/feat/asteroid-field-impact-lighting
