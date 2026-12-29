@@ -1,0 +1,52 @@
+name: Verify hosted orbital checkpoints (PR 525)
+on:
+  push:
+    branches: [diagnose/wrangler-registry-20261228]
+    paths: [.github/workflows/verify-hosted-orbital-525.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: refs/pull/525/merge
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Verify exact preview identity before testing
+        run: |
+          test "$(git rev-parse HEAD)" = 2d6eca8da81f1babdfd76676e1cc5227642a2725
+          curl --fail --show-error --silent --retry 4 https://pr-525.nova-wing-preview.pages.dev/BUILD.txt | tee /tmp/hosted-build.txt
+          grep -Fx 'sha=2d6eca8da81f1babdfd76676e1cc5227642a2725' /tmp/hosted-build.txt
+          grep -Fx 'ref=refs/pull/525/merge' /tmp/hosted-build.txt
+      - run: npm ci
+      - run: npx playwright install chromium
+      - name: Test actual deployed game (no local server or fixture)
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('playwright.config.mjs')
+          s=p.read_text()
+          start=s.index('  webServer: {')
+          end=s.index('  projects: [', start)
+          s=s[:start]+s[end:]
+          s=s.replace("http://127.0.0.1:4173","https://pr-525.nova-wing-preview.pages.dev/")
+          p.write_text(s)
+          p=Path('tests/browser/qa-orbital-checkpoints.spec.mjs')
+          s=p.read_text()
+          s=s.replace("    await page.screenshot({ path: info.outputPath(entry + '-' + info.project.name + '.png') });","    await page.screenshot({ path: info.outputPath(entry + '-' + info.project.name + '.png') });\n    await page.waitForTimeout(3000);\n    await page.screenshot({ path: info.outputPath(entry + '-' + info.project.name + '-after3s.png') });")
+          p.write_text(s)
+          PY
+          npm run test:browser -- tests/browser/qa-orbital-checkpoints.spec.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: hosted-orbital-checkpoint-evidence
+          path: |
+            test-results/
+            playwright-report/
