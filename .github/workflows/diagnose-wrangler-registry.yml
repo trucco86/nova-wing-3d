@@ -1,0 +1,38 @@
+name: Diagnose Wrangler registry availability
+on:
+  push:
+    branches: [diagnose/wrangler-registry-20261228]
+    paths: [.github/workflows/diagnose-wrangler-registry.yml]
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        requested: ['latest', '3.90.0']
+    env:
+      REQUESTED: ${{ matrix.requested }}
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Check registry metadata, install exact version in temporary directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm view wrangler dist-tags --json
+          npm view node-forge dist-tags --json
+          version=$(npm view "wrangler@$REQUESTED" version)
+          test -n "$version"
+          echo "WRANGLER_EXACT=$version"
+          mkdir -p "$RUNNER_TEMP/wrangler-probe"
+          cd "$RUNNER_TEMP/wrangler-probe"
+          npm init -y
+          npm install --save-exact --no-audit --no-fund "wrangler@$version"
+          ./node_modules/.bin/wrangler --version
+          ./node_modules/.bin/wrangler pages deploy --help
+          npm ls node-forge || true
+          npm audit --omit=dev --audit-level=high
