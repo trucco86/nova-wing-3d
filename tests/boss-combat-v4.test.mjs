@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseBossIntent, bossMeleeHit, bossExclusiveFootprint, bossMeleeHardwareAvailable } from '../src/boss-combat-ai.js';
+import {
+  chooseBossIntent,
+  bossMeleeHit,
+  bossExclusiveFootprint,
+  bossMeleeHardwareAvailable,
+} from '../src/boss-combat-ai.js';
 import { bossRadarPlan } from '../src/boss-radar.js';
 import { createBossModel, animateBossSignature, disposeBoss } from '../src/bosses.js';
 import { SECTORS } from '../src/campaign.js';
@@ -18,7 +23,18 @@ test('each boss uses all three physical attacks across phases without repeated p
         let previousPhysicalKind = null;
         const seen = new Set();
         for (let cycle = 0; cycle < 20; cycle++) {
-          const intent = chooseBossIntent({ sector, phase, cycle, orbit, playerY: 48, flightCeiling: 184, boosting: true, pilotPattern: { observed: true, axis: 'horizontal', boostHeavy: true }, previousKind, previousPhysicalKind });
+          const intent = chooseBossIntent({
+            sector,
+            phase,
+            cycle,
+            orbit,
+            playerY: 48,
+            flightCeiling: 184,
+            boosting: true,
+            pilotPattern: { observed: true, axis: 'horizontal', boostHeavy: true },
+            previousKind,
+            previousPhysicalKind,
+          });
           if (intent.kind !== 'barrage') {
             assert.notEqual(intent.kind, previousPhysicalKind);
             seen.add(intent.kind);
@@ -34,7 +50,15 @@ test('each boss uses all three physical attacks across phases without repeated p
 
 test('third attacks have distinct radar geometry, locked aim and only operational limbs', () => {
   for (const [sector, kind, first, second] of families) {
-    const intent = chooseBossIntent({ sector, cycle: 2, phase: 1, playerX: 12, playerY: 172, orbit: -1.4, flightCeiling: 184 });
+    const intent = chooseBossIntent({
+      sector,
+      cycle: 2,
+      phase: 1,
+      playerX: 12,
+      playerY: 172,
+      orbit: -1.4,
+      flightCeiling: 184,
+    });
     assert.equal(intent.kind, kind);
     assert.ok(Object.isFrozen(intent));
     assert.deepEqual([intent.targetX, intent.targetY], [12, 172]);
@@ -46,7 +70,10 @@ test('third attacks have distinct radar geometry, locked aim and only operationa
     assert.ok(plan.exit);
     assert.equal(bossMeleeHardwareAvailable(intent, [true, false]), true);
     assert.equal(bossMeleeHardwareAvailable(intent, [false, true]), false);
-    assert.equal(chooseBossIntent({ sector, cycle: 2, phase: 1, generators: [false, false] }).kind, 'barrage');
+    assert.equal(
+      chooseBossIntent({ sector, cycle: 2, phase: 1, generators: [false, false] }).kind,
+      'barrage',
+    );
     const surviving = chooseBossIntent({ sector, cycle: 2, phase: 1, generators: [false, true] });
     assert.equal(surviving.attackSide, 1);
     assert.equal(bossMeleeHardwareAvailable(surviving, [false, true]), true);

@@ -4,7 +4,11 @@ import { test, expect } from '@playwright/test';
 // No DOM mock or synthetic threat plan: same encounter players can QA.
 for (const family of [
   { sector: 0, name: 'Rok', kinds: ['rok-pincer', 'rok-ram', 'rok-wing-sweep'] },
-  { sector: 1, name: 'Stingray', kinds: ['stingray-scissor', 'stingray-sting', 'stingray-quarry-slam'] },
+  {
+    sector: 1,
+    name: 'Stingray',
+    kinds: ['stingray-scissor', 'stingray-sting', 'stingray-quarry-slam'],
+  },
   { sector: 2, name: 'Carbide', kinds: ['drill-ram', 'drill-crosscut'] },
   { sector: 8, name: 'Orion', kinds: ['orion-gravity-pulse', 'orion-iris-shear'] },
 ]) {
@@ -71,30 +75,48 @@ for (const family of [
   );
 }
 
-for (const [sector, third] of [[0, 'rok-wing-sweep'], [1, 'stingray-quarry-slam']]) {
-  test('Boss 4.0: actual third physical attack reaches radar in sector ' + (sector + 1), async ({ page }, info) => {
-    test.setTimeout(120000);
-    await page.goto('/__dynamic.html?sector=' + sector + '&qaBoss=' + sector);
-    await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
-    const evidence = await page.evaluate((kind) => {
-      const { game, advance } = window.fixture;
-      const seen = new Set();
-      for (let i = 0; i < 1200; i++) {
-        advance(0.05, { renderAfter: false });
-        const state = game.snapshot();
-        if (state.tactics.state !== 'windup' || !state.bossIntent || state.bossIntent.kind === 'barrage') continue;
-        seen.add(state.bossIntent.kind);
-        if (state.bossIntent.kind === kind) {
-          advance(0);
-          return { kind, seen: [...seen], radar: document.getElementById('battleRadar').getAttribute('aria-label'), warning: document.getElementById('attackWarning').textContent, label: state.bossIntent.label, rect: document.getElementById('radarThreatRect').style.display === 'block' };
+for (const [sector, third] of [
+  [0, 'rok-wing-sweep'],
+  [1, 'stingray-quarry-slam'],
+]) {
+  test(
+    'Boss 4.0: actual third physical attack reaches radar in sector ' + (sector + 1),
+    async ({ page }, info) => {
+      test.setTimeout(120000);
+      await page.goto('/__dynamic.html?sector=' + sector + '&qaBoss=' + sector);
+      await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+      const evidence = await page.evaluate((kind) => {
+        const { game, advance } = window.fixture;
+        const seen = new Set();
+        for (let i = 0; i < 1200; i++) {
+          advance(0.05, { renderAfter: false });
+          const state = game.snapshot();
+          if (
+            state.tactics.state !== 'windup' ||
+            !state.bossIntent ||
+            state.bossIntent.kind === 'barrage'
+          )
+            continue;
+          seen.add(state.bossIntent.kind);
+          if (state.bossIntent.kind === kind) {
+            advance(0);
+            return {
+              kind,
+              seen: [...seen],
+              radar: document.getElementById('battleRadar').getAttribute('aria-label'),
+              warning: document.getElementById('attackWarning').textContent,
+              label: state.bossIntent.label,
+              rect: document.getElementById('radarThreatRect').style.display === 'block',
+            };
+          }
         }
-      }
-      return null;
-    }, third);
-    expect(evidence).not.toBeNull();
-    expect(evidence.radar).toContain(third);
-    expect(evidence.warning).toContain(evidence.label);
-    expect(evidence.rect).toBe(true);
-    await page.screenshot({ path: info.outputPath(third + '-' + info.project.name + '.png') });
-  });
+        return null;
+      }, third);
+      expect(evidence).not.toBeNull();
+      expect(evidence.radar).toContain(third);
+      expect(evidence.warning).toContain(evidence.label);
+      expect(evidence.rect).toBe(true);
+      await page.screenshot({ path: info.outputPath(third + '-' + info.project.name + '.png') });
+    },
+  );
 }

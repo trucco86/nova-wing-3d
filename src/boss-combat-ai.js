@@ -184,8 +184,17 @@ export function chooseBossIntent({
     previousKind,
     pilotPattern,
   });
-  const attackSide =
-    !generators[0] ? 1 : !generators[1] ? -1 : orbit < 0 ? -1 : orbit > 0 ? 1 : cycle % 2 ? 1 : -1;
+  const attackSide = !generators[0]
+    ? 1
+    : !generators[1]
+      ? -1
+      : orbit < 0
+        ? -1
+        : orbit > 0
+          ? 1
+          : cycle % 2
+            ? 1
+            : -1;
   // Final selection runs AFTER pilot-pattern adaptation. Preserve the earlier
   // signature choices at encounter start, then introduce the third physical
   // move and prevent repetition even across ranged openings.
@@ -246,7 +255,7 @@ export function chooseBossIntent({
                   : null
           : null,
     ventSide,
-    ...((sector === 0 || sector === 1) ? { attackSide } : {}),
+    ...(sector === 0 || sector === 1 ? { attackSide } : {}),
     sector,
     cycle,
     phase: p,
@@ -284,7 +293,10 @@ export function chooseBossIntent({
         ? 13
         : kind === 'hydra-two-head-crossfire' || kind === 'marvin-rear-thruster-sweep'
           ? 12
-          : kind === 'rok-pincer' || kind === 'drill-crosscut' || kind === 'rok-wing-sweep' || kind === 'stingray-quarry-slam'
+          : kind === 'rok-pincer' ||
+              kind === 'drill-crosscut' ||
+              kind === 'rok-wing-sweep' ||
+              kind === 'stingray-quarry-slam'
             ? 12
             : kind === 'stingray-scissor' || kind === 'orion-iris-shear' || kind === 'rok-ram'
               ? 11
@@ -305,38 +317,38 @@ export function chooseBossIntent({
         : kind === 'stingray-quarry-slam'
           ? 'signature-stingray-scissor-' + (attackSide < 0 ? 'left' : 'right')
           : kind === 'hydra-two-head-crossfire'
-        ? 'hydra-crossfire-muzzle-0'
-        : kind === 'marvin-rear-thruster-sweep'
-          ? 'marvin-rear-thruster-sweeper'
-          : kind === 'rok-pincer'
-            ? 'signature-rok-left'
-            : kind === 'rok-ram'
-              ? 'signature-rok-right'
-              : kind === 'stingray-scissor'
-                ? 'signature-stingray-tail'
-                : kind === 'stingray-sting'
-                  ? 'signature-stingray-tail'
-                  : kind === 'drill-crosscut' || kind === 'drill-ram'
-                    ? 'signature-drill-bit'
-                    : kind === 'orion-gravity-pulse' || kind === 'orion-iris-shear'
-                      ? 'signature-orion-lens'
-                      : kind === 'reactor-vent'
-                        ? ventSide < 0
-                          ? 'port-drive-valve'
-                          : 'starboard-drive-valve'
-                        : kind === 'ice-quake'
-                          ? 'colossus-impact-plates'
-                          : kind === 'cryo-pincer'
-                            ? 'colossus-piston-arms'
-                            : kind === 'plasma-dive'
-                              ? 'phoenix-solar-core'
-                              : kind === 'solar-sweep'
-                                ? 'phoenix-wings'
-                                : kind === 'bite'
-                                  ? 'jaw'
-                                  : kind.startsWith('tentacle')
-                                    ? 'tentacles'
-                                    : 'claws',
+            ? 'hydra-crossfire-muzzle-0'
+            : kind === 'marvin-rear-thruster-sweep'
+              ? 'marvin-rear-thruster-sweeper'
+              : kind === 'rok-pincer'
+                ? 'signature-rok-left'
+                : kind === 'rok-ram'
+                  ? 'signature-rok-right'
+                  : kind === 'stingray-scissor'
+                    ? 'signature-stingray-tail'
+                    : kind === 'stingray-sting'
+                      ? 'signature-stingray-tail'
+                      : kind === 'drill-crosscut' || kind === 'drill-ram'
+                        ? 'signature-drill-bit'
+                        : kind === 'orion-gravity-pulse' || kind === 'orion-iris-shear'
+                          ? 'signature-orion-lens'
+                          : kind === 'reactor-vent'
+                            ? ventSide < 0
+                              ? 'port-drive-valve'
+                              : 'starboard-drive-valve'
+                            : kind === 'ice-quake'
+                              ? 'colossus-impact-plates'
+                              : kind === 'cryo-pincer'
+                                ? 'colossus-piston-arms'
+                                : kind === 'plasma-dive'
+                                  ? 'phoenix-solar-core'
+                                  : kind === 'solar-sweep'
+                                    ? 'phoenix-wings'
+                                    : kind === 'bite'
+                                      ? 'jaw'
+                                      : kind.startsWith('tentacle')
+                                        ? 'tentacles'
+                                        : 'claws',
   });
 }
 
@@ -401,7 +413,11 @@ export function bossMeleePose(intent, state, phaseAge = 0) {
         : strike *
           (['bite', 'drill-ram', 'plasma-dive', 'rok-ram', 'stingray-sting'].includes(intent.kind)
             ? 72
-            : intent.kind === 'rok-wing-sweep' ? 24 : intent.kind === 'stingray-quarry-slam' ? 38 : 48),
+            : intent.kind === 'rok-wing-sweep'
+              ? 24
+              : intent.kind === 'stingray-quarry-slam'
+                ? 38
+                : 48),
     jaw: intent.kind === 'bite' ? windup * 0.45 + strike * 0.9 : 0,
     claw:
       intent.kind === 'hydra-two-head-crossfire' ||

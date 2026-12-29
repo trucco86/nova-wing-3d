@@ -860,7 +860,10 @@ export function animateBossSignature(
       if (index === 0) {
         left.rotation.x = -pose.ram * 0.28;
         left.rotation.z = attackIntent?.attackSide === 1 ? 0 : -pose.sweep;
-        if (g.userData.parts[0]?.hp <= 0) { left.rotation.x = -0.42; left.rotation.z = -0.52; }
+        if (g.userData.parts[0]?.hp <= 0) {
+          left.rotation.x = -0.42;
+          left.rotation.z = -0.52;
+        }
       }
     }
     if (right) {
@@ -868,7 +871,10 @@ export function animateBossSignature(
       if (index === 0) {
         right.rotation.x = -pose.ram * 0.28;
         right.rotation.z = attackIntent?.attackSide === -1 ? 0 : pose.sweep;
-        if (g.userData.parts[1]?.hp <= 0) { right.rotation.x = -0.42; right.rotation.z = 0.52; }
+        if (g.userData.parts[1]?.hp <= 0) {
+          right.rotation.x = -0.42;
+          right.rotation.z = 0.52;
+        }
       }
     }
   } else if (index === 1) {
@@ -881,7 +887,11 @@ export function animateBossSignature(
       if (vane) {
         const operational = g.userData.parts[side < 0 ? 0 : 1]?.hp > 0;
         vane.rotation.z = operational ? side * pose.scissor : side * 0.47;
-        vane.rotation.x = operational ? (attackIntent?.attackSide === -side ? 0 : pose.slam) : -0.45;
+        vane.rotation.x = operational
+          ? attackIntent?.attackSide === -side
+            ? 0
+            : pose.slam
+          : -0.45;
       }
     }
   } else if (index === 3) {
