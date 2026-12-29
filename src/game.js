@@ -3504,7 +3504,53 @@ export function createGame({
       ['qaLabPods', 'docked'],
     ])
       $(id).value = value;
-    if (scenario.encounter !== 'stage') {
+    if (scenario.encounter.startsWith('orbital-')) {
+      // QA-only checkpoint: the subboss has already been cleared.
+      // Seek through the real launch state machine; leave actual
+      // campaign spawns, pickups and player controls running.
+      elapsed = ORBITAL_LAUNCH.armAfterSeconds + 14;
+      subDone = true;
+      subbossClearedAt = elapsed - 8;
+      orbitalLaunchSequence.advance({
+        seconds: elapsed,
+        dt: 0.05,
+        boosting: false,
+        chargeBefore: 100,
+        chargeAfter: 100,
+      });
+      energy = 100;
+      if (scenario.encounter !== 'orbital-boost') {
+        elapsed += ORBITAL_LAUNCH.boostClimbSeconds;
+        orbitalLaunchSequence.advance({
+          seconds: elapsed,
+          dt: ORBITAL_LAUNCH.boostClimbSeconds,
+          boosting: true,
+          chargeBefore: 100,
+          chargeAfter: 0,
+        });
+        const coast =
+          scenario.encounter === 'orbital-patrol' ? ORBITAL_LAUNCH.atmosphericSeconds : 8.1;
+        elapsed += coast;
+        orbitalLaunchSequence.advance({
+          seconds: elapsed,
+          dt: coast,
+          boosting: false,
+          chargeBefore: 0,
+          chargeAfter: 0,
+        });
+        energy = Math.min(100, coast * 15);
+        player.position.y = Math.min(
+          scenario.encounter === 'orbital-patrol' ? 110 : 80,
+          verticalFlightLimit() - 2,
+        );
+        if (scenario.encounter === 'orbital-patrol') {
+          cityOrbitReadyAt = elapsed;
+          elapsed += 5.5;
+        }
+      }
+      spawnCd = 0.2;
+      ringCd = 0.6;
+    } else if (scenario.encounter !== 'stage') {
       if (scenario.sector === 0 && scenario.encounter !== 'subboss') {
         // Advance the genuine orbital state machine, never bypass the main campaign gate.
         orbitalLaunchSequence.advance({
@@ -3567,9 +3613,15 @@ export function createGame({
       'QA · SETOR ' +
       String(scenario.sector + 1).padStart(2, '0') +
       ' · ' +
-      { stage: 'FASE', subboss: 'SUBCHEFE', boss: 'CHEFE', tunnel: 'TÚNEL / GELO' }[
-        scenario.encounter
-      ] +
+      {
+        stage: 'FASE',
+        subboss: 'SUBCHEFE',
+        boss: 'CHEFE',
+        tunnel: 'TÚNEL / GELO',
+        'orbital-boost': 'SUPER BOOST',
+        'orbital-ascent': 'TRAVESSIA ATMOSFÉRICA',
+        'orbital-patrol': 'PATRULHA ORBITAL',
+      }[scenario.encounter] +
       ' · SEM RANK';
     return true;
   }
@@ -4123,7 +4175,25 @@ export function createGame({
     tunnelQaOption.value = 'tunnel';
     tunnelQaOption.textContent = 'TÚNEL DE GELO / RUPTURA DA PAREDE';
     $('developerEncounter').append(tunnelQaOption);
+    const orbitalQaOptions = [
+      ['orbital-boost', 'SUPER BOOST · APÓS SUBCHEFE'],
+      ['orbital-ascent', 'TRAVESSIA ATMOSFÉRICA'],
+      ['orbital-patrol', 'PATRULHA / COMBATE EM ÓRBITA'],
+    ].map(([value, label]) => {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      $('developerEncounter').append(option);
+      return option;
+    });
     const syncTunnelQaOption = () => {
+      const city = Number($('developerSector').value) === 0;
+      for (const option of orbitalQaOptions) {
+        option.hidden = !city;
+        option.disabled = !city;
+      }
+      if (!city && String($('developerEncounter').value ?? '').startsWith('orbital-'))
+        $('developerEncounter').value = 'stage';
       const europa = Number($('developerSector').value) === 5;
       tunnelQaOption.hidden = !europa;
       tunnelQaOption.disabled = !europa;

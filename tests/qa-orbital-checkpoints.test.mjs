@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { harness } from './harness.mjs';
 import { parseDeveloperScenario } from '../src/developer-mode.js';
 
-const entries = [['orbital-boost', 'boost'], ['orbital-ascent', 'atmosphere'], ['orbital-patrol', 'orbit']];
+const entries = [
+  ['orbital-boost', 'boost'],
+  ['orbital-ascent', 'atmosphere'],
+  ['orbital-patrol', 'orbit'],
+];
 
 test('orbital QA moments are exact Stage 1 entries and cannot launch in production', (t) => {
   const prod = harness({ hostname: 'trucco86.github.io' });
