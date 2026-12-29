@@ -36,18 +36,14 @@ export function orbitalBossPosition(
   let x = previous?.anchor.x ?? player.x;
   let y = previous?.anchor.y ?? player.y;
   const state = tactics.state;
-  if (t < 1) {
-    // Cinematic rendezvous, no snap at the end of emergence.
-    x = player.x;
-    y = player.y;
-  } else if (state === 'approach') {
+  if (t >= 1 && state === 'approach') {
     x = approachAxis(x, player.x, 0, 46, 6, seconds);
     y = approachAxis(y, player.y, 0, 46, 6, seconds);
-  } else if (state === 'windup' && intent) {
+  } else if (t >= 1 && state === 'windup' && intent) {
     // Seek the announced coordinate, never the moving pilot during a strike.
     x = approachAxis(x, intent.targetX, 14, 36, 4, seconds);
     y = approachAxis(y, intent.targetY, 16, 38, 4, seconds);
-  } else if (state === 'maneuver') {
+  } else if (t >= 1 && state === 'maneuver') {
     // A broad neutral corridor. The boss only repositions for a distant
     // pilot, with finite pursuit speed and no influence on pilot movement.
     x = approachAxis(x, player.x, 30, 32, 2.6, seconds);

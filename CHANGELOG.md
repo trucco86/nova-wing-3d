@@ -1,5 +1,9 @@
 # Histórico
 
+## 1.27.197 — Candidata em preparação
+
+- Candidata não homologada; preencher entregas e evidências antes da publicação.
+
 ## 1.27.195 — Voo livre na arena orbital
 
 - Corrige o vínculo instantâneo de Rok à nave: liberdade lateral e vertical, aproximação por fases e mira fixada. Candidata ainda não homologada.

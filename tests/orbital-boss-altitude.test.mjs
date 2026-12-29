@@ -68,3 +68,12 @@ test('Rok intercepts the pilot at the flight ceiling and latches a dodgeable att
   assert.equal(bossMeleeHit(dodged.bossIntent, dodged.player), false);
   assert.ok(dodged.player.y < incoming.player.y - 15);
 });
+
+test('Rok emergence does not copy pilot movement during the first three seconds', () => {
+  const initial = orbitalBossPosition(launch, approach, { x: 0, y: 90 }, 0);
+  for (const age of [0.5, 1.5, 2.9]) {
+    const a = orbitalBossPosition(launch, approach, { x: -60, y: 20 }, age, initial, { dt: 0.1 });
+    const b = orbitalBossPosition(launch, approach, { x: 60, y: 160 }, age, initial, { dt: 0.1 });
+    assert.deepEqual(a, b, 'emergence copies pilot movement');
+  }
+});
