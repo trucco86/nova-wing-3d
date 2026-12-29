@@ -3543,6 +3543,7 @@ export function createGame({
           scenario.encounter === 'orbital-patrol' ? 110 : 80,
           verticalFlightLimit() - 2,
         );
+        flightCamera.reset(player.position);
         if (scenario.encounter === 'orbital-patrol') {
           cityOrbitReadyAt = elapsed;
           elapsed += 5.5;

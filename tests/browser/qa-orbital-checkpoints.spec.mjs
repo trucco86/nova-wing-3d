@@ -27,5 +27,9 @@ for (const [entry, label] of [
       );
     } else await expect(page.locator('#launchBoostNotice')).toBeHidden();
     await page.screenshot({ path: info.outputPath(entry + '-' + info.project.name + '.png') });
+    await page.waitForTimeout(3000);
+    await page.screenshot({
+      path: info.outputPath(entry + '-' + info.project.name + '-after-3s.png'),
+    });
   });
 }

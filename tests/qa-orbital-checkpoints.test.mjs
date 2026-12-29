@@ -34,6 +34,12 @@ for (const [entry, phase] of entries) {
     assert.equal(snap.orbitalLaunch.phase, phase);
     assert.equal(snap.developerSession, true);
     assert.equal(snap.boss, false);
+    if (phase !== 'boost') {
+      assert.ok(
+        Math.abs(snap.camera.y - snap.player.y) < 20,
+        'camera must start at checkpoint altitude',
+      );
+    }
     h.advance(0.1, 0.05);
     if (phase === 'boost') {
       assert.equal(h.elements.get('launchBoostNotice').hidden, false);
