@@ -64,7 +64,7 @@ export function asteroidImpactPose(seconds) {
   const local = Math.max(0, seconds) - cycle * 6;
   const after = local - 2.7;
   const side = cycle % 2 === 0 ? -1 : 1;
-  const separation = after < 0 ? 24 + 72 * (-after / 2.7) : 24 + Math.min(66, after * 20);
+  const separation = after < 0 ? 34 + 72 * (-after / 2.7) : 34 + Math.min(66, after * 20);
   return { cycle, after, side, separation, fragments: after >= 0 && after < 2.2 ? 12 : 0 };
 }
 
@@ -101,7 +101,9 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
   const crystalGeo = new T.OctahedronGeometry(1, 0);
   const braceGeo = new T.BoxGeometry(1, 1, 1);
   const gateMaterial = new T.MeshStandardMaterial({
-    color: '#948079',
+    color: '#b6a69b',
+    emissive: '#5d493b',
+    emissiveIntensity: 0.14,
     metalness: 0.23,
     roughness: 0.87,
     vertexColors: true,
@@ -127,7 +129,7 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
     entranceDummy.scale.set(31 + (i % 4) * 4, 30 + (i % 3) * 5, 36 + (i % 5) * 6);
     entranceDummy.updateMatrix();
     outerShell.setMatrixAt(i, entranceDummy.matrix);
-    outerShell.setColorAt(i, new T.Color(['#68505b', '#7b6269', '#584956', '#817273'][i % 4]));
+    outerShell.setColorAt(i, new T.Color(['#9a847b', '#b3a096', '#8b7a71', '#ada19a'][i % 4]));
   }
   outerShell.instanceMatrix.needsUpdate = true;
   outerShell.instanceColor.needsUpdate = true;
@@ -259,13 +261,13 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
 
   function updateImpact(seconds) {
     const pose = asteroidImpactPose(seconds);
-    const x = pose.side * 112;
-    const z = -315 - (pose.cycle % 2) * 65;
+    const x = pose.side * 118;
+    const z = -250 - (pose.cycle % 2) * 45;
     impactFragments = pose.fragments;
     impactField.count = 2 + pose.fragments;
     for (let i = 0; i < 2; i++) {
       impactTransform.position.set(x, CENTER_Y + ((i ? 1 : -1) * pose.separation) / 2, z);
-      impactTransform.scale.setScalar(12);
+      impactTransform.scale.setScalar(17);
       impactTransform.rotation.set(seconds * 0.22, i + seconds * 0.15, i * 2 + seconds * 0.12);
       impactTransform.updateMatrix();
       impactField.setMatrixAt(i, impactTransform.matrix);
@@ -279,7 +281,7 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
         z - pose.after * (8 + (i % 3) * 4),
       );
       impactTransform.rotation.set(angle + pose.after, pose.after * 1.6, i);
-      impactTransform.scale.setScalar((1.4 + (i % 3) * 0.6) * (1 - pose.after / 2.3));
+      impactTransform.scale.setScalar((2.1 + (i % 3) * 0.8) * (1 - pose.after / 2.3));
       impactTransform.updateMatrix();
       impactField.setMatrixAt(i + 2, impactTransform.matrix);
     }

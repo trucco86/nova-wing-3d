@@ -1,5 +1,9 @@
 # Histórico
 
+## 1.27.200 — Continuidade do cinturão (candidata)
+
+- Asteroides: reciclagem individual e continuidade visual, impactos reforçados. Candidata não homologada.
+
 ## 1.27.199 — Cinturão de asteroides (candidata)
 
 - Asteroides: iluminação, remoção do globo e impactos de rochas. Candidata não homologada.

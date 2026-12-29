@@ -6,6 +6,7 @@ import { createEnemyIdentityDetail } from './enemy-premium-identity.js';
 import { launchOrbitReady } from './flight.js';
 import { stageVisualAt } from './stage-variety.js';
 import { premiumWorldGrade } from './premium-world-grading.js';
+import { createAsteroidRockGeometry } from './asteroid-interior.js';
 import { createCityDistricts } from './city-districts.js';
 import { cityNeonDistrict } from './city-neon-palette.js';
 import { createCityEvacuationFleet, syncCityEvacuationFleet } from './city-evacuation-batching.js';
@@ -2427,7 +2428,7 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
       if (sceneryTheme === 'mars') sectorScenery.add(createMarsPremium());
       if (dynamicFlight && sceneryTheme === 'ice') sectorScenery.add(createEuropaSurface());
       const mat = metal(
-          sceneryTheme === 'ice' ? '#82bace' : sceneryTheme === 'asteroids' ? '#6c6c6c' : '#293447',
+          sceneryTheme === 'ice' ? '#82bace' : sceneryTheme === 'asteroids' ? '#ad9e90' : '#293447',
           sceneryTheme === 'asteroids' ? 0.15 : 0.6,
           sceneryTheme === 'asteroids' ? 0.86 : 0.45,
         ),
@@ -2443,9 +2444,19 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
         // Preserve their authored positions/rotations in ONE instanced batch,
         // outside the x±72 flight lane, with no invisible collision surfaces.
         const geo =
-          sceneryTheme === 'ice' ? new T.ConeGeometry(9, 80, 5) : new T.IcosahedronGeometry(12, 1);
+          sceneryTheme === 'ice'
+            ? new T.ConeGeometry(9, 80, 5)
+            : sceneryTheme === 'asteroids'
+              ? createAsteroidRockGeometry().scale(12, 12, 12)
+              : new T.IcosahedronGeometry(12, 1);
+        if (sceneryTheme === 'asteroids') {
+          mat.vertexColors = true;
+          mat.flatShading = true;
+        }
         const field = new T.InstancedMesh(geo, mat, 60);
         field.name = 'premium-instanced-' + sceneryTheme + '-far-field';
+        field.userData.asteroidStream = sceneryTheme === 'asteroids';
+        if (field.userData.asteroidStream) field.instanceMatrix.setUsage(T.DynamicDrawUsage);
         field.userData.visualOnly = true;
         field.frustumCulled = false;
         const transform = new T.Object3D();
@@ -2720,6 +2731,22 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
             continue;
           }
           if (o.userData.fixedSky) continue;
+          if (o.userData.asteroidStream) {
+            if (sectorScenery.visible) {
+              // Recycle each instance in place. Moving the entire mesh to the
+              // far plane every 100 units used to empty the flight corridor.
+              const matrices = o.instanceMatrix.array;
+              for (let i = 0; i < o.count; i++) {
+                const index = i * 16 + 14;
+                let z = matrices[index] + speed * dt;
+                if (z > 100) z -= Math.ceil((z - 100) / 1320) * 1320;
+                matrices[index] = z;
+              }
+              o.instanceMatrix.needsUpdate = true;
+              o.rotation.z += dt * 0.025;
+            }
+            continue;
+          }
           if (o.userData.marsPremium) {
             updateMarsPremium(o, travel);
             continue;
@@ -2742,6 +2769,13 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
       cityVisualTravel = 0;
       launchAscentProgress = 0;
       stageClock = 0;
+      const asteroidStream = sectorScenery.getObjectByName('premium-instanced-asteroids-far-field');
+      if (asteroidStream) {
+        for (let i = 0; i < asteroidStream.count; i++)
+          asteroidStream.instanceMatrix.array[i * 16 + 14] = i === 0 ? 0 : -i * 22;
+        asteroidStream.instanceMatrix.needsUpdate = true;
+        asteroidStream.rotation.z = 0;
+      }
       terrainMat.uniforms.travel.value = 0;
       city.position.set(0, 0, 0);
       cityFar.position.set(0, 0, -1900);

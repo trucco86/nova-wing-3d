@@ -8,3 +8,8 @@
 - Fora do escopo deste incremento: nova geometria/ataques do Perfurador e colisões físicas com fragmentos dentro da arena. A entrada e combate devem permanecer jogáveis.
 
 - Alteração intencional de contrato: os testes sector-palette e stage-combat-variety exigiam o antigo globo no setor 03; agora devem impedir o retorno do globo em todos os estados, preservando os testes de Lua da cidade e Europa.
+
+## Refinamento após inspeção visual
+
+- A captura do primeiro impacto revelou desaparecimento simultâneo das 60 rochas ao reciclar o lote. Reciclar individualmente a coordenada Z no mesmo buffer de instâncias, mantendo uma densidade contínua na faixa visível; reset restaura posições.
+- Superfícies facetadas com a geometria mineral já usada na caverna; abertura mais legível, impactos maiores e mais próximos, ainda fora da faixa jogável. Mantém 12 fragmentos e 60 instâncias.
