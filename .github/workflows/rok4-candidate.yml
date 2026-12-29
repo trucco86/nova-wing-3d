@@ -1,0 +1,59 @@
+name: Validate Boss Combat 4.0 candidate
+on:
+  push:
+    branches: [feat/rok-boss-combat-4]
+    paths: [.github/workflows/rok4-candidate.yml]
+permissions:
+  contents: write
+concurrency:
+  group: rok4-candidate
+  cancel-in-progress: false
+jobs:
+  candidate:
+    if: github.repository == 'trucco86/nova-wing-3d' && github.ref == 'refs/heads/feat/rok-boss-combat-4'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Map architecture and avoid collision with HML-only candidate v1.27.192
+        run: |
+          npm run agent:context -- --mapa
+          npm run release:prepare -- 1.27.193
+          cat > releases/v1.27.193.md <<'EOF'
+          ## Nova Wing 3D v1.27.193
+
+          - Candidata Boss Combat 4.0 de Rok e Colosso das Dunas.
+          - Terceiro ataque físico de cada chefe, escolha final sem repetição, hardware e contra-ataque.
+          - Pré-homologação isolada; não publicar em produção sem aprovação humana.
+          EOF
+      - run: npm run format
+      - run: npm run build
+      - run: npm run validate
+      - run: git diff --check
+      - run: npx playwright install chromium
+      - name: Run affected WebGL scenarios on desktop and mobile
+        run: npm run test:browser -- tests/browser/unique-boss-patterns.spec.mjs tests/browser/stage1-orbital-boss-plane.spec.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: boss4-candidate-evidence
+          path: |
+            artifacts/
+            test-results/
+            playwright-report/
+      - name: Commit validated build to isolated branch
+        run: |
+          git add -u
+          git add releases/v1.27.193.md
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'build(boss4): prepare and validate isolated candidate v1.27.193'
+          git push origin HEAD:refs/heads/feat/rok-boss-combat-4
