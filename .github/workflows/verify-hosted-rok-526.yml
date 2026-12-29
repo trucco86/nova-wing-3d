@@ -1,0 +1,68 @@
+name: Verify published Rok free flight preview
+on:
+  push:
+    branches: [diagnose/wrangler-registry-20261228]
+    paths: [.github/workflows/verify-hosted-rok-526.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: refs/pull/526/merge
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Check exact published SHA and version
+        run: |
+          test "$(git rev-parse HEAD)" = e6c8769b5ca8f827f9830e1ef8687722d2c03f4e
+          test "$(node -p "require('./package.json').version")" = 1.27.195
+          curl --fail --show-error --silent --retry 4 https://pr-526.nova-wing-preview.pages.dev/BUILD.txt | tee /tmp/rok-build.txt
+          grep -Fx 'sha=e6c8769b5ca8f827f9830e1ef8687722d2c03f4e' /tmp/rok-build.txt
+          grep -Fx 'ref=refs/pull/526/merge' /tmp/rok-build.txt
+      - run: npm ci
+      - run: npx playwright install chromium
+      - name: Open real published laboratory and launch Rok on desktop and mobile
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import { chromium, expect } from '@playwright/test';
+          import { mkdirSync } from 'node:fs';
+          import { openMenu } from './tests/browser/menu-navigation.mjs';
+          mkdirSync('artifacts/hosted-rok', { recursive: true });
+          const browser = await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try {
+            for (const mobile of [false,true]) {
+              const context = await browser.newContext(mobile ? { viewport:{width:390,height:844},isMobile:true,hasTouch:true } : { viewport:{width:1366,height:768} });
+              const page=await context.newPage();
+              const errors=[];
+              page.on('pageerror',e=>errors.push(e.message));
+              await page.goto('https://pr-526.nova-wing-preview.pages.dev/',{waitUntil:'domcontentloaded'});
+              await expect(page.locator('#gameVersion')).toHaveText('v1.27.195',{timeout:20000});
+              await openMenu(page,'home');
+              await page.locator('#menuQA').click();
+              await page.locator('#developerPanel summary').click();
+              await page.locator('#developerSector').selectOption('0');
+              await page.locator('#developerEncounter').selectOption('boss');
+              await page.locator('#developerTier').selectOption('12');
+              await page.locator('#developerLaunch').click();
+              await expect(page.locator('#menu')).toBeHidden({timeout:20000});
+              await expect(page.locator('#developerSessionTag')).toContainText('SETOR 01');
+              await expect(page.locator('#developerSessionTag')).toContainText('SEM RANK');
+              await expect(page.locator('#bossHUD')).toBeVisible();
+              await page.screenshot({path:'artifacts/hosted-rok/'+(mobile?'mobile':'desktop')+'.png'});
+              if(errors.length) throw new Error(errors.join('; '));
+              await context.close();
+            }
+            console.log('Hosted v1.27.195 QA Rok direct launch passed desktop/mobile');
+          } finally { await browser.close(); }
+          JS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: hosted-rok-preview-evidence
+          path: artifacts/hosted-rok/
