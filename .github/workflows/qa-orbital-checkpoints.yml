@@ -22,78 +22,53 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Prepare version before actual checkpoint changes
+      - name: Prepare isolated camera correction
         run: |
           npm run agent:context -- --mapa
-          npm run release:prepare -- 1.27.194
-      - name: Implement real orbital stage moments without changing campaign
-        run: |
+          npm run release:prepare -- 1.27.196
           python3 - <<'PY'
           from pathlib import Path
           def replace_once(path, old, new):
               p = Path(path)
-              text = p.read_text()
-              assert text.count(old) == 1, (path, old)
-              p.write_text(text.replace(old, new))
-          p = 'src/developer-mode.js'
-          replace_once(p, "export const DEVELOPER_ENCOUNTERS = Object.freeze(['stage', 'subboss', 'boss', 'tunnel']);", """export const DEVELOPER_ORBITAL_ENCOUNTERS = Object.freeze(['orbital-boost', 'orbital-ascent', 'orbital-patrol']);
-          export const DEVELOPER_ENCOUNTERS = Object.freeze(['stage', 'subboss', 'boss', 'tunnel', ...DEVELOPER_ORBITAL_ENCOUNTERS]);""")
-          replace_once(p, "  if (encounter === 'tunnel' && index !== 5) return null;", """  if (encounter === 'tunnel' && index !== 5) return null;
-            if (DEVELOPER_ORBITAL_ENCOUNTERS.includes(encounter) && index !== 0) return null;""")
-          p = 'src/game.js'
-          replace_once(p, "    if (scenario.encounter !== 'stage') {", """    if (scenario.encounter.startsWith('orbital-')) {
-                // QA-only checkpoint: the subboss has already been cleared.
-                // Seek through the real launch state machine; leave actual
-                // campaign spawns, pickups and player controls running.
-                elapsed = ORBITAL_LAUNCH.armAfterSeconds + 14;
-                subDone = true;
-                subbossClearedAt = elapsed - 8;
-                orbitalLaunchSequence.advance({ seconds: elapsed, dt: 0.05, boosting: false, chargeBefore: 100, chargeAfter: 100 });
-                energy = 100;
-                if (scenario.encounter !== 'orbital-boost') {
-                  elapsed += ORBITAL_LAUNCH.boostClimbSeconds;
-                  orbitalLaunchSequence.advance({ seconds: elapsed, dt: ORBITAL_LAUNCH.boostClimbSeconds, boosting: true, chargeBefore: 100, chargeAfter: 0 });
-                  const coast = scenario.encounter === 'orbital-patrol' ? ORBITAL_LAUNCH.atmosphericSeconds : 8.1;
-                  elapsed += coast;
-                  orbitalLaunchSequence.advance({ seconds: elapsed, dt: coast, boosting: false, chargeBefore: 0, chargeAfter: 0 });
-                  energy = Math.min(100, coast * 15);
-                  player.position.y = Math.min(scenario.encounter === 'orbital-patrol' ? 110 : 80, verticalFlightLimit() - 2);
-                  if (scenario.encounter === 'orbital-patrol') {
-                    cityOrbitReadyAt = elapsed;
-                    elapsed += 5.5;
-                  }
-                }
-                spawnCd = 0.2;
-                ringCd = 0.6;
-              } else if (scenario.encounter !== 'stage') {""")
-          replace_once(p, "{ stage: 'FASE', subboss: 'SUBCHEFE', boss: 'CHEFE', tunnel: 'TÚNEL / GELO' }[", """{ stage: 'FASE', subboss: 'SUBCHEFE', boss: 'CHEFE', tunnel: 'TÚNEL / GELO',
-                  'orbital-boost': 'SUPER BOOST', 'orbital-ascent': 'TRAVESSIA ATMOSFÉRICA',
-                  'orbital-patrol': 'PATRULHA ORBITAL' }[""")
-          replace_once(p, "    const syncTunnelQaOption = () => {", """    const orbitalQaOptions = [
-                ['orbital-boost', 'SUPER BOOST · APÓS SUBCHEFE'],
-                ['orbital-ascent', 'TRAVESSIA ATMOSFÉRICA'],
-                ['orbital-patrol', 'PATRULHA / COMBATE EM ÓRBITA'],
-              ].map(([value, label]) => {
-                const option = document.createElement('option');
-                option.value = value;
-                option.textContent = label;
-                $('developerEncounter').append(option);
-                return option;
-              });
-              const syncTunnelQaOption = () => {
-                const city = Number($('developerSector').value) === 0;
-                for (const option of orbitalQaOptions) {
-                  option.hidden = !city;
-                  option.disabled = !city;
-                }
-                if (!city && String($('developerEncounter').value ?? '').startsWith('orbital-')) $('developerEncounter').value = 'stage';""")
+              s = p.read_text()
+              assert s.count(old) == 1, (path, old)
+              p.write_text(s.replace(old, new))
+          p = Path('specs/qa-orbital-checkpoints.md')
+          p.write_text(p.read_text() + '\n- Camera: initialize chase rig at the final checkpoint altitude before the first playable frame, including restart. Preserve normal campaign smoothing. Verify immediate camera offset and desktop/mobile captures; review ship visibility and controls before merge.\n')
+          p = 'tests/qa-orbital-checkpoints.test.mjs'
+          replace_once(p, "    assert.equal(snap.boss, false);", """    assert.equal(snap.boss, false);
+              if (phase !== 'boost') {
+                assert.ok(Math.abs(snap.camera.y - snap.player.y) < 20, 'camera must start at checkpoint altitude');
+              }""")
           PY
-          cat > releases/v1.27.194.md <<'EOF'
-          ## Nova Wing 3D v1.27.194
+      - name: Reproduce regression before fixing
+        run: |
+          set +e
+          node --test tests/qa-orbital-checkpoints.test.mjs > /tmp/orbital-before.log 2>&1
+          result=$?
+          cat /tmp/orbital-before.log
+          test "$result" -ne 0 && grep -q 'camera must start at checkpoint altitude' /tmp/orbital-before.log
+      - name: Synchronize camera only at checkpoint seek
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('src/game.js')
+          s = p.read_text()
+          old = "          verticalFlightLimit() - 2,\n        );\n        if (scenario.encounter === 'orbital-patrol') {"
+          new = "          verticalFlightLimit() - 2,\n        );\n        flightCamera.reset(player.position);\n        if (scenario.encounter === 'orbital-patrol') {"
+          assert s.count(old) == 1
+          p.write_text(s.replace(old, new))
+          p = Path('tests/browser/qa-orbital-checkpoints.spec.mjs')
+          s = p.read_text()
+          old = "    await page.screenshot({ path: info.outputPath(entry + '-' + info.project.name + '.png') });"
+          assert s.count(old) == 1
+          p.write_text(s.replace(old, old + "\n    await page.waitForTimeout(3000);\n    await page.screenshot({ path: info.outputPath(entry + '-' + info.project.name + '-after-3s.png') });"))
+          PY
+          cat > releases/v1.27.196.md <<'EOF'
+          ## Nova Wing 3D v1.27.196
 
-          - Candidata QA: três atalhos para os momentos reais da transição da Cidade das Máquinas ao espaço.
-          - Mantém regras de campanha, saves, ranking e laboratório RPG.
-          - HML e aprovação de gameplay pendentes; não publicar em produção.
+          - Sincroniza câmera na entrada direta dos checkpoints orbitais QA.
+          - Preserva voo normal, ranking e saves; requer revisão visual e CI FULL.
           EOF
       - run: npm run format
       - run: npm run build
@@ -105,17 +80,17 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: qa-orbital-checkpoint-evidence
+          name: qa-orbital-camera-evidence
           path: |
             artifacts/
             test-results/
             playwright-report/
-      - name: Commit candidate only after actual validation
+      - name: Commit candidate only after validation
         run: |
           git add -u
-          git add releases/v1.27.194.md
+          git add releases/v1.27.196.md
           git diff --cached --check
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'feat(qa): validated direct orbital moments v1.27.194'
+          git commit -m 'fix(qa): synchronize orbital checkpoint camera v1.27.196'
           git push origin HEAD:refs/heads/feat/qa-orbital-checkpoints
