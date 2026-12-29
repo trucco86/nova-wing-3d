@@ -86,7 +86,7 @@ jobs:
                   option.hidden = !city;
                   option.disabled = !city;
                 }
-                if (!city && $('developerEncounter').value.startsWith('orbital-')) $('developerEncounter').value = 'stage';""")
+                if (!city && String($('developerEncounter').value ?? '').startsWith('orbital-')) $('developerEncounter').value = 'stage';""")
           PY
           cat > releases/v1.27.194.md <<'EOF'
           ## Nova Wing 3D v1.27.194
@@ -97,6 +97,7 @@ jobs:
           EOF
       - run: npm run format
       - run: npm run build
+      - run: node --test tests/qa-orbital-checkpoints.test.mjs
       - run: npm run validate
       - run: git diff --check
       - run: npx playwright install chromium
