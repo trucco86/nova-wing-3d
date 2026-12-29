@@ -857,11 +857,19 @@ export function animateBossSignature(
     const angle = index === 0 ? pose.pincer : pose.broadside;
     if (left) {
       left.rotation.y = angle;
-      if (index === 0) left.rotation.x = -pose.ram * 0.28;
+      if (index === 0) {
+        left.rotation.x = -pose.ram * 0.28;
+        left.rotation.z = attackIntent?.attackSide === 1 ? 0 : -pose.sweep;
+        if (g.userData.parts[0]?.hp <= 0) { left.rotation.x = -0.42; left.rotation.z = -0.52; }
+      }
     }
     if (right) {
       right.rotation.y = -angle;
-      if (index === 0) right.rotation.x = -pose.ram * 0.28;
+      if (index === 0) {
+        right.rotation.x = -pose.ram * 0.28;
+        right.rotation.z = attackIntent?.attackSide === -1 ? 0 : pose.sweep;
+        if (g.userData.parts[1]?.hp <= 0) { right.rotation.x = -0.42; right.rotation.z = 0.52; }
+      }
     }
   } else if (index === 1) {
     const tail = g.getObjectByName('signature-stingray-tail');
@@ -870,7 +878,11 @@ export function animateBossSignature(
       const vane = g.getObjectByName(
         side < 0 ? 'signature-stingray-scissor-left' : 'signature-stingray-scissor-right',
       );
-      if (vane) vane.rotation.z = side * pose.scissor;
+      if (vane) {
+        const operational = g.userData.parts[side < 0 ? 0 : 1]?.hp > 0;
+        vane.rotation.z = operational ? side * pose.scissor : side * 0.47;
+        vane.rotation.x = operational ? (attackIntent?.attackSide === -side ? 0 : pose.slam) : -0.45;
+      }
     }
   } else if (index === 3) {
     const iris = g.getObjectByName('signature-orbit-iris');
