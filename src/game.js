@@ -2934,6 +2934,7 @@ export function createGame({
       ? createDevastadorSabotageCore()
       : (preparedBoss ?? createBossModel(current(), sectorIndex, dynamicFlight));
     preparedBoss = null;
+    boss.userData.orbitalFlight = null;
     weakpointEvidence = newWeakpointEvidence(boss.userData.parts);
     bossHitPulse = 0;
     for (const e of enemies) dispose(e.o);
@@ -6236,11 +6237,20 @@ export function createGame({
         const orbitalPose = orbitalBossFlight
           ? orbitalBossPosition(
               launchPose,
-              { x: tacticalX, y: tacticalY },
+              t,
               player.position,
               bossCombat.age,
+              boss.userData.orbitalFlight,
+              {
+                dt: hostileDt,
+                intent: bossIntent,
+                track: meleePose.track ?? 0,
+                horizontal: flightLimit(),
+                ceiling: verticalFlightLimit(),
+              },
             )
           : null;
+        if (orbitalPose) boss.userData.orbitalFlight = orbitalPose;
         boss.position.set(
           orbitalPose?.x ?? tacticalX,
           sectorIndex === 5
