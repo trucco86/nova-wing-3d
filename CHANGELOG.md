@@ -1,5 +1,9 @@
 # Histórico
 
+## 1.27.199 — Cinturão de asteroides (candidata)
+
+- Asteroides: iluminação, remoção do globo e impactos de rochas. Candidata não homologada.
+
 ## 1.27.197 — Candidata em preparação
 
 - Candidata não homologada; preencher entregas e evidências antes da publicação.

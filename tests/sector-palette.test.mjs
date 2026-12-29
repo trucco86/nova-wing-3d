@@ -30,7 +30,7 @@ test('sector lighting really changes background, not just the HUD color', () => 
   }
 });
 
-test('city shows its fractured moon only before ascent, without leaking into Mars or Earth orbit', () => {
+test('city shows its fractured moon only before ascent, without leaking into Mars, asteroids or Earth orbit', () => {
   const scene = new T.Scene();
   const world = createWorld(scene, () => 0.5, true);
   const globe = scene.getObjectByName('world-orbital-globe');
@@ -65,7 +65,14 @@ test('city shows its fractured moon only before ascent, without leaking into Mar
   assert.equal(earth.visible, true, 'first-sector Earth horizon replaces city');
 
   world.setSector(SECTORS[2]);
-  world.setAscent(0.5, true);
-  assert.equal(globe.visible, true, 'space sector may reveal the orbital globe');
+  assert.equal(globe.visible, false, 'asteroid field has no background planet');
+  for (const progress of [0, 0.5, 1]) {
+    world.setAscent(progress, true);
+    assert.equal(globe.visible, false, 'approach must not resurrect the generic globe');
+  }
+  world.setAsteroidInterior(true);
+  assert.equal(globe.visible, false, 'interior has no globe');
+  world.setAsteroidInterior(false);
+  assert.equal(globe.visible, false, 'escape must not resurrect the globe');
   assert.equal(city.visible, false, 'urban blocks remain gone');
 });

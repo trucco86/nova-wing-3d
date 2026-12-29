@@ -2172,11 +2172,7 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
     setAscent(amount, enabled) {
       if (!dynamicFlight) return;
       if (enabled && sceneryTheme === 'asteroids') {
-        moon.visible = atmosphere.visible = true;
-        moon.position.set(0, -260 - amount * 180, -1000);
-        moon.scale.setScalar(2.6 - amount * 0.8);
-        atmosphere.position.copy(moon.position);
-        atmosphere.scale.copy(moon.scale);
+        moon.visible = atmosphere.visible = false;
         skyMat.uniforms.tint.value.setRGB(1 - amount * 0.65, 1.4 - amount, 2 - amount * 0.8);
         scene.fog.density = 0.00045 - amount * 0.0003;
       }
@@ -2234,8 +2230,15 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
       // Remove the open-space backdrop when the player enters the rock shell.
       sectorScenery.visible = !active;
       starfield.visible = !active;
-      moon.visible = atmosphere.visible = !active;
-      scene.fog.density = active ? 0.0015 : 0.00045;
+      moon.visible = atmosphere.visible = false;
+      scene.fog.density = active ? 0.00115 : 0.00045;
+    },
+    asteroidBackdropState() {
+      return {
+        globeVisible: moon.visible,
+        atmosphereVisible: atmosphere.visible,
+        starsVisible: starfield.visible,
+      };
     },
     setReactorGrandHall(active) {
       carrierGrandHallActive = dynamicFlight && sceneryTheme === 'station' && !!active;
@@ -2350,7 +2353,8 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
       // City opening gains an unmistakable fractured lunar landmark. The
       // later Earth-orbit Moon is a separate object and remains realistic.
       moon.visible = atmosphere.visible =
-        sceneryTheme === 'city' || ['fractured-moon', 'ice-world'].includes(signature.globe);
+        sceneryTheme !== 'asteroids' &&
+        (sceneryTheme === 'city' || ['fractured-moon', 'ice-world'].includes(signature.globe));
       if (sceneryTheme === 'city') {
         // Shift the cratered moon deeper into the far skyline, while the
         // shader keeps it behind EVERY foreground building at any altitude.
@@ -2403,9 +2407,10 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
       if (premiumGrade) {
         hemisphere.color.set(premiumGrade.sky);
         hemisphere.groundColor.set(premiumGrade.ground);
-        hemisphere.intensity = sceneryTheme === 'ice' ? 2.12 : 2.05;
+        hemisphere.intensity =
+          sceneryTheme === 'ice' ? 2.12 : sceneryTheme === 'asteroids' ? 2.55 : 2.05;
         key.color.set(premiumGrade.sun);
-        key.intensity = premiumGrade.key;
+        key.intensity = premiumGrade.key + (sceneryTheme === 'asteroids' ? 0.4 : 0);
         rim.color.set(premiumGrade.rim);
         rim.intensity = premiumGrade.rimEnergy;
         purple.color.set(premiumGrade.fill);
@@ -2421,7 +2426,11 @@ if(ice>.5){float fault=1.-smoothstep(.06,.3,abs(sin(p.x*.035+sin(p.y*.023)*1.8))
       dust.material.color.set(sector.accent);
       if (sceneryTheme === 'mars') sectorScenery.add(createMarsPremium());
       if (dynamicFlight && sceneryTheme === 'ice') sectorScenery.add(createEuropaSurface());
-      const mat = metal(sceneryTheme === 'ice' ? '#82bace' : '#293447', 0.6, 0.45),
+      const mat = metal(
+          sceneryTheme === 'ice' ? '#82bace' : sceneryTheme === 'asteroids' ? '#6c6c6c' : '#293447',
+          sceneryTheme === 'asteroids' ? 0.15 : 0.6,
+          sceneryTheme === 'asteroids' ? 0.86 : 0.45,
+        ),
         light = glowMaterial(sector.accent, 1.3);
       if (['asteroids', 'ice', 'nebula', 'sun'].includes(sceneryTheme)) {
         const iceField = sceneryTheme === 'ice' ? new T.Group() : null;

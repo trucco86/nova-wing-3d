@@ -57,11 +57,22 @@ export function createAsteroidRockGeometry() {
   return rock;
 }
 
+// Repeated, deterministic contacts between two background rocks. At impact,
+// their centers are exactly two radii apart; they rebound rather than overlap.
+export function asteroidImpactPose(seconds) {
+  const cycle = Math.floor(Math.max(0, seconds) / 6);
+  const local = Math.max(0, seconds) - cycle * 6;
+  const after = local - 2.7;
+  const side = cycle % 2 === 0 ? -1 : 1;
+  const separation = after < 0 ? 24 + 72 * (-after / 2.7) : 24 + Math.min(66, after * 20);
+  return { cycle, after, side, separation, fragments: after >= 0 && after < 2.2 ? 12 : 0 };
+}
+
 export function createAsteroidInterior(scene, { obstacles = false } = {}) {
   const course = createAsteroidCourse(scene, obstacles);
   const rockGeometry = createAsteroidRockGeometry();
   const rockMaterial = new T.MeshStandardMaterial({
-    color: '#705769',
+    color: '#98847b',
     metalness: 0.12,
     roughness: 0.91,
     vertexColors: true,
@@ -90,7 +101,7 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
   const crystalGeo = new T.OctahedronGeometry(1, 0);
   const braceGeo = new T.BoxGeometry(1, 1, 1);
   const gateMaterial = new T.MeshStandardMaterial({
-    color: '#715763',
+    color: '#948079',
     metalness: 0.23,
     roughness: 0.87,
     vertexColors: true,
@@ -234,6 +245,53 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
   }
   scene.add(tunnel);
 
+  // Existing rock geometry/material, one instanced draw for two rocks and
+  // their bounded debris. The setpiece is outside the flight lane.
+  const impactField = new T.InstancedMesh(rockGeometry, rockMaterial, 14);
+  impactField.name = 'asteroid-background-impact';
+  impactField.frustumCulled = false;
+  impactField.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  const impactTransform = new T.Object3D();
+  scene.add(impactField);
+  let impactCount = 0;
+  let lastImpactCycle = -1;
+  let impactFragments = 0;
+
+  function updateImpact(seconds) {
+    const pose = asteroidImpactPose(seconds);
+    const x = pose.side * 112;
+    const z = -315 - (pose.cycle % 2) * 65;
+    impactFragments = pose.fragments;
+    impactField.count = 2 + pose.fragments;
+    for (let i = 0; i < 2; i++) {
+      impactTransform.position.set(x, CENTER_Y + ((i ? 1 : -1) * pose.separation) / 2, z);
+      impactTransform.scale.setScalar(12);
+      impactTransform.rotation.set(seconds * 0.22, i + seconds * 0.15, i * 2 + seconds * 0.12);
+      impactTransform.updateMatrix();
+      impactField.setMatrixAt(i, impactTransform.matrix);
+    }
+    for (let i = 0; i < pose.fragments; i++) {
+      const angle = i * 2.399963;
+      const distance = 3 + pose.after * (10 + (i % 4) * 3);
+      impactTransform.position.set(
+        x + Math.cos(angle) * distance,
+        CENTER_Y + Math.sin(angle) * distance,
+        z - pose.after * (8 + (i % 3) * 4),
+      );
+      impactTransform.rotation.set(angle + pose.after, pose.after * 1.6, i);
+      impactTransform.scale.setScalar((1.4 + (i % 3) * 0.6) * (1 - pose.after / 2.3));
+      impactTransform.updateMatrix();
+      impactField.setMatrixAt(i + 2, impactTransform.matrix);
+    }
+    impactField.instanceMatrix.needsUpdate = true;
+    if (pose.after >= 0 && lastImpactCycle !== pose.cycle) {
+      lastImpactCycle = pose.cycle;
+      impactCount++;
+      return true;
+    }
+    return false;
+  }
+
   const arena = new T.Group();
   arena.name = 'asteroid-core-arena';
   for (let i = 0; i < 3; i++) {
@@ -266,13 +324,19 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
     // the journey phase must never spawn a corridor in front of the pilot.
     tunnel.visible = ['approach', 'transition', 'interior', 'escape'].includes(next);
     arena.visible = next === 'boss';
-    if (next === 'approach') placeApproach();
+    impactField.visible = next === 'approach';
+    if (next === 'approach') {
+      placeApproach();
+      updateImpact(runTime);
+    }
   }
   setPhase('inactive');
   return {
     setPhase,
     reset(active) {
       runTime = 0;
+      impactCount = impactFragments = 0;
+      lastImpactCycle = -1;
       course.reset();
       placeApproach();
       arena.rotation.z = 0;
@@ -280,10 +344,12 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
     },
     update(dt, speed, pilot = null) {
       let collision = false;
+      let backgroundImpact = false;
       if (!tunnel.visible && !mouth.visible && !arena.visible) return;
       runTime += dt;
       if (phase === 'approach') {
         placeApproach();
+        backgroundImpact = updateImpact(runTime);
       } else if (tunnel.visible) {
         const advance = course.advance(
           dt * speed * (phase === 'escape' ? 1.8 : 1),
@@ -310,7 +376,7 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
         }
       }
       if (arena.visible) arena.rotation.z = Math.sin(runTime * 0.3) * 0.04;
-      return { collided: collision };
+      return { collided: collision, backgroundImpact };
     },
     course,
     constrain(position) {
@@ -331,6 +397,9 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
         cavernVisible: tunnel.visible,
         entranceVisible: mouth.visible,
         arenaVisible: arena.visible,
+        impactVisible: impactField.visible,
+        impactCount,
+        impactFragments: impactField.visible ? impactFragments : 0,
         rings: rings.length,
         entranceZ: mouth.position.z,
         nearestSectionZ: Math.max(...rings.map((section) => section.position.z)),
@@ -338,7 +407,8 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
     },
     destroy() {
       course.destroy();
-      scene.remove(mouth, tunnel, arena);
+      scene.remove(mouth, tunnel, arena, impactField);
+      impactField.dispose();
       const geometries = new Set([
         rockGeometry,
         crystalGeo,
