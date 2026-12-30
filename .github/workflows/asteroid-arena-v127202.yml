@@ -1,0 +1,67 @@
+name: Prepare stage 3 rock chamber v1.27.202
+on:
+  push:
+    branches: [feat/asteroid-arena-v127202]
+    paths: [.github/workflows/asteroid-arena-v127202.yml]
+permissions:
+  contents: write
+concurrency:
+  group: asteroid-arena-v127202
+  cancel-in-progress: true
+jobs:
+  candidate:
+    if: github.repository == 'trucco86/nova-wing-3d' && github.ref == 'refs/heads/feat/asteroid-arena-v127202'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run agent:context -- --mapa
+      - run: npm run release:prepare -- 1.27.202
+      - name: Refine the asteroid chamber and add clearance regression
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          p = Path('src/asteroid-interior.js')
+          s = p.read_text()
+          for old, new in json.loads("[[\"    color: '#98847b',\\n    metalness: 0.12,\",\"    color: '#b4a499',\\n    emissive: '#514941',\\n    emissiveIntensity: 0.22,\\n    metalness: 0.12,\"],[\"['#817273', '#685967', '#53636d'][layer]\",\"['#968a81', '#8c8077', '#78868b'][layer]\"],[\"['#6e5963', '#8a7082', '#53636d', '#8c6971'][(j + i) % 4]\",\"['#93867d', '#a59a90', '#78868b', '#978a80'][(j + i) % 4]\"],[\"  const arena = new T.Group();\\n  arena.name = 'asteroid-core-arena';\\n  for (let i = 0; i < 3; i++) {\\n    const ring = new T.Mesh(\\n      new T.TorusGeometry(61 + i * 7, 3 - i * 0.35, 6, 30),\\n      i === 1 ? veinMaterial : gateMaterial,\\n    );\\n    ring.position.set(0, CENTER_Y, -170 - i * 72);\\n    arena.add(ring);\\n  }\\n  scene.add(arena);\",\"  const arena = new T.Group();\\n  arena.name = 'asteroid-core-arena';\\n  // The arena is the opened cavity of the same megasteroid, with irregular\\n  // rock faces extending behind the boss rather than three floating hoops.\\n  // All faces are outside the central combat volume; no physical obstacles.\\n  const arenaRock = new T.InstancedMesh(rockGeometry, rockMaterial, 36);\\n  arenaRock.name = 'asteroid-arena-rock-walls';\\n  arenaRock.userData.visualOnly = true;\\n  for (let i = 0; i < 36; i++) {\\n    const layer = Math.floor(i / 12);\\n    const angle = ((i % 12) / 12) * Math.PI * 2 + layer * 0.19;\\n    const radius = 108 + Math.sin(i * 2.37) * 5 + layer * 7;\\n    dummy.position.set(\\n      Math.cos(angle) * radius,\\n      CENTER_Y + Math.sin(angle) * radius,\\n      -177 - layer * 95 + Math.sin(i * 1.77) * 16,\\n    );\\n    dummy.rotation.set(0, 0, angle + Math.sin(i) * 0.24);\\n    dummy.scale.set(28 + (i % 3) * 2, 27 + (i % 4) * 2, 52);\\n    dummy.updateMatrix();\\n    arenaRock.setMatrixAt(i, dummy.matrix);\\n    arenaRock.setColorAt(i, new T.Color(['#9e8e81', '#b3a599', '#879197', '#9b938a'][i % 4]));\\n  }\\n  arenaRock.instanceMatrix.needsUpdate = true;\\n  arenaRock.instanceColor.needsUpdate = true;\\n  arena.add(arenaRock);\\n  const arenaMinerals = new T.InstancedMesh(braceGeo, veinMaterial, 12);\\n  arenaMinerals.name = 'asteroid-arena-mineral-faults';\\n  arenaMinerals.userData.visualOnly = true;\\n  for (let i = 0; i < 12; i++) {\\n    const angle = i * 2.399963;\\n    const radius = 85 + (i % 3) * 6;\\n    dummy.position.set(Math.cos(angle) * radius, CENTER_Y + Math.sin(angle) * radius, -166 - (i % 3) * 88);\\n    dummy.rotation.set(0, 0, angle + Math.PI / 2 + 0.28);\\n    dummy.scale.set(1.1, 12 + (i % 4) * 2, 2);\\n    dummy.updateMatrix();\\n    arenaMinerals.setMatrixAt(i, dummy.matrix);\\n  }\\n  arenaMinerals.instanceMatrix.needsUpdate = true;\\n  arena.add(arenaMinerals);\\n  scene.add(arena);\"],[\"      for (const mesh of [outerShell, portal, throat, ...rings.flatMap((ring) => ring.children)])\",\"      for (const mesh of [outerShell, portal, throat, arenaRock, arenaMinerals, ...rings.flatMap((ring) => ring.children)])\"]]"):
+              assert s.count(old) == 1, old[:100]
+              s = s.replace(old, new)
+          p.write_text(s)
+          p = Path('tests/asteroid-interior.test.mjs')
+          p.write_text(p.read_text() + "\ntest('boss chamber uses bounded mineral rock walls and preserves open combat', () => {\n  const scene = new T.Scene();\n  const field = createAsteroidInterior(scene);\n  try {\n    const chamber = scene.getObjectByName('asteroid-core-arena');\n    const walls = chamber.getObjectByName('asteroid-arena-rock-walls');\n    const faults = chamber.getObjectByName('asteroid-arena-mineral-faults');\n    assert.equal(chamber.children.length, 2);\n    assert.equal(walls.count, 36);\n    assert.equal(faults.count, 12);\n    const matrix = new T.Matrix4();\n    const position = new T.Vector3();\n    const rotation = new T.Quaternion();\n    const scale = new T.Vector3();\n    for (const batch of [walls, faults]) {\n      assert.ok(batch.isInstancedMesh && batch.userData.visualOnly);\n      batch.geometry.computeBoundingSphere();\n      for (let i = 0; i < batch.count; i++) {\n        batch.getMatrixAt(i, matrix);\n        matrix.decompose(position, rotation, scale);\n        const radialBound = batch.geometry.boundingSphere.radius * Math.max(scale.x, scale.y);\n        assert.ok(Math.hypot(position.x, position.y - 10) - radialBound >= 60);\n        assert.ok(position.z < -140);\n      }\n    }\n    field.reset(true);\n    assert.equal(chamber.visible, false);\n    field.setPhase('boss');\n    assert.equal(chamber.visible, true);\n    assert.equal(field.constrain({ x: 60, y: 10 }).collided, false);\n    assert.equal(field.projectileBlocked({ x: 0, y: 10, z: 0 }, { x: 0, y: 10, z: -250 }), false);\n    field.setPhase('escape');\n    assert.equal(chamber.visible, false);\n  } finally {\n    field.destroy();\n  }\n  assert.equal(scene.children.length, 0);\n});\n")
+          p = Path('CHANGELOG.md')
+          p.write_text(p.read_text().replace('## 1.27.202 — Candidata em preparação','## 1.27.202 — Câmara mineral do setor 03 (candidata)',1).replace('Candidata não homologada; preencher entregas e evidências antes da publicação.', 'Câmara com paredes de rocha, clareza mineral e dois lotes GPU; sem alterar física ou combate. Candidata não homologada.',1))
+          p = Path('releases/v1.27.202.md')
+          p.write_text(p.read_text().replace('Versão em preparação. Descrever mudanças reais e limitações.', 'Setor 03: contraste mineral e arena interna irregular com dois lotes instanciados; a zona de combate permanece aberta.'))
+          PY
+      - run: npm run format
+      - run: npm run build
+      - run: node --test tests/asteroid-interior.test.mjs tests/asteroid-field-impact.test.mjs
+      - run: npm run validate
+      - run: git diff --check
+      - run: npx playwright install chromium
+      - run: npm run test:browser -- tests/browser/asteroid-journey.spec.mjs tests/browser/asteroid-course.spec.mjs tests/browser/stage3-asteroid-impact.spec.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: asteroid-arena-evidence
+          path: |
+            test-results/
+            playwright-report/
+            artifacts/validation.json
+      - name: Commit validated candidate to its isolated branch
+        run: |
+          git config user.name nova-wing-ci
+          git config user.email nova-wing-ci@users.noreply.github.com
+          git add -- src/asteroid-interior.js tests/asteroid-interior.test.mjs package.json package-lock.json ios/App/App.xcodeproj/project.pbxproj CHANGELOG.md releases/v1.27.202.md index.html
+          git diff --cached --check
+          git commit -m 'feat(stage3): illuminated mineral chamber v1.27.202'
+          git push origin HEAD:refs/heads/feat/asteroid-arena-v127202
