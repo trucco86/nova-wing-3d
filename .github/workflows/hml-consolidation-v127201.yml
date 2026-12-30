@@ -93,12 +93,16 @@ jobs:
           git commit -m 'release: consolidate HML candidate v1.27.201'
           git log --oneline -8
           git diff --stat 6b314099ee31f6f4514ee395f590ac7c02abf3ab HEAD
-      - run: npx playwright install chromium
-      - run: npm run validate -- --browser
-      - name: Push validated integration branch only
+      - name: Package exact candidate for independent browser shards
         run: |
-          test "$GITHUB_REF" = refs/heads/integration/hml-boss-orbit-asteroids-v127201
-          git push origin HEAD:refs/heads/integration/hml-boss-orbit-asteroids-v127201
+          git bundle create /tmp/nova-candidate.bundle HEAD
+          git rev-parse HEAD > /tmp/nova-candidate.sha
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: consolidated-candidate
+          path: |
+            /tmp/nova-candidate.bundle
+            /tmp/nova-candidate.sha
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -108,3 +112,60 @@ jobs:
             artifacts/
             test-results/
             playwright-report/
+  browser-shard:
+    needs: reconcile
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: consolidated-candidate
+          path: /tmp/candidate
+      - run: |
+          git fetch /tmp/candidate/nova-candidate.bundle HEAD
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$(cat /tmp/candidate/nova-candidate.sha)"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: npm run build:check
+      - run: npm run build
+      - run: npm run test:browser -- --shard="${{ matrix.shard }}/6"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: integration-browser-${{ matrix.shard }}
+          path: |
+            artifacts/
+            test-results/
+            playwright-report/
+  push-candidate:
+    needs: [reconcile, browser-shard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: consolidated-candidate
+          path: /tmp/candidate
+      - run: |
+          test "$GITHUB_REF" = refs/heads/integration/hml-boss-orbit-asteroids-v127201
+          git fetch /tmp/candidate/nova-candidate.bundle HEAD
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$(cat /tmp/candidate/nova-candidate.sha)"
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          git push origin HEAD:refs/heads/integration/hml-boss-orbit-asteroids-v127201
