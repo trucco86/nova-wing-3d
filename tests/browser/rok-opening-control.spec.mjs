@@ -1,0 +1,62 @@
+import { expect, test } from '@playwright/test';
+
+test('Rok opening accepts opposing flight input before the first three seconds elapse', async ({
+  page,
+}, info) => {
+  const mobile = info.project.name === 'mobile';
+  if (mobile) await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/__dynamic.html?sector=0&qaBoss=0&seed=42');
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  const advance = (seconds) =>
+    page.evaluate((duration) => {
+      const { game, advance } = window.fixture;
+      for (let i = 0; i < duration - 1e-8; i += 0.05) {
+        advance(Math.min(0.05, duration - i), { renderAfter: false });
+      }
+      advance(0);
+      return game.snapshot();
+    }, seconds);
+  const start = await advance(0);
+  const move = async (direction) => {
+    if (!mobile) {
+      const key = direction > 0 ? 'ArrowRight' : 'ArrowLeft';
+      await page.keyboard.down(key);
+      try {
+        return await advance(0.75);
+      } finally {
+        await page.keyboard.up(key);
+      }
+    }
+    const stick = await page.locator('#stick').boundingBox();
+    expect(stick).not.toBeNull();
+    const cdp = await page.context().newCDPSession(page);
+    const point = { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2, id: 1 };
+    try {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ ...point, x: stick.x + stick.width * (direction > 0 ? 0.9 : 0.1) }],
+      });
+      return await advance(0.75);
+    } finally {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+    }
+  };
+  const right = await move(1);
+  const left = await move(-1);
+  const again = await move(1);
+  const summarize = (state) => ({
+    player: state.player,
+    targets: state.bossTargets,
+    tactics: state.tactics,
+  });
+  await info.attach('rok-opening-control', {
+    body: JSON.stringify([start, right, left, again].map(summarize)),
+    contentType: 'application/json',
+  });
+  await page.screenshot({ path: info.outputPath('rok-opening-control.png') });
+  expect(right.player.x).toBeGreaterThan(start.player.x + 1);
+  expect(left.player.x).toBeLessThan(right.player.x - 1);
+  expect(again.player.x).toBeGreaterThan(left.player.x + 1);
+});
