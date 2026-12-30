@@ -1,0 +1,43 @@
+name: HML consolidation diagnostic
+on:
+  push:
+    branches: [integration/hml-boss-orbit-asteroids-v127201]
+    paths: [.github/workflows/hml-consolidation-v127201.yml]
+permissions:
+  contents: read
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run agent:context -- --mapa
+      - name: Inspect three-way integration
+        shell: bash
+        run: |
+          mkdir -p /tmp/nova-integration
+          git config user.name nova-wing-ci
+          git config user.email nova-wing-ci@users.noreply.github.com
+          git merge-base --is-ancestor 6b314099ee31f6f4514ee395f590ac7c02abf3ab HEAD
+          for sha in ab1768727f8e6f1b659618c2b0faf44895619b94 0dcb0130d8a3a81e2783ebf534b5017a9cd5446e b190fa9b213a71038bb0edb60f4ae1a530a08ee3 42187d3d64b4782014afc146c5bb1ef3ece1edc0; do
+            git cat-file -e "$sha^{commit}"
+            git merge-tree --write-tree HEAD "$sha" > "/tmp/nova-integration/$sha.txt" || true
+            if ! git merge --no-edit --no-ff "$sha"; then
+              git diff --name-only --diff-filter=U | tee "/tmp/nova-integration/$sha-conflicts.txt"
+              git merge --abort
+              exit 1
+            fi
+          done
+          git log --oneline -8
+          git diff --stat 6b314099ee31f6f4514ee395f590ac7c02abf3ab HEAD
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: hml-integration-diagnostic
+          path: /tmp/nova-integration/
