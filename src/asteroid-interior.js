@@ -72,7 +72,9 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
   const course = createAsteroidCourse(scene, obstacles);
   const rockGeometry = createAsteroidRockGeometry();
   const rockMaterial = new T.MeshStandardMaterial({
-    color: '#98847b',
+    color: '#b4a499',
+    emissive: '#514941',
+    emissiveIntensity: 0.22,
     metalness: 0.12,
     roughness: 0.91,
     vertexColors: true,
@@ -165,7 +167,7 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
       entranceDummy.scale.set(9, 17, 30);
       entranceDummy.updateMatrix();
       throat.setMatrixAt(layer * 18 + j, entranceDummy.matrix);
-      throat.setColorAt(layer * 18 + j, new T.Color(['#817273', '#685967', '#53636d'][layer]));
+      throat.setColorAt(layer * 18 + j, new T.Color(['#968a81', '#8c8077', '#78868b'][layer]));
     }
   }
   throat.instanceMatrix.needsUpdate = true;
@@ -190,7 +192,7 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
       dummy.scale.set(12 + (j % 3) * 2, 14 + (j % 4) * 2, 26);
       dummy.updateMatrix();
       rocks.setMatrixAt(j, dummy.matrix);
-      rocks.setColorAt(j, new T.Color(['#6e5963', '#8a7082', '#53636d', '#8c6971'][(j + i) % 4]));
+      rocks.setColorAt(j, new T.Color(['#93867d', '#a59a90', '#78868b', '#978a80'][(j + i) % 4]));
     }
     rocks.instanceMatrix.needsUpdate = true;
     rocks.instanceColor.needsUpdate = true;
@@ -296,14 +298,88 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
 
   const arena = new T.Group();
   arena.name = 'asteroid-core-arena';
-  for (let i = 0; i < 3; i++) {
-    const ring = new T.Mesh(
-      new T.TorusGeometry(61 + i * 7, 3 - i * 0.35, 6, 30),
-      i === 1 ? veinMaterial : gateMaterial,
+  // The arena is the opened cavity of the same megasteroid, with irregular
+  // rock faces extending behind the boss rather than three floating hoops.
+  // All faces are outside the central combat volume; no physical obstacles.
+  const arenaRock = new T.InstancedMesh(rockGeometry, rockMaterial, 36);
+  arenaRock.name = 'asteroid-arena-rock-walls';
+  arenaRock.userData.visualOnly = true;
+  for (let i = 0; i < 36; i++) {
+    const layer = Math.floor(i / 12);
+    const angle = ((i % 12) / 12) * Math.PI * 2 + layer * 0.19;
+    const radius = 108 + Math.sin(i * 2.37) * 5 + layer * 7;
+    dummy.position.set(
+      Math.cos(angle) * radius,
+      CENTER_Y + Math.sin(angle) * radius,
+      -177 - layer * 95 + Math.sin(i * 1.77) * 16,
     );
-    ring.position.set(0, CENTER_Y, -170 - i * 72);
-    arena.add(ring);
+    dummy.rotation.set(0, 0, angle + Math.sin(i) * 0.24);
+    dummy.scale.set(28 + (i % 3) * 2, 27 + (i % 4) * 2, 52);
+    dummy.updateMatrix();
+    arenaRock.setMatrixAt(i, dummy.matrix);
+    arenaRock.setColorAt(i, new T.Color(['#9e8e81', '#b3a599', '#879197', '#9b938a'][i % 4]));
   }
+  arenaRock.instanceMatrix.needsUpdate = true;
+  arenaRock.instanceColor.needsUpdate = true;
+  arena.add(arenaRock);
+  const arenaMinerals = new T.InstancedMesh(braceGeo, veinMaterial, 12);
+  arenaMinerals.name = 'asteroid-arena-mineral-faults';
+  arenaMinerals.userData.visualOnly = true;
+  for (let i = 0; i < 12; i++) {
+    const angle = i * 2.399963;
+    const radius = 85 + (i % 3) * 6;
+    dummy.position.set(
+      Math.cos(angle) * radius,
+      CENTER_Y + Math.sin(angle) * radius,
+      -166 - (i % 3) * 88,
+    );
+    dummy.rotation.set(0, 0, angle + Math.PI / 2 + 0.28);
+    dummy.scale.set(1.1, 12 + (i % 4) * 2, 2);
+    dummy.updateMatrix();
+    arenaMinerals.setMatrixAt(i, dummy.matrix);
+  }
+  arenaMinerals.instanceMatrix.needsUpdate = true;
+  arena.add(arenaMinerals);
+  // A continuous, low-poly mineral enclosure fills the gaps behind the
+  // irregular foreground rocks. Its inward-facing surface closes the view
+  // in every direction, including orbital cameras; never part of collision.
+  const shellGeometry = new T.IcosahedronGeometry(1, 2);
+  const shellPositions = shellGeometry.getAttribute('position');
+  const shellColors = new Float32Array(shellPositions.count * 3);
+  const low = new T.Color('#827970');
+  const high = new T.Color('#b8a99a');
+  const tint = new T.Color();
+  for (let i = 0; i < shellPositions.count; i++) {
+    const x = shellPositions.getX(i);
+    const y = shellPositions.getY(i);
+    const z = shellPositions.getZ(i);
+    const fracture = 1 + 0.06 * Math.sin(x * 11.7 + z * 6.1) * Math.cos(y * 9.3);
+    shellPositions.setXYZ(i, x * fracture * 190, y * fracture * 165, z * fracture * 490);
+    const band = 0.5 + 0.5 * Math.sin(y * 12 + x * 5 + z * 8);
+    tint.copy(low).lerp(high, band);
+    shellColors[i * 3] = tint.r;
+    shellColors[i * 3 + 1] = tint.g;
+    shellColors[i * 3 + 2] = tint.b;
+  }
+  shellPositions.needsUpdate = true;
+  shellGeometry.setAttribute('color', new T.BufferAttribute(shellColors, 3));
+  shellGeometry.computeVertexNormals();
+  shellGeometry.computeBoundingSphere();
+  const shellMaterial = new T.MeshStandardMaterial({
+    color: '#9b8d7f',
+    emissive: '#51483d',
+    emissiveIntensity: 0.38,
+    metalness: 0.03,
+    roughness: 1,
+    vertexColors: true,
+    flatShading: true,
+    side: T.BackSide,
+  });
+  const arenaShell = new T.Mesh(shellGeometry, shellMaterial);
+  arenaShell.name = 'asteroid-arena-mineral-envelope';
+  arenaShell.userData.visualOnly = true;
+  arenaShell.position.set(0, CENTER_Y, -180);
+  arena.add(arenaShell);
   scene.add(arena);
 
   let phase = 'inactive';
@@ -419,8 +495,16 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
         ...arena.children.map((mesh) => mesh.geometry),
       ]);
       for (const geometry of geometries) geometry.dispose();
-      for (const mesh of [outerShell, portal, throat, ...rings.flatMap((ring) => ring.children)])
+      for (const mesh of [
+        outerShell,
+        portal,
+        throat,
+        arenaRock,
+        arenaMinerals,
+        ...rings.flatMap((ring) => ring.children),
+      ])
         if (mesh.isInstancedMesh) mesh.dispose();
+      shellMaterial.dispose();
       rockMaterial.dispose();
       veinMaterial.dispose();
       gateMaterial.dispose();
