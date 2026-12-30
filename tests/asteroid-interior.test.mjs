@@ -48,3 +48,42 @@ test('instanced asteroid scenery transitions approach, tunnel, boss arena and es
   asteroid.destroy();
   assert.equal(scene.children.length, 0);
 });
+
+test('boss chamber uses bounded mineral rock walls and preserves open combat', () => {
+  const scene = new T.Scene();
+  const field = createAsteroidInterior(scene);
+  try {
+    const chamber = scene.getObjectByName('asteroid-core-arena');
+    const walls = chamber.getObjectByName('asteroid-arena-rock-walls');
+    const faults = chamber.getObjectByName('asteroid-arena-mineral-faults');
+    assert.equal(chamber.children.length, 2);
+    assert.equal(walls.count, 36);
+    assert.equal(faults.count, 12);
+    const matrix = new T.Matrix4();
+    const position = new T.Vector3();
+    const rotation = new T.Quaternion();
+    const scale = new T.Vector3();
+    for (const batch of [walls, faults]) {
+      assert.ok(batch.isInstancedMesh && batch.userData.visualOnly);
+      batch.geometry.computeBoundingSphere();
+      for (let i = 0; i < batch.count; i++) {
+        batch.getMatrixAt(i, matrix);
+        matrix.decompose(position, rotation, scale);
+        const radialBound = batch.geometry.boundingSphere.radius * Math.max(scale.x, scale.y);
+        assert.ok(Math.hypot(position.x, position.y - 10) - radialBound >= 60);
+        assert.ok(position.z < -140);
+      }
+    }
+    field.reset(true);
+    assert.equal(chamber.visible, false);
+    field.setPhase('boss');
+    assert.equal(chamber.visible, true);
+    assert.equal(field.constrain({ x: 60, y: 10 }).collided, false);
+    assert.equal(field.projectileBlocked({ x: 0, y: 10, z: 0 }, { x: 0, y: 10, z: -250 }), false);
+    field.setPhase('escape');
+    assert.equal(chamber.visible, false);
+  } finally {
+    field.destroy();
+  }
+  assert.equal(scene.children.length, 0);
+});

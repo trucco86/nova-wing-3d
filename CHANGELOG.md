@@ -1,5 +1,9 @@
 # Histórico
 
+## 1.27.202 — Câmara mineral do setor 03 (candidata)
+
+- Câmara com paredes de rocha, clareza mineral e dois lotes GPU; sem alterar física ou combate. Candidata não homologada.
+
 ## 1.27.201 — Candidata em preparação
 
 - Consolidação dos checkpoints orbitais, Rok, Marte e asteroides. Homologação humana pendente.
