@@ -51,8 +51,11 @@ test('Rok opening accepts opposing flight input before the first three seconds e
     targets: state.bossTargets,
     tactics: state.tactics,
   });
+  const telemetry = [start, right, left, again].map(summarize);
+  const { writeFile } = await import('node:fs/promises');
+  await writeFile(info.outputPath('rok-opening-control.json'), JSON.stringify(telemetry, null, 2));
   await info.attach('rok-opening-control', {
-    body: JSON.stringify([start, right, left, again].map(summarize)),
+    body: JSON.stringify(telemetry),
     contentType: 'application/json',
   });
   await page.screenshot({ path: info.outputPath('rok-opening-control.png') });
