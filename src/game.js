@@ -79,7 +79,11 @@ import { advanceOmegaRearResponse, chaseOmegaOffset } from './omega-hunt.js';
 import { ARRIVAL_SECONDS } from './destination-arrival.js';
 import { MARS_TOUCHDOWN_SECONDS } from './mars-descent.js';
 import { marsSandstormAt, createMarsDustCoating, setMarsDustCoating } from './mars-sandstorm.js';
-import { marsBossAltitudeConstraint } from './mars-boss-ground.js';
+import {
+  marsBossAltitudeConstraint,
+  marsBossBuriedCenterY,
+  marsBossEmergenceAt,
+} from './mars-boss-ground.js';
 import {
   warpExitAt,
   victoryDialogueAt,
@@ -2944,6 +2948,12 @@ export function createGame({
     // Enter through the illuminated hangar of the mother ship in the distance.
     // No instant pop-in to the combat position.
     boss.position.set(0, dynamicFlight ? 57 : 10, dynamicFlight ? -680 : -230);
+    if (dynamicFlight && sectorIndex === 1) {
+      boss.userData.marsBuriedY = marsBossBuriedCenterY(boss);
+      boss.userData.marsEmergenceBursts = 0;
+      const start = marsBossEmergenceAt(0, { x: 0, y: 10, z: -230 }, boss.userData.marsBuriedY);
+      boss.position.set(start.x, start.y, start.z);
+    }
     if (dynamicFlight && sectorIndex === 5) {
       // Lower the *arena floor* into a glacial basin rather than moving the
       // enormous Colossus above the camera/reticle. Keep the 18-unit buffer
@@ -2956,7 +2966,7 @@ export function createGame({
       boss.position.y = europaBossArenaHeight(boss.position.y, boss.userData.europaMinimumCenterY);
     }
     if (dynamicFlight) {
-      world.showCarrierForBoss?.();
+      if (sectorIndex !== 1) world.showCarrierForBoss?.();
       // Only Europa opens a ground-based grand arena. Its forward crystals
       // and generic carrier must leave the boss firing/camera corridor.
       world.setEuropaBossArena?.(sectorIndex === 5, boss.userData.europaArenaFloorY);
@@ -6288,7 +6298,10 @@ export function createGame({
         const approach = 1 - Math.pow(1 - Math.min(1, bossCombat.age / 3), 3);
         // Cinematic 3 s launch: boss exits the ship's central bay in the
         // background before following its existing tactic trajectory.
-        const launchPose = bossDepartureAt(bossCombat.age, t, approach);
+        const launchPose =
+          sectorIndex === 1 && bossCombat.age < 3
+            ? marsBossEmergenceAt(bossCombat.age, t, boss.userData.marsBuriedY)
+            : bossDepartureAt(bossCombat.age, t, approach);
         if (sectorIndex === 7) {
           boss.userData.omegaPursuit = chaseOmegaOffset(
             boss.userData.omegaPursuit ?? { x: 0, y: 0 },
@@ -6329,6 +6342,27 @@ export function createGame({
             : (orbitalPose?.y ?? tacticalY),
           sectorIndex === 5 ? europaBossArenaDepth(launchPose.z) : launchPose.z + meleePose.lunge,
         );
+        // Two bounded, pooled soil bursts without gameplay damage.
+        if (sectorIndex === 1 && bossCombat.age < 3) {
+          const nextBurst = boss.userData.marsEmergenceBursts;
+          if (nextBurst < 2 && bossCombat.age >= (nextBurst === 0 ? 0.65 : 1.45)) {
+            boss.userData.marsEmergenceBursts++;
+            shake = Math.max(shake, nextBurst === 0 ? 0.45 : 0.65);
+            const surface = new T.Vector3(boss.position.x, -6, boss.position.z);
+            for (let i = 0; i < 18; i++) {
+              particles.push(
+                particlePool.spark(
+                  surface,
+                  0xc39265,
+                  rnd(-23, 23),
+                  rnd(4, 25),
+                  rnd(-23, 23),
+                  rnd(0.5, 1.1),
+                ),
+              );
+            }
+          }
+        }
         // Use the same center for both inverse world frame and final camera
         // presentation, even while Omega moves: Saturn/rings stay stationary.
         if (sectorIndex === 7) world.setOrbit(-orbitAngle, boss.position);
@@ -8018,6 +8052,7 @@ export function createGame({
       bossModelId: boss?.uuid ?? null,
       preparedBossModelId: preparedBoss?.uuid ?? null,
       bossAge: bossCombat?.age ?? 0,
+      bossY: boss?.position.y ?? null,
       bossZ: boss?.position.z ?? null,
       coreOpen: bossCombat?.coreOpen ?? false,
       collapseTime,
