@@ -1,0 +1,93 @@
+name: Prepare Rok free flight candidate
+on:
+  push:
+    branches: [fix/rok-free-flight-v127195]
+    paths: [.github/workflows/rok-free-flight.yml]
+permissions:
+  contents: write
+concurrency:
+  group: rok-free-flight-prepare
+  cancel-in-progress: true
+jobs:
+  prepare:
+    if: github.repository == 'trucco86/nova-wing-3d' && github.ref == 'refs/heads/fix/rok-free-flight-v127195'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run agent:context -- --mapa
+      - name: Regression before correction
+        run: |
+          cat >> tests/orbital-boss-altitude.test.mjs <<'EOF'
+
+          test('Rok emergence does not copy pilot movement during the first three seconds', () => {
+            const initial = orbitalBossPosition(launch, approach, { x: 0, y: 90 }, 0);
+            for (const age of [0.5, 1.5, 2.9]) {
+              const a = orbitalBossPosition(launch, approach, { x: -60, y: 20 }, age, initial, { dt: 0.1 });
+              const b = orbitalBossPosition(launch, approach, { x: 60, y: 160 }, age, initial, { dt: 0.1 });
+              assert.deepEqual(a, b, 'emergence copies pilot movement');
+            }
+          });
+          EOF
+          set +e
+          node --test tests/orbital-boss-altitude.test.mjs > /tmp/rok-baseline.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/rok-baseline.log
+          test "$status" -ne 0
+          grep -F 'emergence copies pilot movement' /tmp/rok-baseline.log
+      - run: npm run release:prepare -- 1.27.197
+      - name: Preserve initial anchor throughout emergence
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('src/boss-departure.js')
+          s = p.read_text()
+          old = """  if (t < 1) {
+              // Cinematic rendezvous, no snap at the end of emergence.
+              x = player.x;
+              y = player.y;
+            } else if (state === 'approach') {"""
+          new = """  if (t >= 1 && state === 'approach') {"""
+          assert s.count(old) == 1
+          s = s.replace(old, new).replace("} else if (state === 'windup' && intent)", "} else if (t >= 1 && state === 'windup' && intent)").replace("} else if (state === 'maneuver')", "} else if (t >= 1 && state === 'maneuver')")
+          p.write_text(s)
+          p = Path('specs/rok-free-flight-v1.27.195.md')
+          s = p.read_text()
+          s = s.replace('Depois, a posição de Rok', 'Desde o primeiro frame da entrada, a âncora inicial é fixa; a posição de Rok')
+          p.write_text(s + '\n- Regressão 29/12: deslocamento lateral e vertical durante os primeiros três segundos não altera a trajetória de emergência. A vulnerabilidade não governa o voo.\n')
+          p = Path('releases/v1.27.197.md')
+          p.write_text(p.read_text() + '\n- Rok: âncora inicial fixa durante a emergência; candidata sem homologação humana.\n')
+          PY
+      - run: npm run format
+      - run: npm run build
+      - name: Validate regression and existing altitude behavior
+        run: node --test tests/orbital-boss-free-flight.test.mjs tests/orbital-boss-altitude.test.mjs
+      - run: npm run validate
+      - run: git diff --check
+      - run: npx playwright install chromium
+      - run: npm run test:browser -- tests/browser/stage1-orbital-boss-plane.spec.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rok-free-flight-evidence
+          path: |
+            test-results/
+            playwright-report/
+            artifacts/
+            /tmp/rok-baseline.log
+      - name: Commit only after gates
+        run: |
+          git config user.name nova-wing-ci
+          git config user.email nova-wing-ci@users.noreply.github.com
+          git add -- src/boss-departure.js tests/orbital-boss-altitude.test.mjs specs/rok-free-flight-v1.27.195.md package.json package-lock.json ios/App/App.xcodeproj/project.pbxproj CHANGELOG.md releases/v1.27.197.md index.html
+          git diff --cached --check
+          git commit -m 'fix(gameplay): detach Rok during emergence v1.27.197'
+          git push origin HEAD:refs/heads/fix/rok-free-flight-v127195

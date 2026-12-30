@@ -234,11 +234,13 @@ export function bossSignaturePose(
               : 0) +
         Math.sin(t * 1.4) * 0.08,
       ram: attackKind === 'rok-ram' ? (charging ? 0.35 : firing ? 1 : 0) : 0,
+      sweep: attackKind === 'rok-wing-sweep' ? (charging ? -0.54 : firing ? 1.02 : 0) : 0,
     };
   if (index === 1)
     return {
       tail: Math.sin(t * (2 + intensity)) * 0.28 + (charging ? 0.45 : firing ? -0.5 : 0),
       scissor: attackKind === 'stingray-scissor' ? (charging ? 0.6 : firing ? -0.72 : 0) : 0,
+      slam: attackKind === 'stingray-quarry-slam' ? (charging ? -0.68 : firing ? 1.08 : 0) : 0,
     };
   if (index === 3)
     return {
