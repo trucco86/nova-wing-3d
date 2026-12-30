@@ -1,0 +1,71 @@
+name: Complete asteroid chamber v1.27.203
+on:
+  push:
+    branches: [feat/asteroid-arena-v127202]
+    paths: [.github/workflows/asteroid-chamber-v127203.yml]
+permissions:
+  contents: write
+concurrency:
+  group: asteroid-chamber-v127203
+  cancel-in-progress: true
+jobs:
+  candidate:
+    if: github.repository == 'trucco86/nova-wing-3d' && github.ref == 'refs/heads/feat/asteroid-arena-v127202'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run agent:context -- --mapa
+      - run: npm run release:prepare -- 1.27.203
+      - name: Close the visible chamber and add paired render evidence
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          p = Path('specs/asteroid-arena-legibility.md')
+          p.write_text(p.read_text() + "\n## Refinamento v1.27.203: câmara fechada e custo medido\n\n- A revisão visual de v1.27.202 detectou céu entre as rochas da arena. Acrescentar somente uma casca mineral facetada, fechada atrás das paredes, com faces voltadas para o interior, sem luz ou efeito de pós-processamento adicional.\n- A casca é visual: abarca centro e câmeras da batalha, não entra no cálculo de colisão, não altera movimento, ataques, dano ou progressão. Mantém a arena com no máximo três unidades de desenho: dois lotes existentes e uma malha estática; geometria da casca limitada a 320 triângulos.\n- Aceite estrutural: raios de pontos internos encontram parede em todas as direções; a casca some fora da fase boss, é descartada junto do cenário e não bloqueia tiros.\n- Aceite WebGL: capturar antes/depois no mesmo checkpoint com semente e viewport fixos, desktop e mobile; verificar que a casca efetivamente aparece e acrescenta no máximo uma draw call e 320 triângulos. Medir p50/p95 de amostras alternadas do render sincronizado no mesmo runner; não tratar SwiftShader como FPS de dispositivo. Revisar capturas e custo antes de integrar.\n")
+          for filename, pairs in json.loads("{\"src/asteroid-interior.js\":[[\"  scene.add(arena);\\n\",\"  // A continuous, low-poly mineral enclosure fills the gaps behind the\\n  // irregular foreground rocks. Its inward-facing surface closes the view\\n  // in every direction, including orbital cameras; never part of collision.\\n  const shellGeometry = new T.IcosahedronGeometry(1, 2);\\n  const shellPositions = shellGeometry.getAttribute('position');\\n  const shellColors = new Float32Array(shellPositions.count * 3);\\n  const low = new T.Color('#827970');\\n  const high = new T.Color('#b8a99a');\\n  const tint = new T.Color();\\n  for (let i = 0; i < shellPositions.count; i++) {\\n    const x = shellPositions.getX(i);\\n    const y = shellPositions.getY(i);\\n    const z = shellPositions.getZ(i);\\n    const fracture = 1 + 0.06 * Math.sin(x * 11.7 + z * 6.1) * Math.cos(y * 9.3);\\n    shellPositions.setXYZ(i, x * fracture * 190, y * fracture * 165, z * fracture * 490);\\n    const band = 0.5 + 0.5 * Math.sin(y * 12 + x * 5 + z * 8);\\n    tint.copy(low).lerp(high, band);\\n    shellColors[i * 3] = tint.r;\\n    shellColors[i * 3 + 1] = tint.g;\\n    shellColors[i * 3 + 2] = tint.b;\\n  }\\n  shellPositions.needsUpdate = true;\\n  shellGeometry.setAttribute('color', new T.BufferAttribute(shellColors, 3));\\n  shellGeometry.computeVertexNormals();\\n  shellGeometry.computeBoundingSphere();\\n  const shellMaterial = new T.MeshStandardMaterial({\\n    color: '#9b8d7f',\\n    emissive: '#51483d',\\n    emissiveIntensity: 0.38,\\n    metalness: 0.03,\\n    roughness: 1,\\n    vertexColors: true,\\n    flatShading: true,\\n    side: T.BackSide,\\n  });\\n  const arenaShell = new T.Mesh(shellGeometry, shellMaterial);\\n  arenaShell.name = 'asteroid-arena-mineral-envelope';\\n  arenaShell.userData.visualOnly = true;\\n  arenaShell.position.set(0, CENTER_Y, -180);\\n  arena.add(arenaShell);\\n  scene.add(arena);\\n\"],[\"      rockMaterial.dispose();\",\"      shellMaterial.dispose();\\n      rockMaterial.dispose();\"]],\"tests/dynamic-scene.js\":[[\"let lastCamera = null;\",\"let lastCamera = null;\\nlet lastWorldRenderer = null;\"],[\"        lastCamera = args[1];\",\"        lastCamera = args[1];\\n        lastWorldRenderer = renderer;\"],[\"  profileWorldDraws() {\",\"  asteroidChamberShell(enabled) {\\n    const shell = lastScene?.getObjectByName('asteroid-arena-mineral-envelope');\\n    if (!shell || !shell.parent.visible) throw new Error('QA asteroid chamber not visible');\\n    shell.visible = enabled;\\n    rendering = true;\\n    game.step(0);\\n    return { stats: { ...lastRenderStats } };\\n  },\\n  asteroidChamberRenderProbe() {\\n    const gl = lastWorldRenderer?.getContext();\\n    if (!gl) throw new Error('QA WebGL renderer not available');\\n    const shell = lastScene?.getObjectByName('asteroid-arena-mineral-envelope');\\n    if (!shell || !shell.parent.visible) throw new Error('QA asteroid chamber not visible');\\n    const samples = { baseline: [], enclosed: [] };\\n    const stats = {};\\n    // One untimed frame per variant warms shaders, then interleave the states\\n    // at identical simulation time; finish is QA-only and never ships.\\n    for (const enabled of [false, true]) {\\n      shell.visible = enabled;\\n      rendering = true;\\n      game.step(0);\\n      gl.finish();\\n    }\\n    try {\\n      for (let i = 0; i < 10; i++) {\\n        for (const enabled of i % 2 ? [true, false] : [false, true]) {\\n          const label = enabled ? 'enclosed' : 'baseline';\\n          shell.visible = enabled;\\n          gl.finish();\\n          const start = performance.now();\\n          game.step(0);\\n          gl.finish();\\n          samples[label].push(performance.now() - start);\\n          stats[label] = { ...lastRenderStats };\\n        }\\n      }\\n    } finally {\\n      shell.visible = true;\\n      game.step(0);\\n    }\\n    const quantile = (a, q) => [...a].sort((x, y) => x - y)[Math.ceil(a.length * q) - 1];\\n    return {\\n      samples,\\n      stats,\\n      baseline: { p50: quantile(samples.baseline, 0.5), p95: quantile(samples.baseline, 0.95) },\\n      enclosed: { p50: quantile(samples.enclosed, 0.5), p95: quantile(samples.enclosed, 0.95) },\\n    };\\n  },\\n  profileWorldDraws() {\"]],\"tests/asteroid-interior.test.mjs\":[[\"    assert.equal(chamber.children.length, 2);\",\"    assert.equal(chamber.children.length, 3);\"]]}").items():
+              p = Path(filename)
+              s = p.read_text()
+              for old, new in pairs:
+                  assert s.count(old) == 1, (filename, old[:100])
+                  s = s.replace(old, new)
+              p.write_text(s)
+          p = Path('tests/asteroid-interior.test.mjs')
+          p.write_text(p.read_text() + "\ntest('the arena is enclosed from the pilot and orbit cameras without a physical wall', () => {\n  const scene = new T.Scene();\n  const field = createAsteroidInterior(scene);\n  try {\n    field.reset(true);\n    const chamber = scene.getObjectByName('asteroid-core-arena');\n    const shell = chamber.getObjectByName('asteroid-arena-mineral-envelope');\n    assert.ok(shell?.isMesh && shell.userData.visualOnly);\n    assert.equal(shell.material.side, T.BackSide);\n    assert.equal(chamber.visible, false);\n    field.setPhase('boss');\n    scene.updateMatrixWorld(true);\n    const position = shell.geometry.attributes.position;\n    assert.ok(position.count / 3 <= 320);\n    for (const value of position.array) assert.ok(Number.isFinite(value));\n    const ray = new T.Raycaster();\n    for (const start of [[0, 10, 45], [55, 20, -180], [-55, -15, -315]]) {\n      for (const direction of [[0, 0, -1], [0, 0, 1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [1, 1, -1], [-1, -1, 1]]) {\n        ray.set(new T.Vector3(...start), new T.Vector3(...direction).normalize());\n        const hits = ray.intersectObject(shell, false);\n        assert.ok(hits.length > 0, 'sky hole from ' + start + ' toward ' + direction);\n        assert.ok(hits[0].distance > 60, 'visual wall intrudes near camera');\n      }\n    }\n    assert.equal(field.projectileBlocked({ x: 0, y: 10, z: 0 }, { x: 0, y: 10, z: -440 }), false);\n    field.setPhase('escape');\n    assert.equal(chamber.visible, false);\n  } finally {\n    field.destroy();\n  }\n  assert.equal(scene.children.length, 0);\n});\n")
+          Path('tests/browser/asteroid-chamber-render.spec.mjs').write_text("import { test, expect } from '@playwright/test';\n\ntest('asteroid boss chamber closes visible gaps with one bounded WebGL draw', async ({ page }, info) => {\n  test.setTimeout(180000);\n  const errors = [];\n  page.on('pageerror', (error) => errors.push(error.message));\n  page.on('console', (message) => {\n    if (message.type() === 'error' && /WebGLProgram|Shader Error|VALIDATE_STATUS false|shader compilation/i.test(message.text())) errors.push(message.text());\n  });\n  const mobile = info.project.name === 'mobile';\n  await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1366, height: 768 });\n  await page.goto('/__dynamic.html?sector=2&seed=203');\n  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');\n  const state = await page.evaluate(() => {\n    window.fixture.advance(88);\n    return window.fixture.game.snapshot();\n  });\n  expect(state.journey.phase).toBe('boss');\n  expect(state.boss).toBe(true);\n  await page.evaluate(() => window.fixture.asteroidChamberShell(false));\n  const baseline = await page.locator('#game').screenshot({ path: info.outputPath('chamber-open-before.png') });\n  await page.evaluate(() => window.fixture.asteroidChamberShell(true));\n  const enclosed = await page.locator('#game').screenshot({ path: info.outputPath('chamber-enclosed-after.png') });\n  const changedFraction = await page.evaluate(async ([a,b]) => {\n    const load = (value) => new Promise((resolve, reject) => {\n      const img = new Image();\n      img.onload = () => resolve(img);\n      img.onerror = reject;\n      img.src = 'data:image/png;base64,' + value;\n    });\n    const [before, after] = await Promise.all([load(a), load(b)]);\n    const canvas = document.createElement('canvas');\n    canvas.width = before.width;\n    canvas.height = before.height;\n    const ctx = canvas.getContext('2d', { willReadFrequently: true });\n    ctx.drawImage(before, 0, 0);\n    const first = ctx.getImageData(0, 0, canvas.width, canvas.height).data;\n    ctx.clearRect(0, 0, canvas.width, canvas.height);\n    ctx.drawImage(after, 0, 0);\n    const second = ctx.getImageData(0, 0, canvas.width, canvas.height).data;\n    let changed = 0, total = 0;\n    for (let y = Math.floor(canvas.height * 0.1); y < canvas.height * 0.86; y += 3) {\n      for (let x = 0; x < canvas.width; x += 3) {\n        const i = (y * canvas.width + x) * 4;\n        if (Math.max(Math.abs(first[i] - second[i]), Math.abs(first[i + 1] - second[i + 1]), Math.abs(first[i + 2] - second[i + 2])) >= 10) changed++;\n        total++;\n      }\n    }\n    return changed / total;\n  }, [baseline.toString('base64'), enclosed.toString('base64')]);\n  const evidence = await page.evaluate(() => window.fixture.asteroidChamberRenderProbe());\n  const callDelta = evidence.stats.enclosed.calls - evidence.stats.baseline.calls;\n  const triangleDelta = evidence.stats.enclosed.triangles - evidence.stats.baseline.triangles;\n  const report = { platform: info.project.name, viewport: page.viewportSize(), changedFraction, callDelta, triangleDelta, ...evidence };\n  console.info('ASTEROID_CHAMBER_RENDER=' + JSON.stringify(report));\n  await info.attach('asteroid-render-budget', { body: JSON.stringify(report), contentType: 'application/json' });\n  expect(changedFraction).toBeGreaterThan(0.002);\n  expect(callDelta).toBe(1);\n  expect(triangleDelta).toBeGreaterThan(0);\n  expect(triangleDelta).toBeLessThanOrEqual(320);\n  expect(errors).toEqual([]);\n});\n")
+          p = Path('CHANGELOG.md')
+          p.write_text(p.read_text().replace('## 1.27.203 — Candidata em preparação', '## 1.27.203 — Câmara fechada do asteroide (candidata)', 1).replace('Candidata não homologada; preencher entregas e evidências antes da publicação.', 'Fechamento mineral da arena sem alteração de física, com comparação WebGL no mesmo checkpoint. Candidata não homologada.', 1))
+          p = Path('releases/v1.27.203.md')
+          p.write_text(p.read_text().replace('Versão em preparação. Descrever mudanças reais e limitações.', 'Câmara mineral fechada: faces internas de rocha em uma malha estática, sem colisões extras; comparação WebGL desktop/mobile.'))
+          PY
+      - run: npm run format
+      - run: npm run build
+      - run: node --test tests/asteroid-interior.test.mjs tests/asteroid-field-impact.test.mjs
+      - run: npm run validate
+      - run: git diff --check
+      - run: npx playwright install chromium
+      - run: npm run test:browser -- tests/browser/asteroid-chamber-render.spec.mjs tests/browser/asteroid-journey.spec.mjs tests/browser/asteroid-course.spec.mjs tests/browser/stage3-asteroid-impact.spec.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: asteroid-chamber-v127203-evidence
+          path: |
+            test-results/
+            playwright-report/
+            artifacts/validation.json
+      - name: Commit validated candidate on the isolated PR branch
+        run: |
+          git config user.name nova-wing-ci
+          git config user.email nova-wing-ci@users.noreply.github.com
+          git add -- src/asteroid-interior.js tests/asteroid-interior.test.mjs tests/dynamic-scene.js tests/browser/asteroid-chamber-render.spec.mjs specs/asteroid-arena-legibility.md package.json package-lock.json ios/App/App.xcodeproj/project.pbxproj CHANGELOG.md releases/v1.27.203.md index.html
+          git diff --cached --check
+          git commit -m 'fix(stage3): enclosed mineral chamber and paired WebGL budget v1.27.203'
+          git push origin HEAD:refs/heads/feat/asteroid-arena-v127202
