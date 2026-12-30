@@ -1,0 +1,69 @@
+name: Refine continuous asteroid field
+on:
+  push:
+    branches: [feat/asteroid-field-impact-lighting]
+    paths: [.github/workflows/asteroid-field-continuity.yml]
+permissions:
+  contents: write
+concurrency:
+  group: asteroid-continuity-prepare
+  cancel-in-progress: true
+jobs:
+  prepare:
+    if: github.repository == 'trucco86/nova-wing-3d' && github.ref == 'refs/heads/feat/asteroid-field-impact-lighting'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run agent:context -- --mapa
+      - run: npm run release:prepare -- 1.27.200
+      - name: Refine asteroid stream and impact legibility
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('specs/asteroid-field-impact-lighting.md')
+          p.write_text(p.read_text() + '\n## Refinamento após inspeção visual\n- A captura do primeiro impacto revelou desaparecimento simultâneo das 60 rochas ao reciclar o lote. Reciclar individualmente a coordenada Z no mesmo buffer de instâncias, mantendo uma densidade contínua na faixa visível; reset restaura posições.\n- Superfícies facetadas com a geometria mineral já usada na caverna; abertura mais legível, impactos maiores e mais próximos, ainda fora da faixa jogável. Mantém 12 fragmentos e 60 instâncias.\n')
+          for filename, pairs in {"src/visuals.js":[["import { premiumWorldGrade } from './premium-world-grading.js';","import { premiumWorldGrade } from './premium-world-grading.js';\nimport { createAsteroidRockGeometry } from './asteroid-interior.js';"],["sceneryTheme === 'ice' ? '#82bace' : sceneryTheme === 'asteroids' ? '#6c6c6c' : '#293447'","sceneryTheme === 'ice' ? '#82bace' : sceneryTheme === 'asteroids' ? '#ad9e90' : '#293447'"],["        const geo =\n          sceneryTheme === 'ice' ? new T.ConeGeometry(9, 80, 5) : new T.IcosahedronGeometry(12, 1);","        const geo = sceneryTheme === 'ice' ? new T.ConeGeometry(9, 80, 5) : sceneryTheme === 'asteroids' ? createAsteroidRockGeometry().scale(12, 12, 12) : new T.IcosahedronGeometry(12, 1);\n        if (sceneryTheme === 'asteroids') {\n          mat.vertexColors = true;\n          mat.flatShading = true;\n        }"],["        field.name = 'premium-instanced-' + sceneryTheme + '-far-field';","        field.name = 'premium-instanced-' + sceneryTheme + '-far-field';\n        field.userData.asteroidStream = sceneryTheme === 'asteroids';\n        if (field.userData.asteroidStream) field.instanceMatrix.setUsage(T.DynamicDrawUsage);"],["          if (o.userData.fixedSky) continue;\n          if (o.userData.marsPremium)","          if (o.userData.fixedSky) continue;\n          if (o.userData.asteroidStream) {\n            if (sectorScenery.visible) {\n              // Recycle each instance in place. Moving the entire mesh to the\n              // far plane every 100 units used to empty the flight corridor.\n              const matrices = o.instanceMatrix.array;\n              for (let i = 0; i < o.count; i++) {\n                const index = i * 16 + 14;\n                let z = matrices[index] + speed * dt;\n                if (z > 100) z -= Math.ceil((z - 100) / 1320) * 1320;\n                matrices[index] = z;\n              }\n              o.instanceMatrix.needsUpdate = true;\n              o.rotation.z += dt * 0.025;\n            }\n            continue;\n          }\n          if (o.userData.marsPremium)"],["      stageClock = 0;\n      terrainMat.uniforms.travel.value = 0;","      stageClock = 0;\n      const asteroidStream = sectorScenery.getObjectByName('premium-instanced-asteroids-far-field');\n      if (asteroidStream) {\n        for (let i = 0; i < asteroidStream.count; i++) asteroidStream.instanceMatrix.array[i * 16 + 14] = i === 0 ? 0 : -i * 22;\n        asteroidStream.instanceMatrix.needsUpdate = true;\n        asteroidStream.rotation.z = 0;\n      }\n      terrainMat.uniforms.travel.value = 0;"]],"src/asteroid-interior.js":[["const separation = after < 0 ? 24 + 72 * (-after / 2.7) : 24 + Math.min(66, after * 20);","const separation = after < 0 ? 34 + 72 * (-after / 2.7) : 34 + Math.min(66, after * 20);"],["    color: '#948079',\n    metalness: 0.23,","    color: '#b6a69b',\n    emissive: '#5d493b',\n    emissiveIntensity: 0.14,\n    metalness: 0.23,"],["['#68505b', '#7b6269', '#584956', '#817273'][i % 4]","['#9a847b', '#b3a096', '#8b7a71', '#ada19a'][i % 4]"],["    const x = pose.side * 112;\n    const z = -315 - (pose.cycle % 2) * 65;","    const x = pose.side * 118;\n    const z = -250 - (pose.cycle % 2) * 45;"],["      impactTransform.scale.setScalar(12);","      impactTransform.scale.setScalar(17);"],["      impactTransform.scale.setScalar((1.4 + (i % 3) * 0.6) * (1 - pose.after / 2.3));","      impactTransform.scale.setScalar((2.1 + (i % 3) * 0.8) * (1 - pose.after / 2.3));"]],"tests/asteroid-field-impact.test.mjs":[["import { harness } from './harness.mjs';","import { harness } from './harness.mjs';\nimport { createWorld } from '../src/visuals.js';\nimport { SECTORS } from '../src/campaign.js';"],["assert.ok(asteroidImpactPose(1).separation > 24);","assert.ok(asteroidImpactPose(1).separation > 34);"],["assert.equal(contact.separation, 24);","assert.equal(contact.separation, 34);"],["assert.ok(asteroidImpactPose(3.5).separation > 24);","assert.ok(asteroidImpactPose(3.5).separation > 34);"]]}.items():
+              p = Path(filename)
+              s = p.read_text()
+              for old, new in pairs:
+                  assert s.count(old) == 1, (filename, old)
+                  s = s.replace(old, new)
+              p.write_text(s)
+          p = Path('tests/asteroid-field-impact.test.mjs')
+          p.write_text(p.read_text() + "\ntest('asteroid far field recycles individual rocks instead of clearing the entire view', () => {\n  const scene = new T.Scene();\n  const world = createWorld(scene, () => 0.5, true);\n  world.setSector(SECTORS[2], 2);\n  const field = scene.getObjectByName('premium-instanced-asteroids-far-field');\n  assert.ok(field?.isInstancedMesh);\n  const visibleCount = () => {\n    let count = 0;\n    for (let i = 0; i < field.count; i++) {\n      const z = field.position.z + field.instanceMatrix.array[i * 16 + 14];\n      if (z >= -750 && z <= -80) count++;\n    }\n    return count;\n  };\n  assert.ok(visibleCount() > 20);\n  for (let i = 0; i < 30; i++) {\n    world.update(0.5, 0.5 * i, 48, true, i * 0.5);\n    assert.ok(visibleCount() > 20, 'stream disappears when whole batch recycles');\n  }\n  assert.equal(field.count, 60);\n  world.reset();\n  assert.equal(field.instanceMatrix.array[14], 0);\n  assert.equal(field.instanceMatrix.array[30], -22);\n});\n")
+          p = Path('releases/v1.27.200.md')
+          p.write_text(p.read_text().replace('Versão em preparação. Descrever mudanças reais e limitações.', 'Asteroides: reciclagem contínua por instância, rochas facetadas e maior legibilidade dos impactos. Candidata sem homologação.'))
+          p = Path('CHANGELOG.md')
+          p.write_text(p.read_text().replace('## 1.27.200 — Candidata em preparação','## 1.27.200 — Continuidade do cinturão (candidata)',1).replace('Candidata não homologada; preencher entregas e evidências antes da publicação.', 'Asteroides: reciclagem individual e continuidade visual, impactos reforçados. Candidata não homologada.', 1))
+          PY
+      - run: npm run format
+      - run: npm run build
+      - run: node --test tests/asteroid-field-impact.test.mjs
+      - run: npm run validate
+      - run: git diff --check
+      - run: npx playwright install chromium
+      - run: npm run test:browser -- tests/browser/stage3-asteroid-impact.spec.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: asteroid-continuity-evidence
+          path: |
+            test-results/
+            playwright-report/
+            artifacts/
+      - name: Commit validated candidate
+        run: |
+          git config user.name nova-wing-ci
+          git config user.email nova-wing-ci@users.noreply.github.com
+          git add -- src/visuals.js src/asteroid-interior.js tests/asteroid-field-impact.test.mjs specs/asteroid-field-impact-lighting.md package.json package-lock.json ios/App/App.xcodeproj/project.pbxproj CHANGELOG.md releases/v1.27.200.md index.html
+          git diff --cached --check
+          git commit -m 'fix(stage3): continuous asteroid stream and brighter impacts v1.27.200'
+          git push origin HEAD:refs/heads/feat/asteroid-field-impact-lighting

@@ -7407,6 +7407,7 @@ export function createGame({
               : asteroidPilotHalf(pendingAsteroidTransform),
         });
         if (contact?.collided) asteroidImpact('course');
+        if (contact?.backgroundImpact) shake = Math.max(shake, 0.55);
         if (
           pendingAsteroidTransform !== null &&
           !asteroidInterior.course.overlaps(
@@ -7894,6 +7895,7 @@ export function createGame({
       orbitalLaunch: orbitalLaunchSequence.snapshot(),
       journey: { ...journey },
       asteroidInterior: asteroidInterior?.snapshot() ?? null,
+      asteroidBackdrop: sectorIndex === 2 ? world.asteroidBackdropState?.() : null,
       asteroidWallContacts,
       asteroidCourseContacts,
       asteroidHull: dynamicFlight
