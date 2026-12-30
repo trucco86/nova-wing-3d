@@ -36,6 +36,7 @@ let rendering = true,
 let lastRenderStats = null;
 let lastScene = null;
 let lastCamera = null;
+let lastWorldRenderer = null;
 let drawProfile = null;
 const game = createGame({
   autoLoop: false,
@@ -68,6 +69,7 @@ const game = createGame({
       if (realWorld) {
         lastScene = args[0];
         lastCamera = args[1];
+        lastWorldRenderer = renderer;
       }
       // Profile only an explicitly requested checkpoint, never every frame.
       // Actual renderBufferDirect counter deltas include instancing, material
@@ -223,6 +225,54 @@ window.fixture = {
     rendering = true;
     game.step(0);
     return { batches, stats: { ...lastRenderStats } };
+  },
+  asteroidChamberShell(enabled) {
+    const shell = lastScene?.getObjectByName('asteroid-arena-mineral-envelope');
+    if (!shell || !shell.parent.visible) throw new Error('QA asteroid chamber not visible');
+    shell.visible = enabled;
+    rendering = true;
+    game.step(0);
+    return { stats: { ...lastRenderStats } };
+  },
+  asteroidChamberRenderProbe() {
+    const gl = lastWorldRenderer?.getContext();
+    if (!gl) throw new Error('QA WebGL renderer not available');
+    const shell = lastScene?.getObjectByName('asteroid-arena-mineral-envelope');
+    if (!shell || !shell.parent.visible) throw new Error('QA asteroid chamber not visible');
+    const samples = { baseline: [], enclosed: [] };
+    const stats = {};
+    // One untimed frame per variant warms shaders, then interleave the states
+    // at identical simulation time; finish is QA-only and never ships.
+    for (const enabled of [false, true]) {
+      shell.visible = enabled;
+      rendering = true;
+      game.step(0);
+      gl.finish();
+    }
+    try {
+      for (let i = 0; i < 10; i++) {
+        for (const enabled of i % 2 ? [true, false] : [false, true]) {
+          const label = enabled ? 'enclosed' : 'baseline';
+          shell.visible = enabled;
+          gl.finish();
+          const start = performance.now();
+          game.step(0);
+          gl.finish();
+          samples[label].push(performance.now() - start);
+          stats[label] = { ...lastRenderStats };
+        }
+      }
+    } finally {
+      shell.visible = true;
+      game.step(0);
+    }
+    const quantile = (a, q) => [...a].sort((x, y) => x - y)[Math.ceil(a.length * q) - 1];
+    return {
+      samples,
+      stats,
+      baseline: { p50: quantile(samples.baseline, 0.5), p95: quantile(samples.baseline, 0.95) },
+      enclosed: { p50: quantile(samples.enclosed, 0.5), p95: quantile(samples.enclosed, 0.95) },
+    };
   },
   profileWorldDraws() {
     if (!lastScene) throw new Error('QA scene not rendered');

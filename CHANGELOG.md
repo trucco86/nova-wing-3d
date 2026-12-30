@@ -1,5 +1,9 @@
 # Histórico
 
+## 1.27.203 — Câmara fechada do asteroide (candidata)
+
+- Fechamento mineral da arena sem alteração de física, com comparação WebGL no mesmo checkpoint. Candidata não homologada.
+
 ## 1.27.202 — Câmara mineral do setor 03 (candidata)
 
 - Câmara com paredes de rocha, clareza mineral e dois lotes GPU; sem alterar física ou combate. Candidata não homologada.

@@ -340,6 +340,46 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
   }
   arenaMinerals.instanceMatrix.needsUpdate = true;
   arena.add(arenaMinerals);
+  // A continuous, low-poly mineral enclosure fills the gaps behind the
+  // irregular foreground rocks. Its inward-facing surface closes the view
+  // in every direction, including orbital cameras; never part of collision.
+  const shellGeometry = new T.IcosahedronGeometry(1, 2);
+  const shellPositions = shellGeometry.getAttribute('position');
+  const shellColors = new Float32Array(shellPositions.count * 3);
+  const low = new T.Color('#827970');
+  const high = new T.Color('#b8a99a');
+  const tint = new T.Color();
+  for (let i = 0; i < shellPositions.count; i++) {
+    const x = shellPositions.getX(i);
+    const y = shellPositions.getY(i);
+    const z = shellPositions.getZ(i);
+    const fracture = 1 + 0.06 * Math.sin(x * 11.7 + z * 6.1) * Math.cos(y * 9.3);
+    shellPositions.setXYZ(i, x * fracture * 190, y * fracture * 165, z * fracture * 490);
+    const band = 0.5 + 0.5 * Math.sin(y * 12 + x * 5 + z * 8);
+    tint.copy(low).lerp(high, band);
+    shellColors[i * 3] = tint.r;
+    shellColors[i * 3 + 1] = tint.g;
+    shellColors[i * 3 + 2] = tint.b;
+  }
+  shellPositions.needsUpdate = true;
+  shellGeometry.setAttribute('color', new T.BufferAttribute(shellColors, 3));
+  shellGeometry.computeVertexNormals();
+  shellGeometry.computeBoundingSphere();
+  const shellMaterial = new T.MeshStandardMaterial({
+    color: '#9b8d7f',
+    emissive: '#51483d',
+    emissiveIntensity: 0.38,
+    metalness: 0.03,
+    roughness: 1,
+    vertexColors: true,
+    flatShading: true,
+    side: T.BackSide,
+  });
+  const arenaShell = new T.Mesh(shellGeometry, shellMaterial);
+  arenaShell.name = 'asteroid-arena-mineral-envelope';
+  arenaShell.userData.visualOnly = true;
+  arenaShell.position.set(0, CENTER_Y, -180);
+  arena.add(arenaShell);
   scene.add(arena);
 
   let phase = 'inactive';
@@ -464,6 +504,7 @@ export function createAsteroidInterior(scene, { obstacles = false } = {}) {
         ...rings.flatMap((ring) => ring.children),
       ])
         if (mesh.isInstancedMesh) mesh.dispose();
+      shellMaterial.dispose();
       rockMaterial.dispose();
       veinMaterial.dispose();
       gateMaterial.dispose();
