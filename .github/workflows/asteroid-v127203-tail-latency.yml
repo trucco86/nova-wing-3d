@@ -1,0 +1,37 @@
+name: Asteroid v1.27.203 tail latency diagnostic
+on:
+  push:
+    branches: [qa/asteroid-v127203-tail-latency]
+    paths: [.github/workflows/asteroid-v127203-tail-latency.yml]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ea7da4bdd07d09ee454b7e08fcaa6fc4d40df7ec
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Repeat paired mobile rendering at exact candidate source
+        run: |
+          test "$(git rev-parse HEAD)" = "ea7da4bdd07d09ee454b7e08fcaa6fc4d40df7ec"
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('tests/dynamic-scene.js')
+          s = p.read_text()
+          a = s.index('  asteroidChamberRenderProbe() {')
+          b = s.index('  profileWorldDraws() {', a)
+          part = s[a:b]
+          old = 'for (let i = 0; i < 10; i++) {'
+          assert part.count(old) == 1
+          p.write_text(s[:a] + part.replace(old, 'for (let i = 0; i < 50; i++) {') + s[b:])
+          PY
+          npm run test:browser -- tests/browser/asteroid-chamber-render.spec.mjs --project=mobile --repeat-each=3 --workers=1
