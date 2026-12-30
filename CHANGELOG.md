@@ -1,5 +1,9 @@
 # Histórico
 
+## 1.27.201 — Candidata em preparação
+
+- Consolidação dos checkpoints orbitais, Rok, Marte e asteroides. Homologação humana pendente.
+
 ## 1.27.200 — Continuidade do cinturão (candidata)
 
 - Asteroides: reciclagem individual e continuidade visual, impactos reforçados. Candidata não homologada.
