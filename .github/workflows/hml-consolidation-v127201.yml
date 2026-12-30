@@ -1,14 +1,14 @@
-name: HML consolidation diagnostic
+name: HML consolidation candidate
 on:
   push:
     branches: [integration/hml-boss-orbit-asteroids-v127201]
     paths: [.github/workflows/hml-consolidation-v127201.yml]
 permissions:
-  contents: read
+  contents: write
 jobs:
   reconcile:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -18,7 +18,7 @@ jobs:
           node-version: '24'
       - run: npm ci
       - run: npm run agent:context -- --mapa
-      - name: Inspect three-way integration
+      - name: Reconcile pinned candidates
         shell: bash
         run: |
           mkdir -p /tmp/nova-integration
@@ -30,14 +30,81 @@ jobs:
             git merge-tree --write-tree HEAD "$sha" > "/tmp/nova-integration/$sha.txt" || true
             if ! git merge --no-edit --no-ff "$sha"; then
               git diff --name-only --diff-filter=U | tee "/tmp/nova-integration/$sha-conflicts.txt"
-              git merge --abort
-              exit 1
+              python - "$sha" <<'PY'
+          import subprocess, sys, re, json
+          def git(*args):
+              return subprocess.check_output(['git', *args], text=True)
+          def stage(path, n):
+              return git('show', f':{n}:{path}')
+          from pathlib import Path
+          allowed = {'.github/workflows/cloudflare-preview.yml','CHANGELOG.md','index.html','ios/App/App.xcodeproj/project.pbxproj','package-lock.json','package.json','releases/v1.27.192.md'}
+          conflicts = set(git('diff','--name-only','--diff-filter=U').splitlines())
+          assert conflicts <= allowed, conflicts - allowed
+          for p in sorted(conflicts):
+              ours, theirs = stage(p,2), stage(p,3)
+              if p == 'CHANGELOG.md':
+                  def sections(s):
+                      return {m.group(1): m.group(0).rstrip() for m in re.finditer(r'^## (\d+\.\d+\.\d+)[^\n]*\n.*?(?=^## |\Z)',s,re.M|re.S)}
+                  a,b=sections(ours),sections(theirs)
+                  for k in a.keys() & b.keys():
+                      assert a[k]==b[k], ('divergent changelog entry',k)
+                  a.update(b)
+                  out='# Histórico\n\n'+'\n\n'.join(a[k] for k in sorted(a,key=lambda v:tuple(map(int,v.split('.'))),reverse=True))+'\n'
+              elif p in ('package.json','package-lock.json'):
+                  def normalized(s):
+                      j=json.loads(s); j.pop('version',None)
+                      if p=='package-lock.json': j['packages'][''].pop('version',None)
+                      return j
+                  assert normalized(ours)==normalized(theirs), p
+                  out=ours
+              elif p.endswith('project.pbxproj'):
+                  def normalized(s):
+                      return re.sub(r'(MARKETING_VERSION|CURRENT_PROJECT_VERSION) = [^;]+;',r'\1 = VERSION;',s)
+                  assert normalized(ours)==normalized(theirs),p
+                  out=ours
+              elif p.endswith('cloudflare-preview.yml'):
+                  assert 'Verify QA laboratory on actual deployed URL' in ours and "wranglerVersion: '4.177.0'" in ours
+                  out=ours
+              elif p=='releases/v1.27.192.md':
+                  out=ours
+              else:
+                  out=ours # generated bundle rebuilt below
+              Path(p).write_text(out)
+              subprocess.check_call(['git','add','--',p])
+          PY
+              git diff --cached --check
+              git commit --no-edit
             fi
           done
+          npm ci
+          npm run release:prepare -- 1.27.201
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('releases/v1.27.201.md')
+          p.write_text(p.read_text().replace('Versão em preparação. Descrever mudanças reais e limitações.', 'Consolidação HML: checkpoints orbitais, voo livre de Rok, emergência de Marte e cinturão de asteroides. Homologação humana e isolamento do ranking pendentes.'))
+          p=Path('CHANGELOG.md')
+          p.write_text(p.read_text().replace('Candidata não homologada; preencher entregas e evidências antes da publicação.', 'Consolidação dos checkpoints orbitais, Rok, Marte e asteroides. Homologação humana pendente.',1))
+          PY
+          npm run format
+          npm run build
+          npm run validate
+          git diff --check
+          git add -- CHANGELOG.md package.json package-lock.json ios/App/App.xcodeproj/project.pbxproj index.html releases/v1.27.201.md
+          git commit -m 'release: consolidate HML candidate v1.27.201'
           git log --oneline -8
           git diff --stat 6b314099ee31f6f4514ee395f590ac7c02abf3ab HEAD
+      - run: npx playwright install chromium
+      - run: npm run validate -- --browser
+      - name: Push validated integration branch only
+        run: |
+          test "$GITHUB_REF" = refs/heads/integration/hml-boss-orbit-asteroids-v127201
+          git push origin HEAD:refs/heads/integration/hml-boss-orbit-asteroids-v127201
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: hml-integration-diagnostic
-          path: /tmp/nova-integration/
+          path: |
+            /tmp/nova-integration/
+            artifacts/
+            test-results/
+            playwright-report/
