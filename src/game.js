@@ -28,7 +28,12 @@ import { createCockpit } from './cockpit.js';
 import { createPilotRelay } from './pilot-relay.js';
 import { routeAt, createRouteRenderer } from './route.js';
 import { stagePerspectiveAt } from './stage-variety.js';
-import { chooseBossIntent, bossMeleeHit, bossMeleePose } from './boss-combat-ai.js';
+import {
+  chooseBossIntent,
+  bossMeleeHit,
+  bossMeleePose,
+  bossMeleeHardwareAvailable,
+} from './boss-combat-ai.js';
 import { createPilotPatternReader, adaptiveFighterRole } from './pilot-pattern.js';
 import { hostileShotHitsShip } from './hostile-hit.js';
 import { bossRadarPlan, renderBossRadar } from './boss-radar.js';
@@ -74,7 +79,11 @@ import { advanceOmegaRearResponse, chaseOmegaOffset } from './omega-hunt.js';
 import { ARRIVAL_SECONDS } from './destination-arrival.js';
 import { MARS_TOUCHDOWN_SECONDS } from './mars-descent.js';
 import { marsSandstormAt, createMarsDustCoating, setMarsDustCoating } from './mars-sandstorm.js';
-import { marsBossAltitudeConstraint } from './mars-boss-ground.js';
+import {
+  marsBossAltitudeConstraint,
+  marsBossBuriedCenterY,
+  marsBossEmergenceAt,
+} from './mars-boss-ground.js';
 import {
   warpExitAt,
   victoryDialogueAt,
@@ -881,6 +890,7 @@ export function createGame({
     lastFighterWave = null,
     bossMeleeResolved = false,
     bossIntent = null,
+    bossLastPhysicalKind = null,
     reactorGridSeconds = 0,
     reactorGridCompleted = false,
     reactorGridWave = 0,
@@ -1726,6 +1736,7 @@ export function createGame({
     lastRangedCycle = bossIntentCycle = -1;
     bossMeleeResolved = false;
     bossIntent = null;
+    bossLastPhysicalKind = null;
     bossCounterTime = 0;
     pilotPatternReader.reset();
     renderBossRadar(document, null);
@@ -2916,6 +2927,7 @@ export function createGame({
     lastRangedCycle = bossIntentCycle = -1;
     bossMeleeResolved = false;
     bossIntent = null;
+    bossLastPhysicalKind = null;
     reactorGridSeconds = 0;
     bossHp = bossCombat.max;
     // Preserve the already warmed GPU model; rebuilding on boss arrival
@@ -2926,6 +2938,7 @@ export function createGame({
       ? createDevastadorSabotageCore()
       : (preparedBoss ?? createBossModel(current(), sectorIndex, dynamicFlight));
     preparedBoss = null;
+    boss.userData.orbitalFlight = null;
     weakpointEvidence = newWeakpointEvidence(boss.userData.parts);
     bossHitPulse = 0;
     for (const e of enemies) dispose(e.o);
@@ -2935,6 +2948,12 @@ export function createGame({
     // Enter through the illuminated hangar of the mother ship in the distance.
     // No instant pop-in to the combat position.
     boss.position.set(0, dynamicFlight ? 57 : 10, dynamicFlight ? -680 : -230);
+    if (dynamicFlight && sectorIndex === 1) {
+      boss.userData.marsBuriedY = marsBossBuriedCenterY(boss);
+      boss.userData.marsEmergenceBursts = 0;
+      const start = marsBossEmergenceAt(0, { x: 0, y: 10, z: -230 }, boss.userData.marsBuriedY);
+      boss.position.set(start.x, start.y, start.z);
+    }
     if (dynamicFlight && sectorIndex === 5) {
       // Lower the *arena floor* into a glacial basin rather than moving the
       // enormous Colossus above the camera/reticle. Keep the 18-unit buffer
@@ -2947,7 +2966,7 @@ export function createGame({
       boss.position.y = europaBossArenaHeight(boss.position.y, boss.userData.europaMinimumCenterY);
     }
     if (dynamicFlight) {
-      world.showCarrierForBoss?.();
+      if (sectorIndex !== 1) world.showCarrierForBoss?.();
       // Only Europa opens a ground-based grand arena. Its forward crystals
       // and generic carrier must leave the boss firing/camera corridor.
       world.setEuropaBossArena?.(sectorIndex === 5, boss.userData.europaArenaFloorY);
@@ -3504,7 +3523,54 @@ export function createGame({
       ['qaLabPods', 'docked'],
     ])
       $(id).value = value;
-    if (scenario.encounter !== 'stage') {
+    if (scenario.encounter.startsWith('orbital-')) {
+      // QA-only checkpoint: the subboss has already been cleared.
+      // Seek through the real launch state machine; leave actual
+      // campaign spawns, pickups and player controls running.
+      elapsed = ORBITAL_LAUNCH.armAfterSeconds + 14;
+      subDone = true;
+      subbossClearedAt = elapsed - 8;
+      orbitalLaunchSequence.advance({
+        seconds: elapsed,
+        dt: 0.05,
+        boosting: false,
+        chargeBefore: 100,
+        chargeAfter: 100,
+      });
+      energy = 100;
+      if (scenario.encounter !== 'orbital-boost') {
+        elapsed += ORBITAL_LAUNCH.boostClimbSeconds;
+        orbitalLaunchSequence.advance({
+          seconds: elapsed,
+          dt: ORBITAL_LAUNCH.boostClimbSeconds,
+          boosting: true,
+          chargeBefore: 100,
+          chargeAfter: 0,
+        });
+        const coast =
+          scenario.encounter === 'orbital-patrol' ? ORBITAL_LAUNCH.atmosphericSeconds : 8.1;
+        elapsed += coast;
+        orbitalLaunchSequence.advance({
+          seconds: elapsed,
+          dt: coast,
+          boosting: false,
+          chargeBefore: 0,
+          chargeAfter: 0,
+        });
+        energy = Math.min(100, coast * 15);
+        player.position.y = Math.min(
+          scenario.encounter === 'orbital-patrol' ? 110 : 80,
+          verticalFlightLimit() - 2,
+        );
+        flightCamera.reset(player.position);
+        if (scenario.encounter === 'orbital-patrol') {
+          cityOrbitReadyAt = elapsed;
+          elapsed += 5.5;
+        }
+      }
+      spawnCd = 0.2;
+      ringCd = 0.6;
+    } else if (scenario.encounter !== 'stage') {
       if (scenario.sector === 0 && scenario.encounter !== 'subboss') {
         // Advance the genuine orbital state machine, never bypass the main campaign gate.
         orbitalLaunchSequence.advance({
@@ -3567,9 +3633,15 @@ export function createGame({
       'QA · SETOR ' +
       String(scenario.sector + 1).padStart(2, '0') +
       ' · ' +
-      { stage: 'FASE', subboss: 'SUBCHEFE', boss: 'CHEFE', tunnel: 'TÚNEL / GELO' }[
-        scenario.encounter
-      ] +
+      {
+        stage: 'FASE',
+        subboss: 'SUBCHEFE',
+        boss: 'CHEFE',
+        tunnel: 'TÚNEL / GELO',
+        'orbital-boost': 'SUPER BOOST',
+        'orbital-ascent': 'TRAVESSIA ATMOSFÉRICA',
+        'orbital-patrol': 'PATRULHA ORBITAL',
+      }[scenario.encounter] +
       ' · SEM RANK';
     return true;
   }
@@ -4123,7 +4195,25 @@ export function createGame({
     tunnelQaOption.value = 'tunnel';
     tunnelQaOption.textContent = 'TÚNEL DE GELO / RUPTURA DA PAREDE';
     $('developerEncounter').append(tunnelQaOption);
+    const orbitalQaOptions = [
+      ['orbital-boost', 'SUPER BOOST · APÓS SUBCHEFE'],
+      ['orbital-ascent', 'TRAVESSIA ATMOSFÉRICA'],
+      ['orbital-patrol', 'PATRULHA / COMBATE EM ÓRBITA'],
+    ].map(([value, label]) => {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      $('developerEncounter').append(option);
+      return option;
+    });
     const syncTunnelQaOption = () => {
+      const city = Number($('developerSector').value) === 0;
+      for (const option of orbitalQaOptions) {
+        option.hidden = !city;
+        option.disabled = !city;
+      }
+      if (!city && String($('developerEncounter').value ?? '').startsWith('orbital-'))
+        $('developerEncounter').value = 'stage';
       const europa = Number($('developerSector').value) === 5;
       tunnelQaOption.hidden = !europa;
       tunnelQaOption.disabled = !europa;
@@ -6192,8 +6282,10 @@ export function createGame({
             generators: boss.userData.parts.map((part) => part.hp > 0),
             pilotPattern: pilotPatternReader.snapshot(),
             previousKind: bossIntent?.kind ?? null,
+            previousPhysicalKind: bossLastPhysicalKind,
             flightCeiling: orbitalBossFlight ? verticalFlightLimit() : undefined,
           });
+          if (bossIntent.kind !== 'barrage') bossLastPhysicalKind = bossIntent.kind;
           bossIntentCycle = t.cycle;
           bossMeleeResolved = false;
         }
@@ -6206,7 +6298,10 @@ export function createGame({
         const approach = 1 - Math.pow(1 - Math.min(1, bossCombat.age / 3), 3);
         // Cinematic 3 s launch: boss exits the ship's central bay in the
         // background before following its existing tactic trajectory.
-        const launchPose = bossDepartureAt(bossCombat.age, t, approach);
+        const launchPose =
+          sectorIndex === 1 && bossCombat.age < 3
+            ? marsBossEmergenceAt(bossCombat.age, t, boss.userData.marsBuriedY)
+            : bossDepartureAt(bossCombat.age, t, approach);
         if (sectorIndex === 7) {
           boss.userData.omegaPursuit = chaseOmegaOffset(
             boss.userData.omegaPursuit ?? { x: 0, y: 0 },
@@ -6226,11 +6321,20 @@ export function createGame({
         const orbitalPose = orbitalBossFlight
           ? orbitalBossPosition(
               launchPose,
-              { x: tacticalX, y: tacticalY },
+              t,
               player.position,
               bossCombat.age,
+              boss.userData.orbitalFlight,
+              {
+                dt: hostileDt,
+                intent: bossIntent,
+                track: meleePose.track ?? 0,
+                horizontal: flightLimit(),
+                ceiling: verticalFlightLimit(),
+              },
             )
           : null;
+        if (orbitalPose) boss.userData.orbitalFlight = orbitalPose;
         boss.position.set(
           orbitalPose?.x ?? tacticalX,
           sectorIndex === 5
@@ -6238,6 +6342,27 @@ export function createGame({
             : (orbitalPose?.y ?? tacticalY),
           sectorIndex === 5 ? europaBossArenaDepth(launchPose.z) : launchPose.z + meleePose.lunge,
         );
+        // Two bounded, pooled soil bursts without gameplay damage.
+        if (sectorIndex === 1 && bossCombat.age < 3) {
+          const nextBurst = boss.userData.marsEmergenceBursts;
+          if (nextBurst < 2 && bossCombat.age >= (nextBurst === 0 ? 0.65 : 1.45)) {
+            boss.userData.marsEmergenceBursts++;
+            shake = Math.max(shake, nextBurst === 0 ? 0.45 : 0.65);
+            const surface = new T.Vector3(boss.position.x, -6, boss.position.z);
+            for (let i = 0; i < 18; i++) {
+              particles.push(
+                particlePool.spark(
+                  surface,
+                  0xc39265,
+                  rnd(-23, 23),
+                  rnd(4, 25),
+                  rnd(-23, 23),
+                  rnd(0.5, 1.1),
+                ),
+              );
+            }
+          }
+        }
         // Use the same center for both inverse world frame and final camera
         // presentation, even while Omega moves: Saturn/rings stay stationary.
         if (sectorIndex === 7) world.setOrbit(-orbitAngle, boss.position);
@@ -6267,8 +6392,11 @@ export function createGame({
           attackAge >= 2.72
         ) {
           bossMeleeResolved = true;
+          const generators = boss.userData.parts.map((p) => p.hp > 0);
+          const attackOperational = bossMeleeHardwareAvailable(bossIntent, generators);
           if (
-            !bossBatteryPlan(boss.userData.parts.map((p) => p.hp > 0)).suppressMelee &&
+            attackOperational &&
+            !bossBatteryPlan(generators).suppressMelee &&
             (bossIntent.kind !== 'reactor-vent' ||
               boss.userData.parts[bossIntent.ventSide < 0 ? 0 : 1]?.hp > 0) &&
             // A destroyed Hydra head immediately cancels its paired beam,
@@ -6285,15 +6413,18 @@ export function createGame({
             explode(player.position.clone(), 8, 0xff8060);
             cue('armorHit');
           } else {
-            const disarmed = boss.userData.parts.every((part) => part.hp === 0);
+            const disarmed =
+              !attackOperational || boss.userData.parts.every((part) => part.hp === 0);
             if (!disarmed) {
-              bossCounterTime = 4.5;
+              bossCounterTime = sectorIndex < 2 ? [4.5, 4, 3.5][combatPhase - 1] : 4.5;
               tacticEnergy = Math.min(3, tacticEnergy + 0.5);
             }
             message(
               disarmed
                 ? 'ARMAS DESTRUÍDAS · ATAQUE CANCELADO'
-                : 'ESQUIVA PERFEITA · CONTRA-ATAQUE 4s · DANO +35%',
+                : 'ESQUIVA PERFEITA · CONTRA-ATAQUE ' +
+                    Math.floor(bossCounterTime) +
+                    's · DANO +35%',
             );
           }
         }
@@ -6452,7 +6583,7 @@ export function createGame({
           tactics().state,
           bossIntent?.kind,
           melee,
-          sectorIndex === 5 ? bossIntent : null,
+          [0, 1, 5].includes(sectorIndex) ? bossIntent : null,
           europaTarget,
         );
       }
@@ -7276,6 +7407,7 @@ export function createGame({
               : asteroidPilotHalf(pendingAsteroidTransform),
         });
         if (contact?.collided) asteroidImpact('course');
+        if (contact?.backgroundImpact) shake = Math.max(shake, 0.55);
         if (
           pendingAsteroidTransform !== null &&
           !asteroidInterior.course.overlaps(
@@ -7763,6 +7895,7 @@ export function createGame({
       orbitalLaunch: orbitalLaunchSequence.snapshot(),
       journey: { ...journey },
       asteroidInterior: asteroidInterior?.snapshot() ?? null,
+      asteroidBackdrop: sectorIndex === 2 ? world.asteroidBackdropState?.() : null,
       asteroidWallContacts,
       asteroidCourseContacts,
       asteroidHull: dynamicFlight
@@ -7921,6 +8054,7 @@ export function createGame({
       bossModelId: boss?.uuid ?? null,
       preparedBossModelId: preparedBoss?.uuid ?? null,
       bossAge: bossCombat?.age ?? 0,
+      bossY: boss?.position.y ?? null,
       bossZ: boss?.position.z ?? null,
       coreOpen: bossCombat?.coreOpen ?? false,
       collapseTime,

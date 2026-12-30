@@ -1,0 +1,96 @@
+name: Prepare QA orbital checkpoints
+on:
+  push:
+    branches: [feat/qa-orbital-checkpoints]
+    paths: [.github/workflows/qa-orbital-checkpoints.yml]
+permissions:
+  contents: write
+concurrency:
+  group: qa-orbital-checkpoints
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'trucco86/nova-wing-3d' && github.ref == 'refs/heads/feat/qa-orbital-checkpoints'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Prepare isolated camera correction
+        run: |
+          npm run agent:context -- --mapa
+          npm run release:prepare -- 1.27.196
+          python3 - <<'PY'
+          from pathlib import Path
+          def replace_once(path, old, new):
+              p = Path(path)
+              s = p.read_text()
+              assert s.count(old) == 1, (path, old)
+              p.write_text(s.replace(old, new))
+          p = Path('specs/qa-orbital-checkpoints.md')
+          p.write_text(p.read_text() + '\n- Camera: initialize chase rig at the final checkpoint altitude before the first playable frame, including restart. Preserve normal campaign smoothing. Verify immediate camera offset and desktop/mobile captures; review ship visibility and controls before merge.\n')
+          p = 'tests/qa-orbital-checkpoints.test.mjs'
+          replace_once(p, "    assert.equal(snap.boss, false);", """    assert.equal(snap.boss, false);
+              if (phase !== 'boost') {
+                assert.ok(Math.abs(snap.camera.y - snap.player.y) < 20, 'camera must start at checkpoint altitude');
+              }""")
+          PY
+      - name: Reproduce regression before fixing
+        run: |
+          set +e
+          node --test tests/qa-orbital-checkpoints.test.mjs > /tmp/orbital-before.log 2>&1
+          result=$?
+          cat /tmp/orbital-before.log
+          test "$result" -ne 0 && grep -q 'camera must start at checkpoint altitude' /tmp/orbital-before.log
+      - name: Synchronize camera only at checkpoint seek
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('src/game.js')
+          s = p.read_text()
+          old = "          verticalFlightLimit() - 2,\n        );\n        if (scenario.encounter === 'orbital-patrol') {"
+          new = "          verticalFlightLimit() - 2,\n        );\n        flightCamera.reset(player.position);\n        if (scenario.encounter === 'orbital-patrol') {"
+          assert s.count(old) == 1
+          p.write_text(s.replace(old, new))
+          p = Path('tests/browser/qa-orbital-checkpoints.spec.mjs')
+          s = p.read_text()
+          old = "    await page.screenshot({ path: info.outputPath(entry + '-' + info.project.name + '.png') });"
+          assert s.count(old) == 1
+          p.write_text(s.replace(old, old + "\n    await page.waitForTimeout(3000);\n    await page.screenshot({ path: info.outputPath(entry + '-' + info.project.name + '-after-3s.png') });"))
+          PY
+          cat > releases/v1.27.196.md <<'EOF'
+          ## Nova Wing 3D v1.27.196
+
+          - Sincroniza câmera na entrada direta dos checkpoints orbitais QA.
+          - Preserva voo normal, ranking e saves; requer revisão visual e CI FULL.
+          EOF
+      - run: npm run format
+      - run: npm run build
+      - run: node --test tests/qa-orbital-checkpoints.test.mjs
+      - run: npm run validate
+      - run: git diff --check
+      - run: npx playwright install chromium
+      - run: npm run test:browser -- tests/browser/qa-orbital-checkpoints.spec.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: qa-orbital-camera-evidence
+          path: |
+            artifacts/
+            test-results/
+            playwright-report/
+      - name: Commit candidate only after validation
+        run: |
+          git add -u
+          git add releases/v1.27.196.md
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'fix(qa): synchronize orbital checkpoint camera v1.27.196'
+          git push origin HEAD:refs/heads/feat/qa-orbital-checkpoints

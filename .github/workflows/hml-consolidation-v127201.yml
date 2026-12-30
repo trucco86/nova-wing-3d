@@ -1,0 +1,171 @@
+name: HML consolidation candidate
+on:
+  push:
+    branches: [integration/hml-boss-orbit-asteroids-v127201]
+    paths: [.github/workflows/hml-consolidation-v127201.yml]
+permissions:
+  contents: write
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run agent:context -- --mapa
+      - name: Reconcile pinned candidates
+        shell: bash
+        run: |
+          mkdir -p /tmp/nova-integration
+          git config user.name nova-wing-ci
+          git config user.email nova-wing-ci@users.noreply.github.com
+          git merge-base --is-ancestor 6b314099ee31f6f4514ee395f590ac7c02abf3ab HEAD
+          for sha in ab1768727f8e6f1b659618c2b0faf44895619b94 0dcb0130d8a3a81e2783ebf534b5017a9cd5446e b190fa9b213a71038bb0edb60f4ae1a530a08ee3 42187d3d64b4782014afc146c5bb1ef3ece1edc0; do
+            git cat-file -e "$sha^{commit}"
+            git merge-tree --write-tree HEAD "$sha" > "/tmp/nova-integration/$sha.txt" || true
+            if ! git merge --no-edit --no-ff "$sha"; then
+              git diff --name-only --diff-filter=U | tee "/tmp/nova-integration/$sha-conflicts.txt"
+              python - "$sha" <<'PY'
+          import subprocess, sys, re, json
+          def git(*args):
+              return subprocess.check_output(['git', *args], text=True)
+          def stage(path, n):
+              return git('show', f':{n}:{path}')
+          from pathlib import Path
+          allowed = {'.github/workflows/cloudflare-preview.yml','CHANGELOG.md','index.html','ios/App/App.xcodeproj/project.pbxproj','package-lock.json','package.json','releases/v1.27.192.md'}
+          conflicts = set(git('diff','--name-only','--diff-filter=U').splitlines())
+          assert conflicts <= allowed, conflicts - allowed
+          for p in sorted(conflicts):
+              ours, theirs = stage(p,2), stage(p,3)
+              if p == 'CHANGELOG.md':
+                  def sections(s):
+                      return {m.group(1): m.group(0).rstrip() for m in re.finditer(r'^## (\d+\.\d+\.\d+)[^\n]*\n.*?(?=^## |\Z)',s,re.M|re.S)}
+                  a,b=sections(ours),sections(theirs)
+                  for k in a.keys() & b.keys():
+                      assert a[k]==b[k], ('divergent changelog entry',k)
+                  a.update(b)
+                  out='# Histórico\n\n'+'\n\n'.join(a[k] for k in sorted(a,key=lambda v:tuple(map(int,v.split('.'))),reverse=True))+'\n'
+              elif p in ('package.json','package-lock.json'):
+                  def normalized(s):
+                      j=json.loads(s); j.pop('version',None)
+                      if p=='package-lock.json': j['packages'][''].pop('version',None)
+                      return j
+                  assert normalized(ours)==normalized(theirs), p
+                  out=ours
+              elif p.endswith('project.pbxproj'):
+                  def normalized(s):
+                      return re.sub(r'(MARKETING_VERSION|CURRENT_PROJECT_VERSION) = [^;]+;',r'\1 = VERSION;',s)
+                  assert normalized(ours)==normalized(theirs),p
+                  out=ours
+              elif p.endswith('cloudflare-preview.yml'):
+                  assert 'Verify QA laboratory on actual deployed URL' in ours and "wranglerVersion: '4.177.0'" in ours
+                  out=ours
+              elif p=='releases/v1.27.192.md':
+                  out=ours
+              else:
+                  out=ours # generated bundle rebuilt below
+              Path(p).write_text(out)
+              subprocess.check_call(['git','add','--',p])
+          PY
+              git diff --cached --check
+              git commit --no-edit
+            fi
+          done
+          npm ci
+          npm run release:prepare -- 1.27.201
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('releases/v1.27.201.md')
+          p.write_text(p.read_text().replace('Versão em preparação. Descrever mudanças reais e limitações.', 'Consolidação HML: checkpoints orbitais, voo livre de Rok, emergência de Marte e cinturão de asteroides. Homologação humana e isolamento do ranking pendentes.'))
+          p=Path('CHANGELOG.md')
+          p.write_text(p.read_text().replace('Candidata não homologada; preencher entregas e evidências antes da publicação.', 'Consolidação dos checkpoints orbitais, Rok, Marte e asteroides. Homologação humana pendente.',1))
+          PY
+          npm run format
+          npm run build
+          npm run validate
+          git diff --check
+          git add -- CHANGELOG.md package.json package-lock.json ios/App/App.xcodeproj/project.pbxproj index.html releases/v1.27.201.md
+          git commit -m 'release: consolidate HML candidate v1.27.201'
+          git log --oneline -8
+          git diff --stat 6b314099ee31f6f4514ee395f590ac7c02abf3ab HEAD
+      - name: Package exact candidate for independent browser shards
+        run: |
+          git bundle create /tmp/nova-candidate.bundle HEAD
+          git rev-parse HEAD > /tmp/nova-candidate.sha
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: consolidated-candidate
+          path: |
+            /tmp/nova-candidate.bundle
+            /tmp/nova-candidate.sha
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: hml-integration-diagnostic
+          path: |
+            /tmp/nova-integration/
+            artifacts/
+            test-results/
+            playwright-report/
+  browser-shard:
+    needs: reconcile
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: consolidated-candidate
+          path: /tmp/candidate
+      - run: |
+          git fetch /tmp/candidate/nova-candidate.bundle HEAD
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$(cat /tmp/candidate/nova-candidate.sha)"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: npm run build:check
+      - run: npm run build
+      - run: npm run test:browser -- --shard="${{ matrix.shard }}/6"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: integration-browser-${{ matrix.shard }}
+          path: |
+            artifacts/
+            test-results/
+            playwright-report/
+  push-candidate:
+    needs: [reconcile, browser-shard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: consolidated-candidate
+          path: /tmp/candidate
+      - run: |
+          test "$GITHUB_REF" = refs/heads/integration/hml-boss-orbit-asteroids-v127201
+          git fetch /tmp/candidate/nova-candidate.bundle HEAD
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$(cat /tmp/candidate/nova-candidate.sha)"
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          git push origin HEAD:refs/heads/integration/hml-boss-orbit-asteroids-v127201
