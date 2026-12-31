@@ -65,7 +65,9 @@ for (const command of commands) {
     // Four software-rendered WebGL shards can exceed 12 minutes while still
     // passing real assertions. Let Playwright finish; the job retains a
     // separate 25-minute hard ceiling and still fails on every test error.
-    timeout: command === 'test:browser' ? 1200000 : 180000,
+    // The full Node suite can exceed three minutes on shared CI runners.
+    // Keep a finite ceiling and preserve all assertions and exit codes.
+    timeout: command === 'test:browser' ? 1200000 : command === 'test' ? 600000 : 180000,
   });
   const output = (r.stdout ?? '') + (r.stderr ?? '');
   writeFileSync(`artifacts/${command.replaceAll(':', '-')}.log`, output);
