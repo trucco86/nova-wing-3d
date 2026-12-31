@@ -60,7 +60,45 @@ test('Rok intercepts orbital flight and telegraphs a dodgeable attack at the cei
   }
   expect(dodged.bossIntent.targetY).toBe(incoming.player.y);
   expect(dodged.player.y).toBeLessThan(incoming.player.y - 15);
+  const center = (state, axis) =>
+    state.bossTargets.reduce((total, target) => total + target.position[axis], 0) / 2;
+  expect(Math.abs(center(dodged, 1) - center(incoming, 1))).toBeLessThan(15);
+  expect(Math.abs(center(dodged, 1) - dodged.player.y)).toBeGreaterThan(15);
   await expect(page.locator('#radarGuide')).toHaveAttribute('data-danger', 'false');
   await page.screenshot({ path: info.outputPath('rok-escaped-telegraph.png') });
+  let flanked;
+  if (mobile) {
+    const stick = await page.locator('#stick').boundingBox();
+    expect(stick).not.toBeNull();
+    const cdp = await page.context().newCDPSession(page);
+    const point = { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2, id: 1 };
+    try {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ ...point, x: stick.x + stick.width * 0.1 }],
+      });
+      flanked = await advance(1.1);
+    } finally {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+    }
+  } else {
+    await page.keyboard.down('ArrowLeft');
+    flanked = await advance(1.1);
+    await page.keyboard.up('ArrowLeft');
+  }
+  expect(flanked.player.x).toBeLessThan(dodged.player.x - 15);
+  expect(Math.abs(center(flanked, 0) - center(dodged, 0))).toBeLessThan(15);
+  expect(Math.abs(center(flanked, 0) - flanked.player.x)).toBeGreaterThan(15);
+  await page.screenshot({ path: info.outputPath('rok-free-flank.png') });
+  await info.attach('orbit-free-flight', {
+    body: JSON.stringify({
+      incoming: { player: incoming.player, center: [center(incoming, 0), center(incoming, 1)] },
+      dodged: { player: dodged.player, center: [center(dodged, 0), center(dodged, 1)] },
+      flanked: { player: flanked.player, center: [center(flanked, 0), center(flanked, 1)] },
+    }),
+    contentType: 'application/json',
+  });
   expect(errors).toEqual([]);
 });

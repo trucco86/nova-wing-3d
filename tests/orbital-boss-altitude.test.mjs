@@ -5,26 +5,37 @@ import { harness } from './harness.mjs';
 import { bossMeleeHit } from '../src/boss-combat-ai.js';
 
 const launch = { x: 0, y: 57 };
-test('orbital boss starts at hangar and arrives in front of pilot', () => {
-  const player = { x: 25, y: 184 };
-  assert.deepEqual(orbitalBossPosition(launch, { x: 0, y: 10 }, player, 0), launch);
-  assert.deepEqual(orbitalBossPosition(launch, { x: 0, y: 10 }, player, 3), player);
-});
-test('orbital boss stays in pilot corridor at all flight altitudes', () => {
+const approach = { x: 0, y: 10, state: 'approach' };
+test('orbital boss starts at hangar and arrives in front of pilot at all initial altitudes', () => {
   for (const y of [0, 92, 184])
-    for (const x of [-29, 0, 29]) {
-      const pose = orbitalBossPosition(launch, { x: -100, y: -100 }, { x, y }, 4);
-      assert.ok(Math.abs(pose.x - x) <= 12);
-      assert.ok(Math.abs(pose.y - y) <= 8);
+    for (const x of [-72, 0, 72]) {
+      const player = { x, y };
+      const start = orbitalBossPosition(launch, approach, player, 0);
+      assert.deepEqual({ x: start.x, y: start.y }, launch);
+      const end = orbitalBossPosition(launch, approach, player, 3);
+      assert.deepEqual({ x: end.x, y: end.y }, player);
     }
 });
-test('orbital boss retains bounded tactical movement without altitude lag', () => {
-  assert.deepEqual(orbitalBossPosition(launch, { x: 5, y: 14 }, { x: 20, y: 184 }, 4), {
-    x: 25,
-    y: 188,
-  });
+test('committed Rok attacks are independent of instant pilot movement', () => {
+  const before = orbitalBossPosition(launch, approach, { x: 20, y: 100 }, 3);
+  const intent = { targetX: 20, targetY: 100 };
+  const pose = { x: 5, y: 14, state: 'attack' };
+  const opts = { intent, track: 0.2, dt: 0.1 };
+  const a = orbitalBossPosition(launch, pose, { x: -72, y: 0 }, 10, before, opts);
+  const b = orbitalBossPosition(launch, pose, { x: 72, y: 184 }, 10, before, opts);
+  assert.deepEqual(a, b);
+  assert.deepEqual(a.anchor, before.anchor);
 });
-
+test('maneuver preserves a broad free corridor and pursues remote pilots with finite speed', () => {
+  const before = orbitalBossPosition(launch, approach, { x: 0, y: 90 }, 3);
+  const maneuver = { x: 0, y: 10, state: 'maneuver' };
+  const nearby = orbitalBossPosition(launch, maneuver, { x: 25, y: 120 }, 15, before, { dt: 0.1 });
+  assert.deepEqual(nearby.anchor, before.anchor);
+  const remote = orbitalBossPosition(launch, maneuver, { x: 72, y: 184 }, 15, before, { dt: 0.1 });
+  assert.ok(remote.anchor.x > 0 && remote.anchor.x <= 3.2);
+  assert.ok(remote.anchor.y > 90 && remote.anchor.y <= 93.8);
+  assert.ok(Math.abs(remote.x - 72) > 50);
+});
 test('Rok intercepts the pilot at the flight ceiling and latches a dodgeable attack there', (t) => {
   const h = harness({ hostname: 'dev.nova-wing-preview.pages.dev' });
   t.after(() => h.close());
@@ -56,4 +67,13 @@ test('Rok intercepts the pilot at the flight ceiling and latches a dodgeable att
   assert.equal(dodged.bossIntent.targetY, incoming.player.y, 'attack remains latched');
   assert.equal(bossMeleeHit(dodged.bossIntent, dodged.player), false);
   assert.ok(dodged.player.y < incoming.player.y - 15);
+});
+
+test('Rok emergence does not copy pilot movement during the first three seconds', () => {
+  const initial = orbitalBossPosition(launch, approach, { x: 0, y: 90 }, 0);
+  for (const age of [0.5, 1.5, 2.9]) {
+    const a = orbitalBossPosition(launch, approach, { x: -60, y: 20 }, age, initial, { dt: 0.1 });
+    const b = orbitalBossPosition(launch, approach, { x: 60, y: 160 }, age, initial, { dt: 0.1 });
+    assert.deepEqual(a, b, 'emergence copies pilot movement');
+  }
 });

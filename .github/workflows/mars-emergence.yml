@@ -1,0 +1,71 @@
+name: Prepare Mars emergence candidate
+on:
+  push:
+    branches: [feat/mars-burrowing-boss-design]
+    paths: [.github/workflows/mars-emergence.yml]
+permissions:
+  contents: write
+concurrency:
+  group: mars-emergence-prepare
+  cancel-in-progress: true
+jobs:
+  prepare:
+    if: github.repository == 'trucco86/nova-wing-3d' && github.ref == 'refs/heads/feat/mars-burrowing-boss-design'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run agent:context -- --mapa
+      - run: npm run release:prepare -- 1.27.198
+      - name: Prepare isolated Mars implementation
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('src/game.js')
+          s = p.read_text()
+          for old, new in [["import { marsBossAltitudeConstraint } from './mars-boss-ground.js';","import { marsBossAltitudeConstraint, marsBossBuriedCenterY, marsBossEmergenceAt } from './mars-boss-ground.js';"],["    boss.position.set(0, dynamicFlight ? 57 : 10, dynamicFlight ? -680 : -230);","    boss.position.set(0, dynamicFlight ? 57 : 10, dynamicFlight ? -680 : -230);\n    if (dynamicFlight && sectorIndex === 1) {\n      boss.userData.marsBuriedY = marsBossBuriedCenterY(boss);\n      boss.userData.marsEmergenceBursts = 0;\n      const start = marsBossEmergenceAt(0, { x: 0, y: 10, z: -230 }, boss.userData.marsBuriedY);\n      boss.position.set(start.x, start.y, start.z);\n    }"],["      world.showCarrierForBoss?.();\n      // Only Europa","      if (sectorIndex !== 1) world.showCarrierForBoss?.();\n      // Only Europa"],["        const launchPose = bossDepartureAt(bossCombat.age, t, approach);","        const launchPose = sectorIndex === 1 && bossCombat.age < 3\n          ? marsBossEmergenceAt(bossCombat.age, t, boss.userData.marsBuriedY)\n          : bossDepartureAt(bossCombat.age, t, approach);"],["        // Use the same center for both inverse world frame and final camera","        // Two bounded, pooled soil bursts without gameplay damage.\n        if (sectorIndex === 1 && bossCombat.age < 3) {\n          const nextBurst = boss.userData.marsEmergenceBursts;\n          if (nextBurst < 2 && bossCombat.age >= (nextBurst === 0 ? 0.65 : 1.45)) {\n            boss.userData.marsEmergenceBursts++;\n            shake = Math.max(shake, nextBurst === 0 ? 0.45 : 0.65);\n            const surface = new T.Vector3(boss.position.x, -6, boss.position.z);\n            for (let i = 0; i < 18; i++) {\n              particles.push(particlePool.spark(surface, 0xc39265, rnd(-23, 23), rnd(4, 25), rnd(-23, 23), rnd(0.5, 1.1)));\n            }\n          }\n        }\n        // Use the same center for both inverse world frame and final camera"],["      bossZ: boss?.position.z ?? null,","      bossY: boss?.position.y ?? null,\n      bossZ: boss?.position.z ?? null,"]]:
+              assert s.count(old) == 1, old
+              s = s.replace(old, new)
+          p.write_text(s)
+          p = Path('src/mars-boss-ground.js')
+          p.write_text(p.read_text() + "\nexport function marsBossBuriedCenterY(boss, groundY = -8) {\n  boss.updateMatrixWorld(true);\n  const box = new T.Box3().setFromObject(boss);\n  if (box.isEmpty()) throw new Error('Mars boss has no geometry');\n  return groundY - (box.max.y - boss.position.y) - 4;\n}\n\n// Emerge beneath the arena, not through the carrier. End position matches\n// the normal combat path at three seconds, with no pilot coupling.\nexport function marsBossEmergenceAt(age, tactics, buriedY) {\n  const t = Math.max(0, Math.min(1, age / 3));\n  const rise = t * t * (3 - 2 * t);\n  return {\n    x: tactics.x * rise,\n    y: buriedY + (tactics.y - buriedY) * rise,\n    z: -300 + (tactics.z + 300) * rise,\n  };\n}\n")
+          Path('tests/mars-emergence.test.mjs').write_text("import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport * as T from 'three';\nimport { marsBossBuriedCenterY, marsBossEmergenceAt } from '../src/mars-boss-ground.js';\nimport { bossDepartureAt } from '../src/boss-departure.js';\nimport { harness } from './harness.mjs';\n\ntest('Mars emerges from below the entire silhouette to the existing combat path', () => {\n  const boss = new T.Group();\n  boss.add(new T.Mesh(new T.BoxGeometry(12, 42, 16)));\n  const initial = marsBossBuriedCenterY(boss);\n  const tactics = { x: 15, y: 10, z: -180 };\n  const start = marsBossEmergenceAt(0, tactics, initial);\n  boss.position.y = start.y;\n  boss.updateMatrixWorld(true);\n  assert.ok(new T.Box3().setFromObject(boss).max.y < -8);\n  let prior = start.y;\n  for (const age of [0.3, 1, 1.5, 2, 2.9, 3]) {\n    const pose = marsBossEmergenceAt(age, tactics, initial);\n    assert.ok(pose.y > prior);\n    prior = pose.y;\n  }\n  const end = bossDepartureAt(3, tactics, 1);\n  assert.deepEqual(marsBossEmergenceAt(3, tactics, initial), { x: end.x, y: end.y, z: end.z });\n});\n\ntest('Mars QA boss starts below terrain and emerges while the pilot moves', (t) => {\n  const h = harness({ hostname: 'dev.nova-wing-preview.pages.dev' });\n  t.after(() => h.close());\n  assert.equal(h.game.startDeveloperScenario(1, 'boss'), true);\n  const start = h.game.snapshot();\n  assert.ok(start.bossY < -8);\n  assert.ok(start.bossTargets.every((target) => target.position[1] < -8));\n  h.key('ArrowRight');\n  for (let i = 0; i < 15; i++) h.advance(0.1);\n  h.key('ArrowRight', false);\n  const middle = h.game.snapshot();\n  assert.ok(middle.bossY > start.bossY);\n  assert.ok(middle.player.x > start.player.x + 10);\n  for (let i = 0; i < 20; i++) h.advance(0.1);\n  const end = h.game.snapshot();\n  assert.ok(end.bossAge >= 3);\n  assert.ok(end.bossY > -8);\n});\n")
+          Path('tests/browser/stage2-mars-emergence.spec.mjs').write_text("import { test, expect } from '@playwright/test';\ntest('Mars emerges through the terrain without tethering the pilot', async ({ page }, info) => {\n  test.setTimeout(120000);\n  const errors = [];\n  page.on('pageerror', (error) => errors.push(error.message));\n  await page.goto('/__dynamic.html?sector=1&qaBoss=1&seed=42');\n  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');\n  const advance = (seconds) => page.evaluate((duration) => {\n    const { game, advance } = window.fixture;\n    for (let i = 0; i < duration - 1e-8; i += 0.1) {\n      game.collect('shield');\n      advance(Math.min(0.1, duration - i), { renderAfter: false });\n    }\n    advance(0);\n    return game.snapshot();\n  }, seconds);\n  const start = await advance(0.1);\n  expect(start.bossY).toBeLessThan(-8);\n  await page.screenshot({ path: info.outputPath('mars-buried.png') });\n  await page.keyboard.down('ArrowRight');\n  const emerging = await advance(1.4);\n  await page.keyboard.up('ArrowRight');\n  expect(emerging.bossY).toBeGreaterThan(start.bossY);\n  expect(emerging.player.x).toBeGreaterThan(start.player.x + 10);\n  await page.screenshot({ path: info.outputPath('mars-emerging.png') });\n  const end = await advance(1.7);\n  expect(end.bossAge).toBeGreaterThanOrEqual(3);\n  expect(end.bossY).toBeGreaterThan(-8);\n  await page.screenshot({ path: info.outputPath('mars-emerged.png') });\n  expect(errors).toEqual([]);\n});\n")
+          p = Path('specs/mars-burrowing-boss.md')
+          s = p.read_text().replace('Status: proposta para implementação isolada após fechamento do Rok. Não altera gameplay nesta etapa.', 'Status: primeira candidata isolada, entrada subterrânea; modelo segmentado e novos ataques continuam pendentes.')
+          p.write_text(s + '\n## Incremento 1\n- Chefe atual integralmente enterrado no frame inicial; trajetória em 3 s converge para posição tática existente, sem nave-mãe. Duas rajadas limitadas de areia reaproveitam pool e tremor apenas visual. Proteção de introdução e comandos preservados.\n')
+          p = Path('releases/v1.27.198.md')
+          p.write_text(p.read_text().replace('Versão em preparação. Descrever mudanças reais e limitações.', 'Marte: emergência subterrânea, partículas de solo reutilizadas e tremor visual. Modelo e ataques novos pendentes.'))
+          p = Path('CHANGELOG.md')
+          p.write_text(p.read_text().replace('## 1.27.198 — Candidata em preparação','## 1.27.198 — Emergência subterrânea (candidata)',1).replace('Candidata não homologada; preencher entregas e evidências antes da publicação.', 'Marte: emergência subterrânea, tremor e solo. Candidata não homologada.', 1))
+          PY
+      - run: npm run format
+      - run: npm run build
+      - run: node --test tests/mars-emergence.test.mjs
+      - run: npm run validate
+      - run: git diff --check
+      - run: npx playwright install chromium
+      - run: npm run test:browser -- tests/browser/stage2-mars-emergence.spec.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: mars-emergence-evidence
+          path: |
+            test-results/
+            playwright-report/
+            artifacts/
+      - name: Commit validated candidate
+        run: |
+          git config user.name nova-wing-ci
+          git config user.email nova-wing-ci@users.noreply.github.com
+          git add -- src/game.js src/mars-boss-ground.js tests/mars-emergence.test.mjs tests/browser/stage2-mars-emergence.spec.mjs specs/mars-burrowing-boss.md package.json package-lock.json ios/App/App.xcodeproj/project.pbxproj CHANGELOG.md releases/v1.27.198.md index.html
+          git diff --cached --check
+          git commit -m 'feat(gameplay): Mars subterranean emergence v1.27.198'
+          git push origin HEAD:refs/heads/feat/mars-burrowing-boss-design

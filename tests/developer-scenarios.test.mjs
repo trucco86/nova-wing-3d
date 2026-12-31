@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { harness } from './harness.mjs';
 
-test('DEV QA jumps to a sector boss without saving or posting ranking events', (t) => {
+test('published HML QA jumps to a sector boss without saving or posting ranking events', (t) => {
   let started = 0;
   let finished = 0;
   let writes = 0;
@@ -16,13 +16,14 @@ test('DEV QA jumps to a sector boss without saving or posting ranking events', (
     },
   };
   const h = harness({
-    hostname: 'dev.nova-wing-preview.pages.dev',
+    hostname: 'hml.nova-wing-preview.pages.dev',
     storage,
     spawnEncounters: false,
     onStageStarted: () => started++,
     onStageFinished: () => finished++,
   });
   t.after(() => h.close());
+  assert.equal(h.elements.get('menuQA').hidden, false);
   assert.equal(h.elements.get('developerPanel').hidden, false);
   assert.equal(h.game.snapshot().developerAvailable, true);
   h.elements.get('developerSector').value = '9';
@@ -91,8 +92,8 @@ test('Europa QA tunnel can be launched and restarted without changing campaign s
   );
 });
 
-test('public and HML hosts refuse QA navigation, including direct API calls', (t) => {
-  const h = harness({ hostname: 'hml.nova-wing-preview.pages.dev' });
+test('production hosts refuse QA navigation, including direct API calls', (t) => {
+  const h = harness({ hostname: 'trucco86.github.io' });
   t.after(() => h.close());
   assert.equal(h.elements.get('developerPanel').hidden, true);
   assert.equal(h.game.startDeveloperScenario(4, 'boss'), false);

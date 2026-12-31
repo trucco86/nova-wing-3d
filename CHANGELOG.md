@@ -1,5 +1,53 @@
 # Histórico
 
+## 1.27.203 — Câmara fechada do asteroide (candidata)
+
+- Fechamento mineral da arena sem alteração de física, com comparação WebGL no mesmo checkpoint. Candidata não homologada.
+
+## 1.27.202 — Câmara mineral do setor 03 (candidata)
+
+- Câmara com paredes de rocha, clareza mineral e dois lotes GPU; sem alterar física ou combate. Candidata não homologada.
+
+## 1.27.201 — Candidata em preparação
+
+- Consolidação dos checkpoints orbitais, Rok, Marte e asteroides. Homologação humana pendente.
+
+## 1.27.200 — Continuidade do cinturão (candidata)
+
+- Asteroides: reciclagem individual e continuidade visual, impactos reforçados. Candidata não homologada.
+
+## 1.27.199 — Cinturão de asteroides (candidata)
+
+- Asteroides: iluminação, remoção do globo e impactos de rochas. Candidata não homologada.
+
+## 1.27.198 — Emergência subterrânea (candidata)
+
+- Marte: emergência subterrânea, tremor e solo. Candidata não homologada.
+
+## 1.27.197 — Candidata em preparação
+
+- Candidata não homologada; preencher entregas e evidências antes da publicação.
+
+## 1.27.196 — Candidata em preparação
+
+- Candidata não homologada; preencher entregas e evidências antes da publicação.
+
+## 1.27.195 — Voo livre na arena orbital
+
+- Corrige o vínculo instantâneo de Rok à nave: liberdade lateral e vertical, aproximação por fases e mira fixada. Candidata ainda não homologada.
+
+## 1.27.194 — Candidata em preparação
+
+- Candidata não homologada; preencher entregas e evidências antes da publicação.
+
+## 1.27.193 — Candidata em preparação
+
+- Candidata não homologada; preencher entregas e evidências antes da publicação.
+
+## 1.27.192 — Candidata em preparação
+
+- Candidata não homologada; preencher entregas e evidências antes da publicação.
+
 ## 1.27.191 — Combate no plano orbital do piloto
 
 - Rok emerge do hangar e intercepta o corredor de voo do piloto, sem exigir uma descida para alcançar o chefe.
@@ -136,14 +184,6 @@
 - Ondas de 1 a 6 caças solicitados, com formações determinísticas e limites simultâneos preservados.
 - Subchefes web entram na faixa de altitude do piloto; o setor 4 exige a resolução do subchefe antes do acesso ao reator.
 - Testes direcionados e regressões do harness cobrem altitude, ondas, subida orbital e travas de progressão. Homologação completa pendente.
-
-## 1.27.169 — Superfícies das janelas frontais (candidata)
-
-- Fase 1: janelas frontais base, frias e âmbar compartilham uma superfície de dois triângulos, mantendo transformações, densidade, materiais, cores e chamadas de desenho.
-- Skyline distante: vidros e acabamentos frontais subpixel também dispensam faces invisíveis, preservando o limite existente de 3% do QA114 após a redução do baseline urbano.
-- Janelas laterais voltadas ao corredor preservam volume e paralaxe durante o voo.
-- QA113: comparação High pareada exige redução mínima de 15% nos triângulos, nenhuma chamada adicional e menos de 2% de pixels materialmente alterados em desktop e mobile.
-- Métricas em renderizador de software validam orçamento geométrico e pixels, não FPS em GPU física.
 
 ## 1.27.169 — Candidata em preparação
 
@@ -394,15 +434,6 @@
 - Fragmentos de gelo de Saturno pré-calculam suas propriedades estáticas de posição, escala e rotação; o movimento de passagem continua determinístico.
 - Tests de redução de draws, clonagem, qualidade e replay. Medições FPS em dispositivo real ainda são necessárias.
 - **Somente PR de QA, sem merge ou deploy de produção.**
-
-## QA138 (trilha de gráficos, incorporada à 1.27.143): Marte visual premium com orçamento de render controlado
-
-- Shader de Marte com crateras direcionais, manchas basálticas e terminador mais físico, sem novas malhas, texturas, passes ou amostras de ruído coerente.
-- Terreno com faixas eólicas de sedimento calculadas durante a geração de vértices, sem aumentar geometria e sem impacto no loop de render.
-- Caches WeakMap das referências do cenário, tempestade e órbita eliminam arrays temporários e buscas recursivas a cada quadro.
-- Desliga animações visuais quando a tempestade não está ativa, mantendo exatamente 240 partículas e três bancos de poeira.
-- Testes de orçamento, estabilidade, clone e reset. Desempenho de hardware físico ainda deve ser medido.
-- **QA sem merge ou deploy em produção.**
 
 ## 1.27.135 — QA140: menu RPG radial e pausa tática mobile
 
@@ -1194,6 +1225,13 @@
 - Histórico local de vitórias e derrotas, sem dependência de Firebase/D1; nenhuma gravação remota do ranking habilitada.
 - Integração passou em 286 testes unitários, lint, formato e build reproduzível. Testes de navegador e aceite mobile ainda requeridos; versão não publicada em HML/PROD.
 
+## 1.25.0 — Mecha 2.0: integração limpa para validação
+
+- Candidata sem homologação visual: armadura angular, asas, turbina dorsal articulada e pintura por nave.
+- Propulsão contínua por dt, boost touch e movimentação de braços/pernas.
+- Testes automatizados de rig e preview separados de mudanças do HUD e arsenal.
+- **Não publicar em produção sem QA visual e desempenho.**
+
 ## 1.24.26 — Hierarquia de alertas no HUD mobile (P0)
 
 - Aviso de vida crítica prevalece sobre ataque iminente, escudo baixo, aproximação de chefe, coleta e rádio em telas touch.
@@ -1207,13 +1245,6 @@
 - Transformação e retorno com servo/travas/impacto, turbina contínua responsiva ao robô e BOOST, ignição, impactos na nave e explosões com textura própria.
 - Buffers reutilizados, vozes limitadas, prioridade para alertas/impactos, pausa e controles de volume preservados; renderização real de áudio em CI para análise e audição.
 - Candidata conjunta de Mecha/armas/paletas/áudio; métricas técnicas não equivalem a homologação estética ou audição humana.
-
-## 1.25.0 — Mecha 2.0: integração limpa para validação
-
-- Candidata sem homologação visual: armadura angular, asas, turbina dorsal articulada e pintura por nave.
-- Propulsão contínua por dt, boost touch e movimentação de braços/pernas.
-- Testes automatizados de rig e preview separados de mudanças do HUD e arsenal.
-- **Não publicar em produção sem QA visual e desempenho.**
 
 ## 1.24.20 — Candidata em preparação
 
@@ -1303,13 +1334,6 @@
 - Novos satélites, cargueiras e destroços só aparecem quando a fase orbital está completa.
 - Playwright verifica toda a travessia sem obstáculos e confirma o tráfego espacial apenas depois da órbita.
 - Candidata ainda não homologada visualmente; sem promoção para HML ou produção.
-
-## 1.23 — Candidata: ritmo, dificuldade e encontro inicial (DEV)
-
-- Fases 10–17% mais longas e boost obrigatório para a subida orbital no primeiro setor, sem corte brusco entre cidade e Terra.
-- Configurações de dificuldade Fácil, Normal e Difícil. Cada nova sessão inicia em Normal; escolha de dificuldade vale apenas na sessão.
-- No primeiro subchefe, janelas sem novas ondas de caças/obstáculos e abertura com tiros menos densos.
-- Revisar testes, WebGL, controles desktop/mobile e ritmo de combate. **Sem homologação visual ou promoção.**
 
 ## 1.24.5 — Candidata de voo por setor e lançamento orbital (DEV)
 
