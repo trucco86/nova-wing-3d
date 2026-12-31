@@ -10,3 +10,10 @@ Regressão relatada pelo jogador em 28/12: o chefe acompanha cada mudança X/Y d
 - Capturas WebGL desktop/mobile, QA observacional amostrado, npm validate e CI FULL no SHA final; aprovação humana antes de produção. Sem alteração da candidata HML #523.
 
 - Regressão 29/12: deslocamento lateral e vertical durante os primeiros três segundos não altera a trajetória de emergência. A vulnerabilidade não governa o voo.
+
+## Regressão confirmada em 31/12 (candidata v1.27.204)
+
+- CI 52944315551, SHA 0ae28cb: desktop e mobile falham na mesma asserção, centro dos alvos desloca 20,2003 unidades em 0,75 s após a entrada, limite de aceite 15. Quality aprovado após ajuste do timeout. Não alterar o limiar para obter verde.
+- Separar a interceptação inicial da perseguição contínua: capturar um destino de aproximação e manter a trajetória independente de reversões do piloto; permitir reencontro limitado quando o piloto estiver distante. Preservar acesso aos geradores no teto e testes de flanco existentes.
+- Validar reversões horizontais e verticais desde o primeiro frame até 4,5 s, chegada natural e laboratório, teclado/toque, pausa/reinício e reencontro posterior. Revisar enquadramento portrait/landscape e ausência de sobreposição radar/Trocar. Não alterar controles ou ranking.
+- Preparar release 1.27.204 antes de editar src, executar gates direcionados e FULL, revisar capturas e obter aprovação humana antes de produção. A branch de diagnóstico #531 e a candidata #532 permanecem intactas.
