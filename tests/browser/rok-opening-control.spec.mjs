@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('Rok opening accepts opposing flight input before the first three seconds elapse', async ({
+test('Rok opening accepts opposing flight input through the first 4.5 seconds', async ({
   page,
 }, info) => {
   const mobile = info.project.name === 'mobile';
@@ -46,12 +46,17 @@ test('Rok opening accepts opposing flight input before the first three seconds e
   const right = await move(1);
   const left = await move(-1);
   const again = await move(1);
+  const afterThree = await move(-1);
+  await page.screenshot({ path: info.outputPath('rok-opening-3s.png') });
+  const afterFour = await move(1);
+  const afterTransition = await move(-1);
+  await page.screenshot({ path: info.outputPath('rok-opening-4-5s.png') });
   const summarize = (state) => ({
     player: state.player,
     targets: state.bossTargets,
     tactics: state.tactics,
   });
-  const telemetry = [start, right, left, again].map(summarize);
+  const telemetry = [start, right, left, again, afterThree, afterFour, afterTransition].map(summarize);
   const { writeFile } = await import('node:fs/promises');
   await writeFile(info.outputPath('rok-opening-control.json'), JSON.stringify(telemetry, null, 2));
   await info.attach('rok-opening-control', {
@@ -62,4 +67,7 @@ test('Rok opening accepts opposing flight input before the first three seconds e
   expect(right.player.x).toBeGreaterThan(start.player.x + 1);
   expect(left.player.x).toBeLessThan(right.player.x - 1);
   expect(again.player.x).toBeGreaterThan(left.player.x + 1);
+  expect(afterThree.player.x).toBeLessThan(again.player.x - 1);
+  expect(afterFour.player.x).toBeGreaterThan(afterThree.player.x + 1);
+  expect(afterTransition.player.x).toBeLessThan(afterFour.player.x - 1);
 });
