@@ -1,5 +1,9 @@
 # Histórico
 
+## 1.27.204 — Candidata em preparação
+
+- Candidata não homologada; preencher entregas e evidências antes da publicação.
+
 ## 1.27.203 — Câmara fechada do asteroide (candidata)
 
 - Fechamento mineral da arena sem alteração de física, com comparação WebGL no mesmo checkpoint. Candidata não homologada.
