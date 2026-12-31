@@ -69,4 +69,10 @@ test('Rok opening accepts opposing input for 4.5 seconds', async ({ page }, info
   expect(afterThree.player.x).toBeLessThan(again.player.x - 1);
   expect(afterFour.player.x).toBeGreaterThan(afterThree.player.x + 1);
   expect(afterTransition.player.x).toBeLessThan(afterFour.player.x - 1);
+  // Verify the rendered target center, not the autonomous tactics offset.
+  // After the cinematic, Rok must leave lateral space rather than shadow a dodge.
+  const centerX = (state) =>
+    (state.bossTargets[0].position[0] + state.bossTargets[1].position[0]) / 2;
+  expect(Math.abs(centerX(afterFour) - centerX(afterThree))).toBeLessThan(15);
+  expect(Math.abs(centerX(afterTransition) - centerX(afterFour))).toBeLessThan(15);
 });
