@@ -1,0 +1,40 @@
+name: Rok v1.27.204 explicit preparation
+on:
+  push:
+    branches: [fix/rok-opening-v127204]
+    paths: [.github/workflows/rok-opening-prepare.yml]
+permissions:
+  contents: write
+concurrency:
+  group: rok-opening-prepare
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'trucco86/nova-wing-3d' && github.ref == 'refs/heads/fix/rok-opening-v127204'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run agent:context -- --mapa
+      - run: npm run release:prepare -- 1.27.204
+      - run: npm run format
+      - run: npm run build
+      - run: npm run validate
+      - run: git diff --check
+      - name: Commit preparation only
+        run: |
+          git add -u
+          git add releases/v1.27.204.md
+          git diff --cached --check
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'build: prepare draft v1.27.204 before gameplay edits'
+          git push origin HEAD:refs/heads/fix/rok-opening-v127204
