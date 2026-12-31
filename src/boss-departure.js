@@ -37,8 +37,10 @@ export function orbitalBossPosition(
   let y = previous?.anchor.y ?? player.y;
   const state = tactics.state;
   if (t >= 1 && state === 'approach') {
-    x = approachAxis(x, player.x, 0, 46, 6, seconds);
-    y = approachAxis(y, player.y, 0, 46, 6, seconds);
+    // Preserve the opening interception anchor until the first telegraphed attack.
+    // Reacquisition belongs to maneuver, not the initial approach.
+    x = approachAxis(x, player.x, 30, 18, 2.6, seconds);
+    y = approachAxis(y, player.y, 34, 20, 2.6, seconds);
   } else if (t >= 1 && state === 'windup' && intent) {
     // Seek the announced coordinate, never the moving pilot during a strike.
     x = approachAxis(x, intent.targetX, 14, 36, 4, seconds);
