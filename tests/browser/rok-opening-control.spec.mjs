@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('Rok opening accepts opposing flight input through the first 4.5 seconds', async ({
-  page,
-}, info) => {
+test('Rok opening accepts opposing flight input through the first 4.5 seconds', async ({ page }, info) => {
   const mobile = info.project.name === 'mobile';
   if (mobile) await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/__dynamic.html?sector=0&qaBoss=0&seed=42');
@@ -56,7 +54,9 @@ test('Rok opening accepts opposing flight input through the first 4.5 seconds', 
     targets: state.bossTargets,
     tactics: state.tactics,
   });
-  const telemetry = [start, right, left, again, afterThree, afterFour, afterTransition].map(summarize);
+  const telemetry = [start, right, left, again, afterThree, afterFour, afterTransition].map(
+    summarize,
+  );
   const { writeFile } = await import('node:fs/promises');
   await writeFile(info.outputPath('rok-opening-control.json'), JSON.stringify(telemetry, null, 2));
   await info.attach('rok-opening-control', {
